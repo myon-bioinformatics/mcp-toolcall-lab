@@ -7,7 +7,16 @@ It never accepts credentials and never turns an unobserved resource into
 from __future__ import annotations
 
 import http.client, re
-from datetime import datetime, timezone; from typing import Any, Callable; from urllib.error import HTTPError, URLError; from urllib.parse import quote; from urllib.request import Request, urlopen
+from pathlib import Path
+from runpy import run_path
+from datetime import datetime, timezone; from typing import Any, Callable; from urllib.error import HTTPError, URLError; from urllib.request import Request, urlopen
+
+# The wheel and downstream vendor copies put cli_args beside this file.
+_cli_path = Path(__file__).with_name("cli_args.py")
+if not _cli_path.is_file():
+    _cli_path = Path(__file__).resolve().parents[2] / "vendor" / "cli_args.py"
+_github_links = run_path(str(_cli_path))["github_links"]
+
 
 _OWNER = re.compile(r"^[A-Za-z0-9](?:[A-Za-z0-9-]{0,37}[A-Za-z0-9])?$")
 _NAME = re.compile(r"^[A-Za-z0-9_.-]+$")
@@ -35,26 +44,8 @@ def candidate_urls(repo: str, *, ref: str = "main", path: str | None = None) -> 
     """Build public GitHub UI/API/raw/Pages candidates without network access."""
     repo = _repo(repo)
     ref = _ref(ref)
-    owner, name = repo.split("/", 1)
-    pages = (
-        f"https://{owner}.github.io/"
-        if name.lower() == f"{owner.lower()}.github.io"
-        else f"https://{owner}.github.io/{name}/"
-    )
-    out = [
-        {"kind": "repository", "url": f"https://github.com/{repo}"},
-        {"kind": "api", "url": f"https://api.github.com/repos/{repo}"},
-        {"kind": "pages", "url": pages},
-    ]
-    if path is not None:
-        if not isinstance(path, str) or not path or path.startswith("/") or ".." in path.split("/"):
-            raise ValueError("path must be a relative repository path")
-        encoded = "/".join(quote(part, safe="") for part in path.split("/"))
-        out.extend([
-            {"kind": "raw", "url": f"https://raw.githubusercontent.com/{repo}/{quote(ref, safe='/')}/{encoded}"},
-            {"kind": "contents_api", "url": f"https://api.github.com/repos/{repo}/contents/{encoded}?ref={quote(ref, safe='')}"},
-        ])
-    return out
+    links = _github_links(repo, ref=ref, path=path, public_http=True)
+    return [{"kind": kind, "url": url} for kind, url in links.items()]
 
 
 def _header(headers: Any, name: str) -> str | None:
