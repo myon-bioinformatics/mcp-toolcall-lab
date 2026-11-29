@@ -6,7 +6,7 @@ External tools keep their own option semantics; pass their argv unchanged.
 from __future__ import annotations
 
 import argparse, base64, fnmatch, json, math, os, re, shutil, subprocess, sys, tempfile
-from collections import deque; from collections.abc import Sequence as SequenceABC; from dataclasses import asdict, dataclass, field; from difflib import get_close_matches; from pathlib import Path; from threading import Event, Lock, Thread; from typing import Any, Callable, Iterable, Mapping, Sequence, TextIO; from urllib.parse import quote
+from collections import deque; from collections.abc import Sequence as SequenceABC; from dataclasses import asdict, dataclass, field; from difflib import get_close_matches; from pathlib import Path; from threading import Event, Lock, Thread; from typing import Any, Callable, Iterable, Mapping, Sequence, TextIO
 
 
 __version__ = "0.0.0"
@@ -21,7 +21,7 @@ __all__ = [
     "render_output", "write_output", "pytest_command", "trim_output",
     "pytest_summary", "build_env", "NodeNotFoundError", "is_node_target",
     "resolve_node", "node_command", "run_node", "node_or_command",
-    "remote_repository", "github_links", "ls_remote",
+    "remote_repository", "github_file_urls", "github_links", "ls_remote",
 ]
 
 # Exit vocabulary shared by the agent-facing CLIs across the repositories
@@ -1045,6 +1045,19 @@ def remote_repository(root: str | os.PathLike[str] = ".", remote: str = "origin"
     return f"{found[1]}/{found[2]}" if found else None
 
 
+def github_file_urls(repository: str, ref: str, path: str) -> dict[str, str]:
+    """Encode unescaped GitHub file coordinates. Slashes delimit paths but belong to one query value."""
+    from urllib.parse import quote
+
+    file_path = quote(path, safe="/")
+    revision = quote(ref, safe="/")
+    return {
+        "blob": f"https://github.com/{repository}/blob/{revision}/{file_path}",
+        "raw": f"https://raw.githubusercontent.com/{repository}/{revision}/{file_path}",
+        "contents_api": f"https://api.github.com/repos/{repository}/contents/{file_path}?ref={quote(ref, safe='')}",
+    }
+
+
 def github_links(repository: str, *, ref: str | None = None, path: str | None = None,
                  public_http: bool = False) -> dict[str, str]:
     """🔗 The links of ``OWNER/NAME`` on GitHub, built without the network: ``repository`` (its page), ``git`` (what pip and uv
@@ -1066,12 +1079,9 @@ def github_links(repository: str, *, ref: str | None = None, path: str | None = 
     if path is not None:
         if not isinstance(path, str) or not path or path.startswith("/") or ".." in path.split("/"):
             raise ValueError(f"path must be a relative repository path: {path!r}")
-        at, encoded = quote(ref or "HEAD", safe="/"), "/".join(quote(part, safe="") for part in path.split("/"))
-        raw = f"https://raw.githubusercontent.com/{owner}/{name}/{at}/{encoded}"
-        if public_http:
-            links.update(raw=raw, contents_api=f"{links['api']}/contents/{encoded}?ref={quote(ref or 'HEAD', safe='')}")
-        else:
-            links.update(blob=f"{web}/blob/{at}/{encoded}", raw=raw)
+        urls = github_file_urls(repository, ref or "HEAD", path)
+        keys = ("raw", "contents_api") if public_http else ("blob", "raw")
+        links.update((key, urls[key]) for key in keys)
     return links
 
 
