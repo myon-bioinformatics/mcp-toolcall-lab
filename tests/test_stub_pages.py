@@ -3,7 +3,6 @@ from __future__ import annotations
 
 import importlib.util
 import json
-import shutil
 import subprocess
 import sys
 import threading
@@ -31,7 +30,7 @@ from mcp_toolcall_lab.stub_front import (
     LIBRECHAT_INPUT, LIBRECHAT_SEND, MCP_PATTERNS, OWUI_INPUT, OWUI_RESPONSE, OWUI_SEND, PAGES_FORBIDDEN_NAMES, PAGES_HASH_JS_NAME,
     PAGES_HASH_JS_SOURCE, PAGES_PIXIV_JS_NAME, PAGES_PIXIV_JS_SOURCE, PAGES_SUMMARY_KEYS, PAGES_WIKI_BROWSER_NOTE, PAGES_WIKI_JS_NAME,
     PAGES_WIKI_JS_SOURCE, PAGES_WIKI_SERVE, PIXIV_LOCAL_SERVE, SOURCE_JS_NAME, STUB_DEMO_DATA_NAME, STUB_DEMO_JS_NAME, STUB_DEMO_JS_SOURCE,
-    StubState, TERMINAL_CSS_NAME, TERMINAL_CSS_SOURCE, _assistant_html, _status_is_dirty, classify_prompt, collect_revision, load_corpus,
+    StubState, TERMINAL_CSS_NAME, TERMINAL_CSS_SOURCE, _assistant_html, classify_prompt, collect_revision, load_corpus,
     load_pysaiyanweboo, lookup_heading, main, make_handler, pages_summary, parse_sections, pixiv_page_response, pokemon_spec, render_pixiv_page,
     render_rows, render_wiki_page, reply, write_pages, write_stub_demo_page,
 )
@@ -856,45 +855,24 @@ def test_collect_revision_dirty_when_source_changes_alongside_site(monkeypatch) 
     assert meta["dirty"] is True
 
 
-def test_write_pages_dirty_matches_source_tree_not_its_output() -> None:
-    """Regenerating Pages under the real worktree must not flip dirty by itself."""
-    out = ROOT / "_site_revision_probe"
-    try:
-        write_pages(out)
-        first = json.loads((out / BUILD_META_NAME).read_text(encoding="utf-8"))
-        write_pages(out)
-        meta = json.loads((out / BUILD_META_NAME).read_text(encoding="utf-8"))
-        assert meta["dirty"] is first["dirty"]
-        porcelain = subprocess.run(
-            ["git", "status", "--porcelain"],
-            cwd=ROOT,
-            check=True,
-            capture_output=True,
-            text=True,
-        ).stdout
-        assert meta["dirty"] is _status_is_dirty(porcelain, (out,))
-        html = (out / "index.html").read_text(encoding="utf-8")
-        if meta["dirty"]:
-            assert "(dirty)" in html
-        else:
-            assert "(dirty)" not in html
-    finally:
-        shutil.rmtree(out, ignore_errors=True)
+def test_write_pages_dirty_tracks_source_changes_across_rebuilds(tmp_path: Path, monkeypatch) -> None:
+    subprocess.run(["git", "init", "--quiet"], cwd=tmp_path, check=True)
+    monkeypatch.setattr("mcp_toolcall_lab.stub_front.REPO_ROOT", tmp_path)
+    out = tmp_path / "published"
+    source = tmp_path / "source.txt"
 
-
-def test_write_pages_dirty_when_untracked_source_exists() -> None:
-    out = ROOT / "_site_revision_probe"
-    probe = ROOT / "_revision_source_probe.txt"
-    try:
-        probe.write_text("untracked source change\n", encoding="utf-8")
-        write_pages(out)
+    def check_build(*, dirty: bool) -> None:
+        index = write_pages(out)
         meta = json.loads((out / BUILD_META_NAME).read_text(encoding="utf-8"))
-        assert meta["dirty"] is True
-        html = (out / "index.html").read_text(encoding="utf-8")
-        assert "(dirty)" in html
-    finally:
-        probe.unlink(missing_ok=True)
-        shutil.rmtree(out, ignore_errors=True)
+        assert meta["dirty"] is dirty
+        assert ("(dirty)" in index.read_text(encoding="utf-8")) is dirty
+
+    check_build(dirty=False)
+    check_build(dirty=False)  # The previous build is now an untracked output directory.
+    source.write_text("untracked source change\n", encoding="utf-8")
+    check_build(dirty=True)
+    source.unlink()
+    check_build(dirty=False)
 
 
 def test_write_stub_demo_page_is_local_only(tmp_path: Path) -> None:
