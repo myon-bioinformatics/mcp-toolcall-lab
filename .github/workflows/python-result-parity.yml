@@ -1,0 +1,28 @@
+name: Python result parity
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  compare:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Compare Python 3.15 and 3.12 results
+        uses: myon-bioinformatics/myon-bioinformatics/.github/actions/compare-python-results@main
+        with:
+          case: >-
+            {"script":"src/mcp_toolcall_lab/char_compress.py","args":["--limit","65","In order to reduce the number of characters, for example, shorten this."]}
