@@ -361,16 +361,13 @@ def validate_summary_artifact(artifact: dict[str, Any], *, log_bytes: bytes | No
 def _atomic_json(path: Path, value: dict[str, Any]) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     raw = (canonical_request(value) + "\n").encode("utf-8")
-    fd, temporary = tempfile.mkstemp(prefix=".corpus-", dir=path.parent)
-    try:
-        with os.fdopen(fd, "wb") as handle:
-            handle.write(raw)
-            handle.flush()
-            os.fsync(handle.fileno())
-        os.replace(temporary, path)
-    finally:
-        if os.path.exists(temporary):
-            os.unlink(temporary)
+    # Leaving the block removes the temporary file whenever it was not moved into place.
+    with tempfile.NamedTemporaryFile(prefix=".corpus-", dir=path.parent, delete_on_close=False) as handle:
+        handle.write(raw)
+        handle.flush()
+        os.fsync(handle.fileno())
+        handle.close()
+        os.replace(handle.name, path)
 
 
 class SummaryCorpus:
@@ -625,21 +622,17 @@ class SummaryCorpus:
                     target = self._path("archives", f"{shard}.zip")
                     _need(not target.exists(), "Archive already exists; inspect interrupted archiving before retrying.")
                     target.parent.mkdir(parents=True, exist_ok=True)
-                    fd, temporary = tempfile.mkstemp(prefix=".archive-", dir=target.parent)
-                    os.close(fd)
-                    try:
-                        with zipfile.ZipFile(temporary, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=6, allowZip64=False) as zipped:
+                    with tempfile.NamedTemporaryFile(prefix=".archive-", dir=target.parent, delete_on_close=False) as temporary:
+                        temporary.close()
+                        with zipfile.ZipFile(temporary.name, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=6, allowZip64=False) as zipped:
                             zipped.write(entry.path, arcname=f"{shard}.jsonl")
                         # Bounded streaming equality verifies the exact shard before removal.
-                        with zipfile.ZipFile(temporary) as zipped, zipped.open(f"{shard}.jsonl") as restored, open(entry.path, "rb") as original:
+                        with zipfile.ZipFile(temporary.name) as zipped, zipped.open(f"{shard}.jsonl") as restored, open(entry.path, "rb") as original:
                             while chunk := original.read(65536):
                                 _need(restored.read(len(chunk)) == chunk, "Archive verification failed.")
                             _need(restored.read(1) == b"", "Archive contains extra bytes.")
-                        os.replace(temporary, target)
+                        os.replace(temporary.name, target)
                         os.unlink(entry.path)
-                    finally:
-                        if os.path.exists(temporary):
-                            os.unlink(temporary)
                     done.append(shard)
                     if len(done) == max_shards:
                         break
