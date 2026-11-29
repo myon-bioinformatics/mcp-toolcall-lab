@@ -302,6 +302,10 @@ _INLINE_LINK_RE = re.compile(
 _INLINE_IMAGE_RE = re.compile(
     r"!\[([^\]]*)\]\(([^)\s]+)(?:\s+\"([^\"]*)\")?\)"
 )
+# Consume the first complete construct before parsing any syntax inside it.
+_INLINE_HTML_TOKEN_RE = re.compile(
+    rf"(?P<code>`[^`]+`)|(?P<image>{_INLINE_IMAGE_RE.pattern})|(?P<link>{_INLINE_LINK_RE.pattern})"
+)
 _LINKED_IMAGE_RE = re.compile(
     r"\[(?:!\[[^\]]*\]\([^)]+\))\]\(([^)\s]+)(?:\s+\"([^\"]*)\")?\)"
 )
@@ -5156,19 +5160,15 @@ def markdown_to_html(content: str, *, raw_html: bool = False, attr_list: bool = 
                 footnote_ref_seen.add(ident)
             return stash(_footnote_ref_html(ident, number, with_id=with_id))
 
-        text = _INLINE_IMAGE_RE.sub(
-            lambda m: stash(markdown_image_to_html(m.group(0))),
-            text,
-        )
-        text = _INLINE_LINK_RE.sub(
-            lambda m: stash(markdown_link_to_html(m.group(0))),
-            text,
-        )
-        text = re.sub(
-            r"`([^`]+)`",
-            lambda m: stash(f"<code>{_escape_html_text(m.group(1))}</code>"),
-            text,
-        )
+        def render_token(match: re.Match[str]) -> str:
+            token = match.group()
+            if match.lastgroup == "code":
+                return stash(f"<code>{_escape_html_text(token[1:-1])}</code>")
+            if match.lastgroup == "image":
+                return stash(markdown_image_to_html(token))
+            return stash(markdown_link_to_html(token))
+
+        text = _INLINE_HTML_TOKEN_RE.sub(render_token, text)
         text = _ANGLE_URL_RE.sub(
             lambda m: stash(_angle_autolink_html(m.group(1))),
             text,
