@@ -319,7 +319,7 @@ offline article fixtures are synthetic.
 
 ![Stub Pages (home, wiki, pixiv, diagnostics) and the portable execution page in Chromium](docs/evidence/browser.gif)
 
-🗓️ 2026-11-07 · 🧭 Chromium 153 · 🐧 Linux · receipt [`docs/evidence/browser.json`](docs/evidence/browser.json)
+🗓️ 2026-11-07 · 🧭 Chromium 153 · 🐧 Linux · 🎞️ 2026-11-29 (Chromium 158) · receipt [`docs/evidence/browser.json`](docs/evidence/browser.json)
 
 | 🧪 Suite | ✅ | 📝 |
 | --- | ---: | --- |
@@ -335,10 +335,10 @@ offline article fixtures are synthetic.
 🔁 Re-record (every page is self-contained; the `#diagnostics` panel and the stub pages' `terminal.css` come from the pinned PySaiyanWeBoo dependency in the `test` extra — `scripts/build_terminal_css.py` regenerates the stylesheet):
 
 ```sh
-PYTHONPATH=src python -m mcp_toolcall_lab.stub_front pages --out /tmp/site
-PYTHONPATH=src python -m mcp_toolcall_lab.mcp_toolcall_lab_repository_diagnostics /tmp/site
+PYTHONPATH=src uv run --locked --only-group pages python -m mcp_toolcall_lab.stub_front pages --out /tmp/site
+PYTHONPATH=src uv run --locked --only-group pages python -m mcp_toolcall_lab.mcp_toolcall_lab_repository_diagnostics /tmp/site
 PYTHONPATH=src python -S scripts/build_portable_pages.py --out /tmp/site/mcp-toolcall-lab --source-sha "$(git rev-parse HEAD)"
-uv run --project ../BrowserTestKit --group pages --group browser python ../BrowserTestKit/tools/evidence_gif.py docs/evidence/browser.gif --serve /tmp/site --plan docs/evidence/browser.json
+uvx --from git+https://github.com/myon-bioinformatics/BrowserTestKit evidence-gif docs/evidence/browser.gif --serve /tmp/site --force   # 🧾 plan: browser.json
 ```
 
 ## Tests and optional experiments
