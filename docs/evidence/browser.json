@@ -1,31 +1,40 @@
 {
   "schema": "btk-evidence-gif/2",
   "gif": "browser.gif",
-  "bytes": 410294,
-  "sha256": "7669d0f7ed936e8f681cc3f0d66d8d177a78b0493cadcd28a42a0436a1224046",
+  "bytes": 429239,
+  "sha256": "f6b923b3f5f233427a81f58ec1dcfbf30d5dcf7a742070e345192e967225760e",
   "frames": 13,
   "canvas": "720x512",
-  "browser": "chromium 153.0.8010.12",
-  "recorded": "2026-11-08",
-  "commit": "7d65a26eaf8b41df259fe2c95269e7279fe0bccd",
+  "browser": "chromium 158.0.8127.36",
+  "executable": {
+    "source": "revision",
+    "path": "/tmp/pwb/chromium_headless_shell-1248/chrome-headless-shell-linux64/chrome-headless-shell",
+    "revision": 1248
+  },
+  "recorded": "2026-11-29",
+  "commit": null,
+  "stills": {
+    "dir": null,
+    "files": []
+  },
   "encoder": {
-    "module": "PySaiyanWeBoo web_ui gif.js",
-    "web_ui": "d55e14fcf3f088522259295e4a8cf9564beb5721",
-    "bytes": 410294,
+    "module": "PySaiyanWeBoo gif.js",
+    "web_ui": "a17a8be45d40b4796fbe5fdad57dffe2e19a211f",
+    "bytes": 429239,
     "frames": 13,
     "colors": 255,
     "thin": 0,
     "attempts": 1,
     "stored": 13,
     "merged": 0,
-    "buckets": 3025,
+    "buckets": 3038,
     "overBudget": false,
-    "encodeMs": 148,
+    "encodeMs": 197,
     "images": 13,
     "reused": 0,
     "patches": 0,
     "synthesized": 0,
-    "capture_s": 8.9
+    "capture_s": 9.5
   },
   "limits": {
     "colors": 255,
@@ -35,12 +44,12 @@
   },
   "transfer": {
     "screenshots": 13,
-    "png_bytes": 1528006,
+    "png_bytes": 1619831,
     "identical": 0,
     "patches": 0,
     "calls": 7,
-    "sent_bytes": 2037360,
-    "gif_bytes": 410294
+    "sent_bytes": 2159796,
+    "gif_bytes": 429239
   },
   "mapped": [],
   "summary": {
@@ -83,14 +92,14 @@
     },
     {
       "label": "🩺 repository diagnostics",
-      "url": "/repository-diagnostics.html",
+      "url": "/index.html#diagnostics",
       "viewport": "1280x800",
       "steps": [],
       "status": "pass",
       "errors": [],
       "allowed": [],
       "external": [],
-      "generator": "web_ui 1854362d625279f4278f917cd18bacd151bc69b4"
+      "generator": null
     },
     {
       "label": "📱 pixiv",
@@ -152,7 +161,7 @@
     },
     {
       "label": "🩺 repository diagnostics",
-      "url": "/repository-diagnostics.html",
+      "url": "/index.html#diagnostics",
       "viewport": "1280x800"
     },
     {
