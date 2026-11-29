@@ -115,7 +115,7 @@ jobs:
 
   failure-identity:
     needs: [changes, test]
-    if: always() && needs.changes.outputs.product_changed == 'true'
+    if: ${{ !cancelled() && needs.changes.outputs.product_changed == 'true' }}
     permissions:
       contents: read
       actions: read
