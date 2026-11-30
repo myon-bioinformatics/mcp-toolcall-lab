@@ -20,6 +20,11 @@ def write_json(path: Path, value: object) -> None:
     path.write_text(json.dumps(value, ensure_ascii=False, indent=2, allow_nan=False) + '\n', encoding='utf-8')
 
 
+def asset_sha256(path: Path) -> str:
+    with path.open('rb') as stream:
+        return hashlib.file_digest(stream, 'sha256').hexdigest()
+
+
 def build(out: Path, source_sha: str, *, model_path: Path | None = None, llama_server: Path | None = None,
           reviewed_corpus: Path | None = None, result_cache: Path | None = None, case_offset: int = 0, case_limit: int = 16) -> None:
     if not source_sha or len(source_sha) != 40 or any(c not in '0123456789abcdef' for c in source_sha):
@@ -97,7 +102,7 @@ def build(out: Path, source_sha: str, *, model_path: Path | None = None, llama_s
         for path in sorted(runtime.rglob('*')):
             if path.is_file():
                 archive.write(path, path.relative_to(runtime))
-    meta['assets'] = {str(path.relative_to(target)): hashlib.sha256(path.read_bytes()).hexdigest() for path in sorted(target.rglob('*')) if path.is_file() and path.name != 'build.json'}
+    meta['assets'] = {str(path.relative_to(target)): asset_sha256(path) for path in sorted(target.rglob('*')) if path.is_file() and path.name != 'build.json'}
     write_json(target / 'build.json', meta)
     (out / '.nojekyll').touch()
 
