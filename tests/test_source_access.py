@@ -446,6 +446,135 @@ def test_keyless_registry_needs_network_and_reads_one_json(monkeypatch):
     assert calls == [('https://api.github.com/repos/myon-bioinformatics/ONTO', {'application/json'})]
 
 
+# ═══ · MCP without HTTP ═══════════════════════════════════════════════════════════════
+# 🔌 mcp_inprocess.py: the server's messages and its client in one process, the transport an injected get(url) -> text.
+
+@pytest.fixture
+def page_session(monkeypatch, keyless_module):
+    """A session as a page builds one: this repository's browser readers and one tool of the host's own."""
+    from mcp_toolcall_lab import mcp_inprocess, wikipedia_tool
+    from mcp_toolcall_lab.jev_backend import KeywordBackend
+    monkeypatch.setattr(wikipedia_tool, '_fetch_extract_payload', wikipedia_tool._fetch_extract_payload)   # browser_tools replaces it
+    wikipedia_tool.reset_article_cache()
+    asked = []
+    keyless_get = _keyless_get(asked)
+
+    def get(url):
+        if 'wikipedia.org' in url:
+            asked.append(url)
+            return (ROOT / 'fixtures/wikipedia/exampleville_extract.json').read_text(encoding='utf-8')
+        if 'pokeapi.co' in url:
+            asked.append(url)
+            return (ROOT / 'fixtures/pokeapi/ditto.json').read_text(encoding='utf-8')
+        return keyless_get(url)
+    lab = mcp_inprocess.browser_tools(get)
+    own = {'find': {'name': 'find', 'description': 'the host\'s own', 'inputSchema': {
+        'type': 'object', 'properties': {'words': {'type': 'array', 'items': {'type': 'string'}}, 'kind': {'type': 'string', 'enum': ['onto', 'test']}},
+        'required': [], 'additionalProperties': False}}}
+
+    def run(name, args):
+        if name == 'find':
+            if args.get('kind') == 'test':
+                raise OSError('offline')
+            return 'found ' + ' '.join(args.get('words', [])), None
+        return lab['run'](name, args)
+    session = mcp_inprocess.Session({**lab['tools'], **own}, run, info={'name': 'page', 'version': 'abc1234'},
+                                    families={**lab['families'], 'ironmate': ('find', *lab['families']['ironmate'])}, cues=lab['cues'],
+                                    backend=KeywordBackend.from_path())
+    session.asked = asked
+    yield session
+    wikipedia_tool.reset_article_cache()
+
+
+@pytest.mark.usefixtures("forbid_network")
+def test_inprocess_server_answers_the_messages_the_http_server_does(page_session):
+    s = page_session
+    hello = s.rpc({'jsonrpc': '2.0', 'id': 1, 'method': 'initialize', 'params': {}})['result']
+    assert hello == {'protocolVersion': '2025-06-18', 'capabilities': {'tools': {'listChanged': False}}, 'serverInfo': {'name': 'page', 'version': 'abc1234'}}
+    assert s.rpc({'jsonrpc': '2.0', 'method': 'notifications/initialized'}) is None                 # 📣 no response to a notification
+    assert s.rpc('{"jsonrpc":"2.0","id":2,"method":"ping"}') == {'jsonrpc': '2.0', 'id': 2, 'result': {}}   # JSON text or a dict
+    listed = s.rpc({'jsonrpc': '2.0', 'id': 3, 'method': 'tools/list'})['result']['tools']
+    assert [t['name'] for t in listed] == ['fetch_wikipedia_article', 'fetch_wikipedia_section', 'fetch_pokemon', 'fetch_oembed', 'search_wikidata',
+                                           'fetch_wikidata_entity', 'search_uniprot', 'fetch_github_repo', 'find']
+    assert all(set(t) == {'name', 'description', 'inputSchema'} for t in listed)
+    assert [s.rpc(bad)['error']['code'] for bad in ('{', [], {'jsonrpc': '2.0', 'id': 4, 'method': 'resources/list'})] == [-32700, -32600, -32601]
+    call = lambda name, arguments: s.rpc({'jsonrpc': '2.0', 'id': 9, 'method': 'tools/call', 'params': {'name': name, 'arguments': arguments}})
+    unknown = call('fetch_pokemn', {})['error']                                                      # 🚫 an unadvertised tool never runs
+    assert (unknown['code'], unknown['data']) == (-32602, {'did_you_mean': 'fetch_pokemon'})
+    bad = call('fetch_wikidata_entity', {'id': 'guitar', 'more': 1})['error']
+    assert bad['code'] == -32602 and bad['data']['problems'] == ['arguments.more: 広告にない引数', 'arguments.id: Q42 の形ではない']
+    assert call('find', {'words': 'x'})['error']['data']['problems'] == ['arguments.words: array ではない（str）']
+    assert s.asked == []                                                                             # nothing was fetched for any of these
+    ran = call('fetch_pokemon', {'name': 'Ditto'})['result']
+    assert ran['isError'] is False and ran['structuredContent']['name'] == 'ditto' and s.asked == ['https://pokeapi.co/api/v2/pokemon/ditto']
+    failed = call('find', {'kind': 'test'})['result']                                                # ⚠️ ran and failed: a result, not an error
+    assert failed == {'content': [{'type': 'text', 'text': 'OSError: offline'}], 'isError': True}
+    assert call('find', {'words': ['a', 'b']})['result'] == {'content': [{'type': 'text', 'text': 'found a b'}], 'isError': False}
+
+
+@pytest.mark.usefixtures("forbid_network")
+def test_inprocess_browser_tools_read_through_the_injected_get(page_session):
+    from mcp_toolcall_lab.mcp_inprocess import call_text
+    s = page_session
+    ok, article = call_text(s.request('tools/call', {'name': 'fetch_wikipedia_article', 'arguments': {'title': 'Exampleville'}}))
+    assert ok and article.startswith('### 📚 Exampleville (en)\n\n- Exampleville\n  - Geography\n  - History\n    - Climate') and 'origin=%2A' in s.asked[0]   # 🌐 CORS, through get
+    ok, headings = call_text(s.request('tools/call', {'name': 'fetch_wikipedia_section', 'arguments': {'title': 'Exampleville'}}))
+    assert ok and headings.split('\n')[:3] == ['- Exampleville', '- Geography', '- History'] and len(s.asked) == 1    # the article is cached: no second fetch
+    ok, section = call_text(s.request('tools/call', {'name': 'fetch_wikipedia_section', 'arguments': {'title': 'Exampleville', 'heading': 'Geography'}}))
+    assert ok and 'JR Exampleville' in section
+    response = s.request('tools/call', {'name': 'search_wikidata', 'arguments': {'query': 'ギター', 'lang': 'ja'}})
+    assert response['result']['structuredContent']['items'][0]['id'] == 'Q6607' and 'Q6607' in call_text(response)[1]
+    sent = [row['message'].get('method') for row in s.trace if row['event'] == 'mcp/request']      # 🤝 the client's handshake, once
+    assert sent == ['initialize', 'notifications/initialized', 'tools/call', 'tools/call', 'tools/call', 'tools/call']
+    assert [row['message']['id'] for row in s.trace if row['event'] == 'mcp/response'] == [1, 2, 3, 4, 5]
+
+
+@pytest.mark.usefixtures("forbid_network")
+def test_inprocess_ask_offers_the_judged_tools_and_refuses_the_rest(page_session):
+    s = page_session
+    route = s.ask('ポケモンのメタモンの種族値は？')                                                    # ⚖️ one family, confidently
+    assert (route['tool_family'], route['fallback_reason'], route['offered']) == ('pokeapi', None, ['fetch_pokemon'])
+    assert [t['function']['name'] for t in s.openai_tools()] == ['fetch_pokemon']
+    assert s.openai_tools()[0]['function']['parameters']['required'] == ['name']
+    ran = s.call('fetch_pokemon', '{"name": "ditto"}')                                               # the JSON text a model wrote
+    assert ran['ok'] and ran['call'] == 'fetch_pokemon {"name": "ditto"}' and len(ran['result']) <= s.clip
+    refused = s.call('fetch_github_repo', '{"repo": "a/b"}')                                         # 🚫 listed, but not offered for this question
+    assert refused == {'ok': False, 'call': 'fetch_github_repo {"repo": "a/b"}', 'result': '❌ 渡していない道具'}
+    assert s.call('fetch_pokemon', {'name': 'ditto'})['result'] == '❌ 道具は 1 つの質問につき 2 回まで'  # a refusal spends a call too
+    assert [c['ok'] for c in s.trail] == [True, False, False]
+    s.ask('ポケモンのメタモンの種族値は？')
+    assert s.call('fetch_pokemon', '{"name": ')['result'] == '❌ 引数が JSON ではない（Expecting value）'
+    assert s.call('fetch_pokemn', '{}')['result'] == '❌ 渡していない道具（もしかして fetch_pokemon）'
+    assert s.ask('こんにちは')['offered'] == [] and s.trail == []                                    # no tool is needed: none offered, a new trail
+    vague = s.ask('これを調べて')                                                                    # low confidence: every tool
+    assert vague['fallback_reason'] and vague['offered'] == list(s.tools())
+    cued = s.ask('この youtube の動画は何？ https://youtu.be/x')                                      # 🏷️ a cue names a tool no family covers
+    assert cued['cued'] == ['fetch_oembed'] and cued['offered'] == ['fetch_oembed']
+    numbers = s.summary()
+    assert numbers['outcomes'] == {'✅': 1, '⚠️': 0, '❌': 4}                                         # the four refusals never reached tools/call
+    assert numbers['routes'] == {'pokeapi': 2, 'none': 2, '⏸ low_confidence': 1} and numbers['methods']['tools/list'] == 2 and numbers['rows'] == len(s.trace)
+    plain = type(s)(s.tools(), s.run)                                                                # no backend: every tool, and it says so
+    assert plain.ask('ポケモン')['fallback_reason'] == 'no_backend' and len(plain.openai_tools()) == len(s.tools())
+
+
+@pytest.mark.usefixtures("forbid_network")
+def test_inprocess_arguments_and_calls_from_words(page_session):
+    from mcp_toolcall_lab.mcp_inprocess import check_arguments, loose_arguments
+    s, tools = page_session, page_session.tools()
+    assert loose_arguments(tools['fetch_wikidata_entity']['inputSchema'], 'Q42 lang=ja') == {'lang': 'ja', 'id': 'Q42'}
+    assert loose_arguments(tools['find']['inputSchema'], 'onto 「概念 一覧」 台帳') == {'kind': 'onto', 'words': ['概念 一覧', '台帳']}
+    assert loose_arguments(tools['search_uniprot']['inputSchema'], 'hemoglobin size=3') == {'size': 3, 'query': 'hemoglobin'}
+    assert loose_arguments(tools['search_wikidata']['inputSchema'], 'ギター')['lang'] == 'ja'           # Japanese words: lang=ja
+    assert loose_arguments({}, '{"a": 1}') == {'a': 1}
+    assert check_arguments(tools['search_uniprot']['inputSchema'], {'query': 'x', 'size': True}) == ['arguments.size: integer ではない（bool）']
+    before = s.ask('こんにちは')
+    assert s.from_words('メタモンのポケモン')[:2] == ('fetch_pokemon', {'name': 'メタモン'})
+    name, args, why = s.from_words('https://youtu.be/x の題名を教えて')
+    assert (name, args) == ('fetch_oembed', {'url': 'https://youtu.be/x'}) and '🏷️' in why and '🧩' in why
+    assert s.from_words('wikidata の Q6607')[:2] == ('fetch_wikidata_entity', {'id': 'Q6607'})
+    assert s.from_words('wikipedia') is None and s.route is before                                  # 🗣️ words do not replace the question's route
+
+
 # ═══ · html snapshot experiment ════════════════════════════════════════════════════════════
 # The first offline extraction experiment (experiments/html_snapshot); its CLI delegates to the shared parser.
 

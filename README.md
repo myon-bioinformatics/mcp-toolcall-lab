@@ -311,6 +311,13 @@ remain owned here. See [Pages/stub boundaries](docs/stub-pages.md),
 [local stub roadmap](docs/stub-front-roadmap.md), and the separate
 [Wikipedia-only Deno MCP deployment](docs/wikipedia-mcp-deploy.md).
 
+A page that runs Python itself (Pyodide) has no socket to listen on. [`mcp_inprocess.py`](src/mcp_toolcall_lab/mcp_inprocess.py)
+is MCP without HTTP for that case: `Session` answers initialize, ping, tools/list and tools/call in one process, with the same
+refusals (an unlisted tool or arguments against the `inputSchema` are `-32602`; a tool that ran and failed is `isError`), is its
+own client, and keeps the JSONL trace. The host registers its tools and injects the transport (`browser_tools(get)` gives this
+repository's readers that a browser can use). Around a model it offers only the tools a judgment backend picks and refuses a
+call that was not offered. Stdlib only; the portfolio's 💬 chat runs it for `/mcp` and `/ask`.
+
 The public municipality examples use fictional Exampleville / Example Region
 (code `90001`), not a user location. Live Wikipedia starts with an empty title;
 offline article fixtures are synthetic.
