@@ -127,7 +127,10 @@ or a replacement for the full test environment.
 ### Requirements
 
 - Python **3.12+**. Exact dependency versions are recorded in `uv.lock`; the
-  Playwright `pyee` 15 override requires Python 3.12 or newer.
+  Playwright `pyee` 15 override requires Python 3.12 or newer. Implementation
+  and the main pytest suite follow the newest Python 3.x (3.15 today), which
+  is also recommended for this package. The [result parity workflow](.github/workflows/python-result-parity.yml)
+  checks a representative result on Python 3.12 by SHA-256 comparison against 3.15.
 - Core dependencies include FastMCP, MCP, and Pydantic; see [`pyproject.toml`](pyproject.toml).
 - `[tool.uv] override-dependencies` lifts upstream Gradio/Playwright caps for
   `pillow`, `safehttpx`, `tomlkit`, and `pyee`. Overrides replace upstream
