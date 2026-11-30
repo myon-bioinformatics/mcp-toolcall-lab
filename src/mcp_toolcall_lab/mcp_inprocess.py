@@ -112,10 +112,12 @@ class Session:
 
     def __init__(self, tools: Mapping[str, dict] | Callable[[], Mapping[str, dict]], run: Callable[[str, dict], tuple[str, dict | None]], *,
                  info: Mapping[str, str] | Callable[[], Mapping[str, str]] | None = None, families: Mapping[str, tuple] | None = None,
-                 cues: Mapping[str, tuple] | None = None, backend: Any = None, calls: int = 2, clip: int = 600, rows: int = 400) -> None:
+                 cues: Mapping[str, tuple] | None = None, backend: Any = None, calls: int = 2, clip: int = 600, rows: int = 400,
+                 nli_prompts: Mapping[str, str] | None = None) -> None:
         self._tools, self.run, self._info = tools, run, info or {'name': 'mcp-toolcall-lab', 'version': '-'}
         self.families, self.cues, self.backend = dict(families or {}), dict(cues or {}), backend
         self.calls, self.clip, self.rows = calls, clip, rows
+        self.nli_prompts = dict(nli_prompts or {})
         self.trace: list[dict] = []
         self.route: dict | None = None            # ⚖️ the last question's decision (ask)
         self.trail: list[dict] = []               # 🔧 the last question's calls (call)
@@ -182,7 +184,7 @@ class Session:
             message['id'] = self._id
         return self.rpc(message)
 
-    def decide(self, question: str) -> dict:
+    def decide(self, question: str, *, nli_scores: Mapping[str, float] | None = None, trace: bool = True) -> dict:
         """⚖️ Which of the server's tools a question is offered: one family's when the backend is confident, none when it is
         confident no tool is needed, else every tool. A tool whose ``cues`` the question names joins them, and alone stands in
         for none or every tool (the backend has no family for it). The decision joins the trace; ``offered`` and ``cued`` are in it."""
@@ -197,12 +199,23 @@ class Session:
             chosen = [t for t in tools if t in self.families[family]] if family in self.families and family != 'none' else None
             row = {**decision, 'offered': list(dict.fromkeys([*(chosen or []), *cued])) if chosen or cued else [] if family == 'none' else tools}
         row['cued'] = cued
-        self.note('jev/route_decision', question=question, **row)
+        if nli_scores is not None and not row['offered']:
+            from .jev_router import NLI_HYPOTHESES, apply_nli
+            row = apply_nli(row, nli_scores, self.families, tools, NLI_HYPOTHESES | self.nli_prompts)
+        if trace:
+            self.note('jev/route_decision', question=question, **row)
         return row
 
-    def ask(self, question: str) -> dict:
+    def nli_hypotheses(self, question: str) -> dict[str, str]:
+        """Pairs for an optional NLI model in the host, after a keyword miss."""
+        from .jev_router import NLI_HYPOTHESES, nli_hypotheses
+        if self.decide(question, trace=False)['offered']:
+            return {}
+        return nli_hypotheses(self.families, self.tools(), NLI_HYPOTHESES | self.nli_prompts)
+
+    def ask(self, question: str, *, nli_scores: Mapping[str, float] | None = None) -> dict:
         """🤖 A new question: a new 🔧 trail, and ⚖️ ``decide`` says which tools it is offered (kept as ``route``)."""
-        self.trail, self.route = [], self.decide(question)
+        self.trail, self.route = [], self.decide(question, nli_scores=nli_scores)
         return self.route
 
     def openai_tools(self) -> list[dict]:
@@ -334,6 +347,8 @@ def browser_tools(get: Callable[[str], str]) -> dict:
         if any('body' in row for row in result):              # 📑 a section: its heading and body
             return '\n\n'.join(f'{row["heading_markdown"]}\n\n{row["body"][:800]}' for row in result), {'sections': result}
         return '\n'.join(f'- {row["heading"]}' for row in result) or '0 件', {'sections': result}   # 📑 the headings to pick from
+    from .jev_router import NLI_KEYLESS_FAMILIES
+
     return {'tools': tools, 'run': run, 'cues': {name: cues for name, (*_, cues) in keyless.TOOLS.items()},
             'families': {'wikipedia': ('fetch_wikipedia_article', 'fetch_wikipedia_section', 'search_wikidata', 'fetch_wikidata_entity'),
-                         'pokeapi': ('fetch_pokemon',), 'ironmate': ('fetch_github_repo',), 'none': ()}}
+                         'pokeapi': ('fetch_pokemon',), 'ironmate': ('fetch_github_repo',), 'none': (), **NLI_KEYLESS_FAMILIES}}

@@ -1565,3 +1565,27 @@ def test_cli_distinguishes_identity_from_content(capsys):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+def test_inprocess_nli_only_fills_a_keyword_miss(page_session):
+    session = page_session
+    assert session.nli_hypotheses("ポケモンのタイプ") == {}
+    prompts = session.nli_hypotheses("ピカチュウのタイプは？")
+    assert {"pokeapi", "none", "uniprot", "oembed"} <= prompts.keys()
+    assert not session.trace
+
+    scores = dict.fromkeys(prompts, 0.1)
+    assert session.ask("助かりました", nli_scores=scores)["offered"] == []
+    assert session.ask("ピカチュウのタイプは？", nli_scores={"pokeapi": 0.9})["offered"] == []
+    scores["pokeapi"] = 0.9
+    decision = session.ask("ピカチュウのタイプは？", nli_scores=scores)
+    assert (decision["offered"], decision["prob_source"]) == (["fetch_pokemon"], "nli")
+    assert [row["function"]["name"] for row in session.openai_tools()] == ["fetch_pokemon"]
+    assert not session.call("fetch_wikipedia_article", '{"title":"Exampleville"}')["ok"]
+
+    scores["none"] = 0.95
+    assert session.ask("ありがとう", nli_scores=scores)["offered"] == []
+    scores["none"] = 0.1
+    scores["oembed"] = 0.9
+    assert session.ask("ピカチュウのタイプは？", nli_scores=scores)["offered"] == []
+    assert session.ask("ポケモンのタイプ", nli_scores=scores)["prob_source"] == "keyword"
