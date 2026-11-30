@@ -43,7 +43,9 @@ jobs:
           save-cache: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
           prune-cache: true
       - name: Install locked Playwright CLI (stub is standard-library source)
-        run: uv run --locked --only-group ci-wiki-screenshot --exact playwright install --with-deps --only-shell chromium
+        uses: myon-bioinformatics/myon-bioinformatics/.github/actions/setup-chromium@main
+        with:
+          cli: uv run --locked --only-group ci-wiki-screenshot --exact playwright
       - name: Screenshot title-entered and heading-selected (fixture)
         if: ${{ github.event_name != 'workflow_dispatch' || inputs.live_wikipedia != true }}
         env:

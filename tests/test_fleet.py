@@ -226,8 +226,15 @@ def test_all_screenshot_commands_use_the_same_exact_group():
     prefix = 'uv run --locked --only-group ci-wiki-screenshot --exact '
     commands = [line.strip().removeprefix('run: ') for line in workflow.splitlines()
                 if line.strip().startswith('run: ')]
+    jobs = yaml.safe_load(workflow)['jobs']
+    assert len(jobs) == 1
+    setup = [step for step in next(iter(jobs.values()))['steps']
+             if step.get('uses', '').startswith(
+                 f'{fleet.PARENT}/.github/actions/setup-chromium@')]
+    assert len(setup) == 1
+    assert setup[0]['with']['cli'] == prefix + 'playwright'
+    assert setup[0]['with'].get('profile', 'shell') == 'shell'
     assert commands == [
-        prefix + 'playwright install --with-deps --only-shell chromium',
         prefix + 'python scripts/wikipedia_article_screenshot.py --out test-results/wiki-screenshots',
         prefix + 'python scripts/wikipedia_article_screenshot.py --live --out test-results/wiki-screenshots',
     ]

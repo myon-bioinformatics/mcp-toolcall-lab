@@ -719,7 +719,13 @@ def _assert_no_automatic_models(workflows):
         "librechat-mcp", "openwebui-mcp", "openai-mock", "stub-cpu", "stub-front",
     }
     assert all(row["dockerfile"] != PORTABLE["dockerfile"] for row in automatic)
-    assert set(runtime["jobs"]) == {"runtime", "browser-protocol"}  # The manual portable-live job was removed (2026-11-23).
+    jobs = runtime["jobs"]
+    # Permit only the shared classifier alongside the two existing test jobs.
+    assert set(jobs) == {"changes", "runtime", "browser-protocol"}
+    assert jobs["changes"]["uses"] == (
+        "myon-bioinformatics/myon-bioinformatics/.github/workflows/reusable-change-detection.yml@main"
+    )
+    assert "steps" not in jobs["changes"]
 
 
 def test_no_workflow_builds_the_model_image_or_publishes_pages():
