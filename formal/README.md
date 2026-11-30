@@ -30,10 +30,32 @@
 候補として誤った分類を高く採点するかどうか、モデルの正答率、所要時間は実測で扱う。
 Lean の証明範囲は固定された選択と実行条件のモデルであり、スコアの数値変換や同時更新の性質は別途検証を要する。
 
+Python の接続テストはリポジトリのルートから実行する。
+
 ```sh
 PYTHONPATH=src python -S -m unittest discover -s tests -p test_formal_nli_routing.py
-cd formal && lean NliRouting.lean
 ```
 
-CI は親リポジトリの [共通 Lean 検証](https://github.com/myon-bioinformatics/myon-bioinformatics/blob/main/docs/lean-verify.md)
-を呼び出し、証明のコンパイルと定理ごとの公理依存を監査する。ブラウザと通常の Python 実行には Lean は不要である。
+Lean の検査と公理監査は、Aoi と同じ親リポジトリの
+[`lean_verify.py`](https://github.com/myon-bioinformatics/myon-bioinformatics/blob/main/lean_verify.py) で実行する。
+以下は親リポジトリを隣にチェックアウトした場合の例である。
+
+```sh
+python -S ../myon-bioinformatics/lean_verify.py \
+  --cwd formal --required \
+  --theorem McpToolcallLab.existing_candidates_preserved \
+  --theorem McpToolcallLab.invalid_scores_preserve_route \
+  --theorem McpToolcallLab.accepted_scores_valid \
+  --theorem McpToolcallLab.accepted_unique_winner \
+  --theorem McpToolcallLab.no_qualified_score_preserves_route \
+  --theorem McpToolcallLab.qualified_score_enables_selection \
+  --theorem McpToolcallLab.accepted_family_has_registered_tool \
+  --theorem McpToolcallLab.offered_tools_registered \
+  --theorem McpToolcallLab.dispatch_requires_guards \
+  --json-output build/lean-verification.json \
+  NliRouting.lean
+```
+
+CI も親リポジトリの [共通 Lean 検証](https://github.com/myon-bioinformatics/myon-bioinformatics/blob/main/docs/lean-verify.md)
+経由で同じラッパーを実行する。検証結果は `lean-verification` の成果物に保存される。
+ブラウザと通常の Python 実行には Lean は不要である。
