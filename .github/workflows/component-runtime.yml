@@ -10,6 +10,8 @@ on:
       - 'uv.lock'
       - 'scripts/check_runtime_trust.py'
       - 'tests/test_runtime_trust.py'
+      - 'tests/test_browser_fetch_protocol.py'
+      - 'tests/test_stub_demo_browser.py'
       - '.github/workflows/component-runtime.yml'
 
 permissions:
@@ -19,7 +21,16 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
+  changes:
+    uses: myon-bioinformatics/myon-bioinformatics/.github/workflows/reusable-change-detection.yml@main
+    with:
+      suite_paths: >-
+        {"browser":["tests/test_browser_fetch_protocol.py","tests/test_stub_demo_browser.py"],
+         "runtime":["scripts/check_runtime_trust.py","tests/test_runtime_trust.py"]}
+
   runtime:
+    needs: changes
+    if: needs.changes.outputs.run_all != 'false' || contains(fromJSON(needs.changes.outputs.selected_suites || '[]'), 'runtime')
     runs-on: ubuntu-latest
     timeout-minutes: 20
     strategy:
@@ -94,6 +105,8 @@ jobs:
           if-no-files-found: error
 
   browser-protocol:
+    needs: changes
+    if: needs.changes.outputs.run_all != 'false' || contains(fromJSON(needs.changes.outputs.selected_suites || '[]'), 'browser')
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -113,7 +126,9 @@ jobs:
           save-cache: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
           prune-cache: true
       - name: Install the locked real browser
-        run: uv run --locked --extra test --extra browser-test playwright install --with-deps --only-shell chromium
+        uses: myon-bioinformatics/myon-bioinformatics/.github/actions/setup-chromium@main
+        with:
+          cli: uv run --locked --extra test --extra browser-test playwright
       - name: Exercise browser fetch and repeated stub flows
         run: uv run --locked --extra test --extra browser-test pytest -q tests/test_browser_fetch_protocol.py tests/test_stub_demo_browser.py --junitxml=test-results/browser-protocol.xml
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
