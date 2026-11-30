@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json, os, time
+from collections.abc import Iterable, Mapping
 from dataclasses import asdict, dataclass; from datetime import datetime, UTC; from typing import Any
 
 from mcp_toolcall_lab.jev_backend import Backend
@@ -11,6 +12,50 @@ from mcp_toolcall_lab.mock.common import append_jsonl
 
 EVENT_ROUTE_DECISION = "jev/route_decision"
 TOOL_FAMILIES = ("ironmate", "wikipedia", "pokeapi", "mock", "none")
+
+# A host can add hypotheses for other registered families, for example test results.
+NLI_HYPOTHESES = {
+    "wikipedia": "これは百科事典（Wikipedia）で人物・場所・物事を調べる質問だ。",
+    "pokeapi": "これはポケモンについての質問だ。",
+    "ironmate": "これは GitHub のリポジトリやその中のファイルについての質問だ。",
+    "oembed": "これは動画や音楽の URL について、題名や作者を知りたい質問だ。",
+    "uniprot": "これはタンパク質や遺伝子についての質問だ。",
+    "none": "これは挨拶や文章の言い換えなど、何も調べずに答えられる依頼だ。",
+}
+NLI_KEYLESS_FAMILIES = {"oembed": ("fetch_oembed",), "uniprot": ("search_uniprot",)}
+
+
+def nli_hypotheses(
+    families: Mapping[str, Iterable[str]], tools: Iterable[str],
+    hypotheses: Mapping[str, str] = NLI_HYPOTHESES,
+) -> dict[str, str]:
+    """Build the hypotheses for this host's available tool families."""
+    names = set(tools)
+    active = {family: text for family, text in hypotheses.items()
+              if family != "none" and names.intersection(families.get(family, ()))}
+    if active:
+        active["none"] = hypotheses.get("none", NLI_HYPOTHESES["none"])
+    return active
+
+
+def apply_nli(
+    route: dict, scores: Mapping[str, float], families: Mapping[str, Iterable[str]],
+    tools: list[str], hypotheses: Mapping[str, str] = NLI_HYPOTHESES,
+) -> dict:
+    """Adopt a single confident family only when keyword routing offered no tools."""
+    if route["offered"] or not isinstance(scores, Mapping) or not scores:
+        return route
+    if set(scores) != set(nli_hypotheses(families, tools, hypotheses)):
+        return route
+    if any(type(score) not in (int, float) or not 0 <= score <= 1 for score in scores.values()):
+        return route
+    family = max(scores, key=scores.__getitem__)
+    confidence = scores[family]
+    if family == "none" or confidence < 0.5 or sum(score == confidence for score in scores.values()) != 1:
+        return route
+    offered = [name for name in tools if name in families[family]]
+    return {**route, "tool_family": family, "needs_tool": True, "confidence": confidence,
+            "prob_source": "nli", "fallback_reason": None, "offered": offered}
 
 
 @dataclass(frozen=True)
