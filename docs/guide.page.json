@@ -24,34 +24,21 @@
      "blocks": [
       {
        "type": "section",
-       "title": "🧭 ブラウザで開く",
+       "title": "📥 取得",
        "blocks": [
         {
          "type": "text",
-         "text": "公開のたびに、このリポジトリの main からポートフォリオの 🔌 MCP 実験室で組み立てます。🧪 検証の結果は stub-pages の Actions に。"
+         "text": "モックは 1 ファイルずつ。置いて動かします（▶️ 実行）。"
         },
         {
-         "type": "links",
-         "items": [
-          {
-           "label": "🔎 Tool Lab（Wiki・Pixiv・ニコニコ・ポケモン）",
-           "href": "https://myon-bioinformatics.github.io/tools/#mcp"
-          },
-          {
-           "label": "🧮 Execution Lab（呼び出し記録の集計）",
-           "href": "https://myon-bioinformatics.github.io/tools/#mcp-execution"
-          },
-          {
-           "label": "🧪 stub-pages の Actions",
-           "href": "https://github.com/myon-bioinformatics/mcp-toolcall-lab/actions/workflows/stub-pages.yml"
-          }
-         ]
+         "type": "output",
+         "text": "curl -fsSLO https://raw.githubusercontent.com/myon-bioinformatics/mcp-toolcall-lab/main/openwebui_mcp_mock.py\ncurl -fsSLO https://raw.githubusercontent.com/myon-bioinformatics/mcp-toolcall-lab/main/librechat_mcp_mock.py"
         }
        ]
       },
       {
        "type": "section",
-       "title": "▶️ モックを動かす",
+       "title": "▶️ 実行",
        "blocks": [
         {
          "type": "card",
@@ -94,6 +81,33 @@
           {
            "type": "output",
            "text": "$ python -m mcp_toolcall_lab.export"
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "type": "section",
+       "title": "🧭 ブラウザで開く",
+       "blocks": [
+        {
+         "type": "text",
+         "text": "公開のたびに、このリポジトリの main からポートフォリオの 🔌 MCP 実験室で組み立てます。🧪 検証の結果は stub-pages の Actions に。"
+        },
+        {
+         "type": "links",
+         "items": [
+          {
+           "label": "🔎 Tool Lab（Wiki・Pixiv・ニコニコ・ポケモン）",
+           "href": "https://myon-bioinformatics.github.io/tools/#mcp"
+          },
+          {
+           "label": "🧮 Execution Lab（呼び出し記録の集計）",
+           "href": "https://myon-bioinformatics.github.io/tools/#mcp-execution"
+          },
+          {
+           "label": "🧪 stub-pages の Actions",
+           "href": "https://github.com/myon-bioinformatics/mcp-toolcall-lab/actions/workflows/stub-pages.yml"
           }
          ]
         }
