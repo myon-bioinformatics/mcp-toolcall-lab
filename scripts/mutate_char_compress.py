@@ -64,15 +64,28 @@ def mutants(tree: ast.AST, source: str):
             yield from variant(lambda t, o=other: setattr(t, "op", o()), "+<->-")
 
 
+def mutant_source(tree: ast.Module) -> str:
+    """Only score the intended mutation, even on Python with unparser bugs."""
+    code = ast.unparse(tree)
+    try:
+        reparsed = ast.parse(code)
+    except SyntaxError as exc:
+        raise ValueError("ast.unparse produced invalid mutant source") from exc
+    if ast.dump(reparsed) != ast.dump(tree):
+        raise ValueError("ast.unparse changed the mutant's syntax tree")
+    return code
+
+
 def main() -> int:
     original = TARGET.read_text(encoding="utf-8")
     tree = ast.parse(original)
+    original_ast = ast.dump(tree)
     killed, survived = 0, []
     try:
         for desc, new in mutants(tree, original):
-            code = ast.unparse(new)
-            if code == ast.unparse(tree):
+            if ast.dump(new) == original_ast:
                 continue
+            code = mutant_source(new)
             TARGET.write_text(code, encoding="utf-8")
             # Same-size rewrites within one second would reuse a stale .pyc.
             for pyc in (TARGET.parent / "__pycache__").glob(f"{TARGET.stem}.*.pyc"):
