@@ -932,7 +932,7 @@ def test_terminal_css_is_generated_from_pysaiyanweboo() -> None:
     assert module.TARGET == TERMINAL_CSS_SOURCE
     text = TERMINAL_CSS_SOURCE.read_text(encoding="utf-8")
     assert pysaiyanweboo.check_bundle(TERMINAL_CSS_SOURCE, **module.bundle_options()) == []
-    assert text.startswith("/* web-ui-bundle/1 commit=")
+    assert text.startswith("/* pswb-bundle/1 commit=")
     assert "/* css/themes/terminal.css */" in text and 'body[data-ui-theme="terminal"]' in text and ".term-workspace{" in text
     assert "cdn.jsdelivr.net" not in text
     galleria = module.GALLERIA.read_text(encoding="utf-8")
