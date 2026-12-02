@@ -1,5 +1,5 @@
 # ascii_artist.py
-# metadata: __all__=42 | base_sha=7c21bacfac7b60327b77f9b31a87869ef7838a7e | updated_at=2026-09-23T05:39:43Z
+# metadata: __all__=48 | base_sha=7c21bacfac7b60327b77f9b31a87869ef7838a7e | updated_at=2026-09-23T05:39:43Z
 """ASCII art generation, conversion, layout and text-based diagrams in one standard-library file."""
 
 __all__ = [
@@ -7,6 +7,7 @@ __all__ = [
     "generate_triangle",
     "generate_diamond",
     "generate_box",
+    "box_html",
     "get_template",
     "list_templates",
     "banner",
@@ -26,6 +27,7 @@ __all__ = [
     "flow",
     "branch",
     "tree",
+    "json_tree",
     "to_json",
     "from_json",
     "to_edges",
@@ -42,13 +44,38 @@ __all__ = [
     "validate_flow",
     "flow_html",
     "flow_mermaid",
+    "flow_markdown",
+    "flow_fence_html",
+    "flow_fragment_css",
     "flow_document",
     "flow_css",
     "patch_flow",
+    "import_flow_workspace",
+    "validate_flow_workspace",
+    "read_flow_workspace",
+    "flow_workspace_bytes",
+    "patch_flow_workspace",
+    "AXIS_SCHEMA",
+    "validate_axis",
+    "parse_axis_json",
+    "axis_html",
+    "axis_markdown",
+    "axis_fence_html",
+    "FIGURE_SCHEMA",
+    "FIGURE_KINDS",
+    "validate_checklist",
+    "checklist_html",
+    "make_figure",
+    "figure_template",
+    "validate_figure",
+    "parse_figure_json",
+    "figure_html",
+    "figure_markdown",
+    "figure_fence_html",
 ]
 
-import argparse, csv, html, json, re, sys, unicodedata
-from collections import deque; from dataclasses import dataclass; from typing import Any, Callable, Iterable, Literal, Mapping, Protocol
+import argparse, csv, html, json, math, re, sys, unicodedata
+from collections import deque; from dataclasses import dataclass; from typing import Any, Callable, Iterable, Literal, Mapping, Protocol; from urllib.parse import urlsplit
 
 SUPPORTED = {
     "generation": [
@@ -62,6 +89,7 @@ SUPPORTED = {
         "edge-list and adjacency adapters",
         "Mermaid / DOT / Markdown-outline subset conversion",
         "Diagram inventory and topology statistics",
+        "JSON tree preview of literal types, commas and indexed arrays with optional caller-owned validation",
         "web-ui HTML contract v1 document emission for Diagram or text art",
     ],
     "llm_adapter": [
@@ -1092,6 +1120,16 @@ def generate_box(
     return box
 
 
+def box_html(text: str) -> str:
+    """Return a standalone rounded HTML box that wraps within its container."""
+    if not isinstance(text, str):
+        raise TypeError("text must be a string")
+    style = ("display:inline-block;box-sizing:border-box;max-inline-size:100%;"
+             "padding:.25em .65em;border:1px solid currentColor;border-radius:.6em;"
+             "white-space:pre-wrap;overflow-wrap:anywhere")
+    return f'<div class="ascii-artist-box" style="{style}">{html.escape(text)}</div>'
+
+
 _TABLE_JUNCTIONS = {
     "single": {"t": "┬", "m": "┼", "b": "┴", "l": "├", "r": "┤"},
     "double": {"t": "╦", "m": "╬", "b": "╩", "l": "╠", "r": "╣"},
@@ -1342,6 +1380,211 @@ _CLI_READERS: dict[str, Callable[[str], Diagram]] = {
 }
 
 
+# Bounded, self-contained SVG number-line figures. The data producer owns all
+# domain judgements; this module validates coordinates and draws them as given.
+AXIS_SCHEMA = "ascii-artist-axis/1"
+AXIS_MAX_INPUT = 256 * 1024
+
+
+def _axis_fields(value, required, optional=()):
+    if type(value) is not dict or not set(required) <= value.keys() or set(value) - set(required) - set(optional):
+        raise ValueError("invalid axis figure fields")
+
+
+def _axis_number(value, name):
+    if type(value) not in (int, float):
+        raise ValueError(f"{name} must be finite numeric")
+    try:
+        if not math.isfinite(value):
+            raise ValueError(f"{name} must be finite numeric")
+    except OverflowError as exc:
+        raise ValueError(f"{name} exceeds finite numeric range") from exc
+    return value
+
+
+def _axis_choice(value, options, name):
+    if value not in options or type(value) is not str:
+        raise ValueError(f"invalid {name}")
+    return value
+
+
+def validate_axis(spec):
+    """Copy and strictly validate one recorded number-line diagram (no inference)."""
+    _axis_fields(spec, ("schema", "title", "min", "max", "rows"),
+                 ("caption", "direction", "align", "ticks"))
+    if spec["schema"] != AXIS_SCHEMA:
+        raise ValueError("unsupported axis schema")
+    minimum = _axis_number(spec["min"], "min")
+    maximum = _axis_number(spec["max"], "max")
+    if minimum >= maximum:
+        raise ValueError("invalid axis span")
+    try:
+        if not math.isfinite(maximum - minimum):
+            raise ValueError("invalid axis span")
+    except OverflowError as exc:
+        raise ValueError("invalid axis span") from exc
+    ticks = spec.get("ticks", 3)
+    if type(ticks) is not int or not 1 <= ticks <= 10:
+        raise ValueError("ticks must be 1..10")
+    rows = spec["rows"]
+    if type(rows) is not list or not 1 <= len(rows) <= 12:
+        raise ValueError("rows must contain 1..12 entries")
+    result = {
+        "schema": AXIS_SCHEMA,
+        "title": _flow_label(spec["title"], length=120),
+        "caption": _flow_label(spec.get("caption", ""), required=False, length=240),
+        "min": minimum, "max": maximum, "ticks": ticks,
+        "direction": _axis_choice(spec.get("direction", "ltr"), ("ltr", "rtl"), "direction"),
+        "align": _axis_choice(spec.get("align", "center"),
+                              ("left", "center", "right"), "align"),
+        "rows": [],
+    }
+    for row in rows:
+        _axis_fields(row, ("label",), ("segments", "markers"))
+        segments, markers = row.get("segments", []), row.get("markers", [])
+        if type(segments) is not list or type(markers) is not list or (
+            not segments and not markers
+        ) or len(segments) > 16 or len(markers) > 32:
+            raise ValueError("each row needs at most 16 segments and 32 markers")
+        checked = {"label": _flow_label(row["label"], length=80),
+                   "segments": [], "markers": []}
+        for seg in segments:
+            _axis_fields(seg, ("from", "to"), ("style", "closed_start", "closed_end", "arrow"))
+            start = _axis_number(seg["from"], "segment from")
+            end = _axis_number(seg["to"], "segment to")
+            if not minimum <= start < end <= maximum:
+                raise ValueError("segment must lie within axis and have positive width")
+            closed_start, closed_end = seg.get("closed_start", True), seg.get("closed_end", True)
+            if type(closed_start) is not bool or type(closed_end) is not bool:
+                raise ValueError("segment endpoint closure must be boolean")
+            checked["segments"].append({
+                "from": start, "to": end,
+                "style": _axis_choice(seg.get("style", "solid"),
+                                      ("solid", "dashed"), "segment style"),
+                "closed_start": closed_start, "closed_end": closed_end,
+                "arrow": _axis_choice(seg.get("arrow", "none"),
+                                      ("none", "start", "end", "both"), "arrow"),
+            })
+        for mark in markers:
+            _axis_fields(mark, ("value",), ("label", "symbol", "tone"))
+            val = _axis_number(mark["value"], "marker value")
+            if not minimum <= val <= maximum:
+                raise ValueError("marker outside axis")
+            checked["markers"].append({
+                "value": val,
+                "label": _flow_label(mark.get("label", ""), required=False, length=80),
+                "symbol": _axis_choice(mark.get("symbol", "dot"),
+                                        ("dot", "ring", "cross", "diamond"), "symbol"),
+                "tone": _axis_choice(mark.get("tone", "neutral"),
+                                      ("neutral", "success", "warning", "danger"), "tone"),
+            })
+        result["rows"].append(checked)
+    return result
+
+
+def parse_axis_json(source):
+    """Parse strict bounded JSON, rejecting duplicate keys and nonfinite literals."""
+    return validate_axis(_strict_json(source, name="axis"))
+
+def axis_markdown(spec):
+    """Produce a portable fenced number-line, with validated deterministic JSON."""
+    data = validate_axis(spec)
+    source = json.dumps(data, ensure_ascii=False, indent=2, allow_nan=False)
+    for char in ("\u0085", "\u2028", "\u2029"):
+        source = source.replace(char, "\\u%04x" % ord(char))
+    return "\x60\x60\x60ascii-axis\n" + source + "\n\x60\x60\x60\n"
+
+
+def axis_fence_html(source):
+    """Adapter for markdown.markdown_to_html(fence_renderers=...)."""
+    return axis_html(parse_axis_json(source))
+
+
+def axis_html(spec):
+    """Render an escaped, responsive SVG figure; no scripts or external assets."""
+    data = validate_axis(spec)
+    height = 118 + 76 * len(data["rows"])
+    left, right = 190, 766
+    low, high = data["min"], data["max"]
+    span = high - low
+    direction = data["direction"]
+    e = lambda value: html.escape(str(value), quote=True)
+
+    def x(value):
+        frac = (value - low) / span
+        if direction == "rtl":
+            frac = 1 - frac
+        return left + (right - left) * frac
+
+    def num(value):
+        return format(value, ".6g")
+
+    colors = {"neutral": "#617083", "success": "#329b83",
+              "warning": "#c18d31", "danger": "#c64b4b"}
+    parts = [
+        f'<figure class="ascii-artist-axis" style="text-align:{data["align"]};max-width:100%;margin:1em auto">',
+        f'<figcaption>{e(data["title"])}</figcaption>',
+        f'<svg viewBox="0 0 800 {height}" xmlns="http://www.w3.org/2000/svg" '
+        f'role="img" aria-label="{e(data["title"])}" '
+        'style="width:100%;height:auto;max-width:800px;overflow:visible">',
+    ]
+    axis_y = 65 + 76 * len(data["rows"])
+    for t in range(data["ticks"] + 1):
+        value = low + span * t / data["ticks"]
+        pos = x(value)
+        parts.append(f'<line x1="{pos:.3f}" x2="{pos:.3f}" y1="28" y2="{axis_y}" '
+                     'stroke="#9aa3ae" stroke-width=".8" opacity=".35"/>')
+        parts.append(f'<text x="{pos:.3f}" y="{axis_y+26}" text-anchor="middle" '
+                     f'fill="currentColor" font-size="15">{e(num(value))}</text>')
+    parts.append(f'<line x1="{left}" x2="{right}" y1="{axis_y}" y2="{axis_y}" '
+                 'stroke="#9aa3ae" stroke-width="1.5"/>')
+    for index, row in enumerate(data["rows"]):
+        y = 53 + index * 76
+        parts.append(f'<text x="12" y="{y-17}" fill="currentColor" '
+                     f'font-size="17" font-weight="600">{e(row["label"])}</text>')
+        for seg in row["segments"]:
+            xa, xb = x(seg["from"]), x(seg["to"])
+            parts.append(f'<line x1="{xa:.3f}" y1="{y}" x2="{xb:.3f}" y2="{y}" '
+                         f'stroke="#5285bb" stroke-width="9" stroke-linecap="round"'
+                         + (' stroke-dasharray="5 12"' if seg["style"] == "dashed" else "")
+                         + '/>')
+            for coord, closed in ((xa, seg["closed_start"]), (xb, seg["closed_end"])):
+                parts.append(f'<circle cx="{coord:.3f}" cy="{y}" r="5" '
+                             'stroke="#5285bb" stroke-width="2" '
+                             f'fill="{ "#5285bb" if closed else "none" }"/>')
+            for endname, coord in (("start", xa), ("end", xb)):
+                if seg["arrow"] not in (endname, "both"):
+                    continue
+                lower_side = endname == "start"
+                points_left = lower_side == (direction == "ltr")
+                arrow = "←" if points_left else "→"
+                parts.append(f'<text x="{coord:.3f}" y="{y-14}" text-anchor="middle" '
+                             f'fill="#5285bb" font-size="17">{arrow}</text>')
+        for mark in row["markers"]:
+            pos, color = x(mark["value"]), colors[mark["tone"]]
+            shape = mark["symbol"]
+            if shape in ("dot", "ring"):
+                parts.append(f'<circle cx="{pos:.3f}" cy="{y}" r="8" '
+                             f'stroke="{color}" stroke-width="3" '
+                             f'fill={chr(34)}{color if shape == "dot" else "none"}{chr(34)}/>')
+            elif shape == "cross":
+                parts.append(f'<path d="M{pos-7:.3f},{y-7} L{pos+7:.3f},{y+7} '
+                             f'M{pos+7:.3f},{y-7} L{pos-7:.3f},{y+7}" '
+                             f'stroke="{color}" stroke-width="4"/>')
+            else:
+                parts.append(f'<path d="M{pos:.3f},{y-9} L{pos+9:.3f},{y} '
+                             f'L{pos:.3f},{y+9} L{pos-9:.3f},{y} Z" '
+                             f'fill="none" stroke="{color}" stroke-width="3"/>')
+            if mark["label"]:
+                parts.append(f'<text x="{pos:.3f}" y="{y+27}" text-anchor="middle" '
+                             f'font-size="14" fill="currentColor">{e(mark["label"])}</text>')
+    parts.append('</svg>')
+    if data["caption"]:
+        parts.append(f'<p>{e(data["caption"])}</p>')
+    parts.append('</figure>')
+    return "".join(parts)
+
+
 # Card-flow implementation adapted from web-ui (MIT, Copyright (c) 2026 myon).
 # Source and behavioral provenance: docs/card-flows.md.
 FLOW_MAX_INPUT = 256 * 1024
@@ -1373,12 +1616,18 @@ def _flow_cards(value, kind):
 
 def validate_flow(spec):
     """Return a detached canonical source/step card flow; reject unknown fields."""
-    if not isinstance(spec, dict) or set(spec) - {"title", "sources_label", "sources", "steps"}:
+    if not isinstance(spec, dict) or set(spec) - {"title", "sources_label", "sources", "steps", "connector", "align"}:
         raise ValueError("expected flow object")
-    return {"title": _flow_label(spec.get("title", ""), length=120),
-            "sources_label": _flow_label(spec.get("sources_label", "Sources"), length=120),
-            "sources": _flow_cards(spec.get("sources"), "sources"),
-            "steps": _flow_cards(spec.get("steps"), "steps")}
+    result = {"title": _flow_label(spec.get("title", ""), length=120),
+              "sources_label": _flow_label(spec.get("sources_label", "Sources"), length=120),
+              "sources": _flow_cards(spec.get("sources"), "sources"),
+              "steps": _flow_cards(spec.get("steps"), "steps")}
+    for key, choices in (("connector", ("down", "both")), ("align", ("center", "start"))):
+        if key in spec:
+            if spec[key] not in choices:
+                raise ValueError(f"unsupported flow {key}")
+            result[key] = spec[key]
+    return result
 
 def _card_html(card):
     title = '<strong class="ui-flow-card-title">' + html.escape(card["title"]) + '</strong>'
@@ -1390,10 +1639,14 @@ def flow_html(spec):
     data = validate_flow(spec)
     sources = "".join('<li class="ui-flow-source">' + _card_html(c) + '</li>' for c in data["sources"])
     steps = "".join('<li class="ui-flow-step">' + _card_html(c) + '</li>' for c in data["steps"])
-    return ('<figure class="ui-flow" aria-label="' + html.escape(data["title"], quote=True) + '">'
+    connector, align = data.get("connector", "down"), data.get("align", "center")
+    attrs = (' data-flow-connector="both"' if connector == "both" else "")
+    attrs += ' data-flow-align="start"' if align == "start" else ""
+    arrow = "↓↑" if connector == "both" else "↓"
+    return ('<figure class="ui-flow"' + attrs + ' aria-label="' + html.escape(data["title"], quote=True) + '">'
             '<figcaption class="ui-flow-caption">' + html.escape(data["title"]) + '</figcaption>'
             '<ul class="ui-flow-sources" aria-label="' + html.escape(data["sources_label"], quote=True) + '">'
-            + sources + '</ul><div class="ui-flow-arrow" aria-hidden="true">↓</div>'
+            + sources + '</ul><div class="ui-flow-arrow" aria-hidden="true">' + arrow + '</div>'
             '<ol class="ui-flow-steps">' + steps + '</ol></figure>')
 
 def _mermaid_label(value):
@@ -1414,11 +1667,37 @@ def flow_mermaid(spec):
     lines += [f'        S{i}["{_card_mermaid(card)}"]' for i, card in enumerate(data["sources"])]
     lines.append("    end")
     lines += [f'    T{i}["{_card_mermaid(card)}"]' for i, card in enumerate(data["steps"])]
+    edge = "<-->" if data.get("connector") == "both" else "-->"
     for i in range(len(data["sources"])):
-        lines.append(f"    S{i} --> T0")
+        lines.append(f"    S{i} {edge} T0")
     for i in range(1, len(data["steps"])):
-        lines.append(f"    T{i-1} --> T{i}")
+        lines.append(f"    T{i-1} {edge} T{i}")
     return "\n".join(lines + ["```", ""])
+
+def flow_markdown(spec):
+    """Return a portable ascii-flow fenced JSON block; the spec owns the layout.
+
+    Plain Markdown viewers can display the source. Render the fence using
+    flow_fence_html for a rich, validated diagram, without enabling raw HTML.
+    """
+    data = validate_flow(spec)
+    source = json.dumps(data, ensure_ascii=False, indent=2, allow_nan=False)
+    # Markdown readers split on Unicode line boundaries as well as LF.
+    for char in ("\u0085", "\u2028", "\u2029"):
+        source = source.replace(char, "\\u%04x" % ord(char))
+    return "\x60\x60\x60ascii-flow\n" + source + "\n\x60\x60\x60\n"
+
+
+def flow_fence_html(source):
+    """Render only the JSON body of an ascii-flow fence with the canonical renderer."""
+    if not isinstance(source, str):
+        raise ValueError("flow fence must be text")
+    try:
+        raw = source.encode("utf-8")
+    except UnicodeEncodeError as exc:
+        raise ValueError("flow fence must be valid UTF-8") from exc
+    return flow_html(_read_flow_spec_bytes(raw))
+
 
 def flow_document(spec, *, asset_base=".", theme="github-like", embed_css=True):
     """Build standalone HTML in memory; linked mode expects exported flow.css."""
@@ -1441,7 +1720,7 @@ def flow_document(spec, *, asset_base=".", theme="github-like", embed_css=True):
             + flow_html(data) + '</main></body></html>\n')
 
 # Canonical stylesheet stays in this file: vendoring requires no runtime assets.
-_FLOW_CSS = '*{box-sizing:border-box}body{margin:0;font:16px/1.6 Meiryo,メイリオ,sans-serif;background:var(--ui-bg);color:var(--ui-fg)}.ui-page{max-width:960px;margin:auto;padding:1.25rem}\n/* Optional flow diagram component: no JS and no changes to contract/v1. */\n@layer components {\n.ui-flow{padding:clamp(.8rem,3vw,1.8rem);margin:1.25rem 0;border:1px solid var(--ui-border);border-radius:1.5rem;background:var(--ui-bg);color:var(--ui-fg)}\n.ui-flow-caption{margin:0 0 1.25rem;font-size:clamp(1rem,2.25vw,1.25rem);font-weight:700;text-align:center}\n.ui-flow-sources{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,10.5rem),1fr));gap:.85rem;list-style:none;margin:0;padding:0}\n.ui-flow-steps{list-style:none;padding:0;margin:0}\n.ui-flow-source,.ui-flow-step{min-width:0}\n.ui-flow-card{border:1px solid var(--ui-border);border-radius:1.2rem;background:var(--ui-panel);padding:clamp(1rem,3vw,1.7rem);text-align:center;overflow-wrap:anywhere}\n.ui-flow-card-title{display:block;font-weight:750;font-size:clamp(1.15rem,2.5vw,1.9rem);line-height:1.4}\n.ui-flow-card-note{display:block;margin-top:.5rem;color:var(--ui-muted);line-height:1.5}\n.ui-flow-arrow,.ui-flow-step+.ui-flow-step::before{display:block;content:"↓";margin:.85rem auto;width:fit-content;color:var(--ui-muted);font-size:1.8rem;line-height:1.4;font-weight:700;text-align:center}\n@media(max-width:520px){.ui-flow-sources{grid-template-columns:1fr}.ui-flow-card{padding:.85rem}}\n@media print{.ui-flow,.ui-flow-card{break-inside:avoid}}\n}\n'
+_FLOW_CSS = '*{box-sizing:border-box}body{margin:0;font:16px/1.6 Meiryo,メイリオ,sans-serif;background:var(--ui-bg);color:var(--ui-fg)}.ui-page{max-width:960px;margin:auto;padding:1.25rem}\n/* Optional flow diagram component: no JS and no changes to contract/v1. */\n@layer components {\n.ui-flow{padding:clamp(.8rem,3vw,1.8rem);margin:1.25rem 0;border:1px solid var(--ui-border);border-radius:1.5rem;background:var(--ui-bg);color:var(--ui-fg)}\n.ui-flow-caption{margin:0 0 1.25rem;font-size:clamp(1rem,2.25vw,1.25rem);font-weight:700;text-align:center}\n.ui-flow-sources{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,10.5rem),1fr));gap:.85rem;list-style:none;margin:0;padding:0}\n.ui-flow-steps{list-style:none;padding:0;margin:0}\n.ui-flow-source,.ui-flow-step{min-width:0}\n.ui-flow-card{border:1px solid var(--ui-border);border-radius:1.2rem;background:var(--ui-panel);padding:clamp(1rem,3vw,1.7rem);text-align:center;overflow-wrap:anywhere}\n.ui-flow-card-title{display:block;font-weight:750;font-size:clamp(1.15rem,2.5vw,1.9rem);line-height:1.4}\n.ui-flow-card-note{display:block;margin-top:.5rem;color:var(--ui-muted);line-height:1.5}\n.ui-flow-arrow,.ui-flow-step+.ui-flow-step::before{display:block;content:"↓";margin:.85rem auto;width:fit-content;color:var(--ui-muted);font-size:1.8rem;line-height:1.4;font-weight:700;text-align:center}\n.ui-flow[data-flow-align="start"] .ui-flow-card{text-align:start}\n.ui-flow[data-flow-connector="both"] .ui-flow-step+.ui-flow-step::before{content:"↓↑"}\n@media(max-width:520px){.ui-flow-sources{grid-template-columns:1fr}.ui-flow-card{padding:.85rem}}\n@media print{.ui-flow,.ui-flow-card{break-inside:avoid}}\n}\n'
 _FLOW_PALETTES = {
     "github-like": "--ui-bg:#fff;--ui-fg:#1f2328;--ui-border:#d0d7de;--ui-panel:#f6f8fa;--ui-muted:#59636e",
     "modern": "--ui-bg:#0d1117;--ui-fg:#d1f7c4;--ui-border:#58a6ff;--ui-panel:#101820;--ui-muted:#8b949e;color-scheme:dark",
@@ -1453,6 +1732,16 @@ def flow_css(*, theme="github-like"):
     if theme not in FLOW_THEMES:
         raise ValueError("unknown theme")
     return ":root{" + _FLOW_PALETTES[theme] + "}\n" + _FLOW_CSS
+
+
+def flow_fragment_css(*, theme="github-like"):
+    """Return the same component CSS with a scoped palette, not page/body styles."""
+    if theme not in FLOW_THEMES:
+        raise ValueError("unknown theme")
+    component = _FLOW_CSS.split("/* Optional flow diagram component", 1)[1]
+    return (".ui-flow{" + _FLOW_PALETTES[theme] + ";box-sizing:border-box}\n"
+            ".ui-flow *{box-sizing:border-box}\n"
+            "/* Optional flow diagram component" + component)
 
 
 FLOW_MAX_PATCH = 64 * 1024
@@ -1471,7 +1760,7 @@ def patch_flow(spec, operations):
         path = operation["path"]
         if not isinstance(path, str):
             raise ValueError("patch path must be a string")
-        if path in ("/title", "/sources_label"):
+        if path in ("/title", "/sources_label", "/connector", "/align"):
             result[path[1:]] = operation["value"]
             continue
         parts = path.split("/")
@@ -1493,6 +1782,337 @@ def _apply_flow_patch_document(document):
     return patch_flow(document["spec"], document["patch"])
 
 
+# Card-flow workspace retention and patching transferred from Ironmate's flow_workspace.py.
+FLOW_WORKSPACE_SCHEMA = "ascii-artist-flow-workspace/1"
+_FLOW_WORKSPACE_SCHEMAS = frozenset({FLOW_WORKSPACE_SCHEMA, "ironmate-flow/1"})
+FLOW_MAX_WORKSPACE = 2 * 1024 * 1024
+
+
+def _flow_json_bytes(value):
+    return json.dumps(value, ensure_ascii=False, allow_nan=False).encode("utf-8")
+
+
+def _read_flow_spec_bytes(raw):
+    if not isinstance(raw, bytes) or len(raw) > FLOW_MAX_INPUT:
+        raise ValueError("flow JSON must be UTF-8 bytes, at most 256KiB")
+    try:
+        document = json.loads(raw.decode("utf-8"))
+    except RecursionError as exc:
+        raise ValueError("flow JSON nesting is too deep") from exc
+    return validate_flow(document)
+
+
+def import_flow_workspace(raw):
+    """Store validated original flow bytes verbatim alongside the working spec."""
+    spec = _read_flow_spec_bytes(raw)
+    return {"schema": FLOW_WORKSPACE_SCHEMA, "original_json": raw.decode("utf-8"), "spec": spec}
+
+
+def validate_flow_workspace(workspace):
+    """Return detached workspace state; neither original_json nor spec aliases the caller."""
+    if not isinstance(workspace, dict) or set(workspace) != {"schema", "original_json", "spec"}:
+        raise ValueError("expected schema, original_json and spec")
+    schema = workspace["schema"]
+    if schema not in _FLOW_WORKSPACE_SCHEMAS or not isinstance(workspace["original_json"], str):
+        raise ValueError("unsupported flow workspace")
+    _read_flow_spec_bytes(workspace["original_json"].encode("utf-8"))
+    spec = _read_flow_spec_bytes(_flow_json_bytes(workspace["spec"]))
+    return {"schema": schema, "original_json": workspace["original_json"], "spec": spec}
+
+
+def read_flow_workspace(raw):
+    """Parse and validate a bounded UTF-8 flow workspace JSON payload."""
+    if not isinstance(raw, bytes) or len(raw) > FLOW_MAX_WORKSPACE:
+        raise ValueError("workspace must be UTF-8 bytes, at most 2MiB")
+    try:
+        document = json.loads(raw.decode("utf-8"))
+    except RecursionError as exc:
+        raise ValueError("flow workspace JSON nesting is too deep") from exc
+    return validate_flow_workspace(document)
+
+
+def flow_workspace_bytes(workspace):
+    """Serialize a validated flow workspace to canonical UTF-8 JSON bytes."""
+    raw = _flow_json_bytes(validate_flow_workspace(workspace)) + b"\n"
+    if len(raw) > FLOW_MAX_WORKSPACE:
+        raise ValueError("workspace exceeds 2MiB")
+    return raw
+
+
+def patch_flow_workspace(workspace, operations):
+    """Apply patch_flow atomically to workspace['spec'] while keeping original_json untouched."""
+    result = validate_flow_workspace(workspace)
+    document = _flow_json_bytes({"spec": result["spec"], "patch": operations})
+    if len(document) > FLOW_MAX_INPUT + FLOW_MAX_PATCH:
+        raise ValueError("patch document exceeds 320KiB")
+    patched = patch_flow(result["spec"], operations)
+    result["spec"] = _read_flow_spec_bytes(_flow_json_bytes(patched))
+    return result
+
+
+
+
+# Generic, finite figure composition. This is the lightweight authoring
+# contract; every concrete figure continues to use its canonical validator
+# and renderer. Neither Markdown nor consumers need to duplicate layout code.
+FIGURE_SCHEMA = "ascii-artist-figure/1"
+FIGURE_KINDS = ("flow", "axis", "checklist")
+
+
+def _strict_json(source, *, name):
+    """Bounded JSON reader shared by axis, composed figures and JSON previews."""
+    if type(source) is bytes:
+        if len(source) > AXIS_MAX_INPUT:
+            raise ValueError(f"{name} input exceeds 256KiB")
+        try:
+            source = source.decode("utf-8")
+        except UnicodeError as exc:
+            raise ValueError(f"{name} JSON is not valid UTF-8") from exc
+    elif type(source) is str:
+        try:
+            size = len(source.encode("utf-8"))
+        except UnicodeError as exc:
+            raise ValueError(f"{name} JSON is not valid UTF-8") from exc
+        if size > AXIS_MAX_INPUT:
+            raise ValueError(f"{name} input exceeds 256KiB")
+    else:
+        raise ValueError(f"{name} input must be UTF-8 JSON")
+
+    def unique_pairs(pairs):
+        document = {}
+        for key, value in pairs:
+            if key in document:
+                raise ValueError(f"duplicate JSON key: {key!r}")
+            document[key] = value
+        return document
+
+    try:
+        return json.loads(
+            source, object_pairs_hook=unique_pairs,
+            parse_constant=lambda c: (_ for _ in ()).throw(
+                ValueError(f"invalid JSON number: {c}")),
+        )
+    except json.JSONDecodeError as exc:
+        raise ValueError(f"invalid {name} JSON at line {exc.lineno}, column {exc.colno}") from exc
+    except (UnicodeError, RecursionError) as exc:
+        raise ValueError(f"invalid {name} JSON") from exc
+
+
+def json_tree(source: str | bytes, *, charset: str = "unicode",
+              validator: Callable[[Any], Any] | None = None) -> str:
+    """Preview parsed JSON as a tree with literal types, commas and array indices.
+
+    Reuse the bounded JSON reader and existing tree renderer. The optional
+    caller-owned validator must raise on rejection; its returned normalization
+    is deliberately not used for the preview. No JSON Schema engine or storage
+    is introduced. Preview the supplied values, not their original lexical
+    spelling; the source bytes are never replaced or rewritten.
+    """
+    _charset(charset)
+    if validator is not None and not callable(validator):
+        raise TypeError("validator must be callable")
+    value = _strict_json(source, name="tree")
+    seen = 0
+
+    def literal(item):
+        if isinstance(item, str) and any(0xD800 <= ord(c) <= 0xDFFF for c in item):
+            raise ValueError("unpaired surrogate in JSON preview")
+        if type(item) is float and not math.isfinite(item):
+            raise ValueError("non-finite JSON number in preview")
+        text = json.dumps(item, ensure_ascii=False, allow_nan=False)
+        # Keep line art single-line and do not emit terminal or bidi controls.
+        return "".join(
+            json.dumps(c, ensure_ascii=True)[1:-1]
+            if unicodedata.category(c) in ("Cc", "Cf", "Cs", "Zl", "Zp") else c
+            for c in text
+        )
+
+    def describe(item, depth):
+        nonlocal seen
+        seen += 1
+        if seen > 4096 or depth > 48:
+            raise ValueError("JSON tree exceeds 4096 values or 48 nested levels")
+        if type(item) not in (dict, list):
+            return literal(item), "", {}
+        obj = type(item) is dict
+        glyph = ("{...}" if item else "{}") if obj else ("[...]" if item else "[]")
+        kind = "object" if obj else "array"
+        children = {}
+        entries = item.items() if obj else enumerate(item)
+        for i, (key, child) in enumerate(entries):
+            name = literal(key) if obj else f"[{key}]"
+            body, annotation, descendants = describe(child, depth + 1)
+            comma = "," if i + 1 < len(item) else ""
+            children[f"{name}: {body}{comma}{annotation}"] = descendants
+        return glyph, f" ({kind}: {len(item)})", children
+
+    root, annotation, children = describe(value, 0)
+    preview = tree("JSON " + root + annotation, children, charset=charset)
+    if validator is not None:
+        validator(value)
+    return preview
+
+
+def _figure_fields(value, required, optional=()):
+    if (type(value) is not dict or not set(required) <= value.keys()
+            or set(value) - set(required) - set(optional)):
+        raise ValueError("unexpected or missing figure fields")
+
+
+def _figure_url(value):
+    if type(value) is not str or len(value) > 2048 or not value:
+        raise ValueError("figure URL must be a bounded HTTPS string")
+    if any(c.isspace() or ord(c) < 32 or ord(c) == 127 or 0xD800 <= ord(c) <= 0xDFFF
+           for c in value):
+        raise ValueError("figure URL contains whitespace or control characters")
+    try:
+        parsed = urlsplit(value)
+        if (parsed.scheme != "https" or not parsed.hostname
+                or parsed.username is not None or parsed.password is not None
+                or parsed.port is not None and not 1 <= parsed.port <= 65535):
+            raise ValueError("figure links must use absolute HTTPS URLs without credentials")
+    except ValueError as exc:
+        raise ValueError("figure link is not an allowed HTTPS URL") from exc
+    return value
+
+
+def validate_checklist(spec):
+    """Validate a domain-neutral, grouped list of recorded statuses."""
+    _figure_fields(spec, ("title", "sections"), ("caption", "align"))
+    groups = spec["sections"]
+    if type(groups) is not list or not 1 <= len(groups) <= 12:
+        raise ValueError("checklist needs 1..12 sections")
+    align = _axis_choice(spec.get("align", "left"),
+                         ("left", "center", "right"), "align")
+    result = {
+        "title": _flow_label(spec["title"], length=120),
+        "caption": _flow_label(spec.get("caption", ""), required=False, length=240),
+        "align": align,
+        "sections": [],
+    }
+    total = 0
+    for group in groups:
+        _figure_fields(group, ("heading", "items"))
+        items = group["items"]
+        if type(items) is not list or not 1 <= len(items) <= 32:
+            raise ValueError("checklist section needs 1..32 entries")
+        total += len(items)
+        if total > 120:
+            raise ValueError("checklist has too many entries")
+        block = {"heading": _flow_label(group["heading"], length=120), "items": []}
+        for item in items:
+            _figure_fields(item, ("label", "state"), ("note", "url"))
+            status = _axis_choice(item["state"], ("done", "doing", "todo", "blocked", "info"),
+                                  "checklist state")
+            row = {
+                "label": _flow_label(item["label"], length=160),
+                "state": status,
+                "note": _flow_label(item.get("note", ""), required=False, length=400),
+            }
+            if "url" in item:
+                row["url"] = _figure_url(item["url"])
+            block["items"].append(row)
+        result["sections"].append(block)
+    return result
+
+
+def checklist_html(spec):
+    """Escaped, accessible status-list fragment; never infer completion."""
+    data = validate_checklist(spec)
+    esc = lambda x: html.escape(x, quote=True)
+    colors = {"done": ("✓", "#228466"), "doing": ("◐", "#b17b2b"),
+              "todo": ("○", "#777"), "blocked": ("×", "#c44747"),
+              "info": ("•", "#607ea7")}
+    parts = [
+        '<figure class="ascii-artist-checklist" '
+        'style="max-width:52rem;min-width:0;margin:1rem auto;overflow-wrap:anywhere;'
+        f'text-align:{data["align"]}">',
+        f'<figcaption style="font-weight:700;font-size:1.2em">{esc(data["title"])}</figcaption>',
+    ]
+    for group in data["sections"]:
+        parts.append('<section style="margin:1em 0">')
+        parts.append(f'<h3 style="margin:.4em 0">{esc(group["heading"])}</h3>')
+        parts.append('<ul style="padding:0;list-style:none;display:grid;gap:.8em">')
+        for item in group["items"]:
+            symbol, color = colors[item["state"]]
+            label = esc(item["label"])
+            if "url" in item:
+                label = (f'<a href="{esc(item["url"])}" rel="noopener noreferrer">'
+                         + label + '</a>')
+            parts.append('<li data-state="' + item["state"]
+                         + '" style="display:flex;align-items:flex-start;gap:.6rem;text-align:left">')
+            parts.append('<span aria-label="' + item["state"]
+                         + '" style="flex:none;font-weight:700;color:' + color + '">'
+                         + symbol + '</span>')
+            parts.append('<div style="min-width:0">')
+            parts.append('<strong>' + label + '</strong>')
+            if item["note"]:
+                parts.append('<p style="margin:.12em 0 0">' + esc(item["note"]) + '</p>')
+            parts.append('</div></li>')
+        parts.append('</ul></section>')
+    if data["caption"]:
+        parts.append('<p>' + esc(data["caption"]) + '</p>')
+    parts.append('</figure>')
+    return ''.join(parts)
+
+
+def validate_figure(spec):
+    """Normalize one typed figure; uses existing flow/axis owners."""
+    _figure_fields(spec, ("schema", "kind", "data"))
+    if spec["schema"] != FIGURE_SCHEMA:
+        raise ValueError("unsupported figure schema")
+    kind = _axis_choice(spec["kind"], FIGURE_KINDS, "figure kind")
+    validators = {"flow": validate_flow, "axis": validate_axis,
+                  "checklist": validate_checklist}
+    return {"schema": FIGURE_SCHEMA, "kind": kind,
+            "data": validators[kind](spec["data"])}
+
+
+def make_figure(kind, **data):
+    """Small Python authoring entry point; no separate JSON handcrafting."""
+    return validate_figure({"schema": FIGURE_SCHEMA, "kind": kind, "data": data})
+
+
+def figure_template(kind):
+    """Return an independent, valid scratch template to edit or fill."""
+    _axis_choice(kind, FIGURE_KINDS, "figure kind")
+    if kind == "flow":
+        return make_figure("flow", title="Untitled flow",
+                           sources=[{"title": "Input"}], steps=[{"title": "Step"}])
+    if kind == "axis":
+        return make_figure("axis", schema=AXIS_SCHEMA, title="Untitled axis",
+                           min=0, max=100, rows=[
+                               {"label": "Values", "markers": [{"value": 50}]}])
+    return make_figure("checklist", title="Untitled checklist", sections=[
+        {"heading": "Section", "items": [{"label": "Item", "state": "todo"}]}])
+
+
+def parse_figure_json(source):
+    """Strict UTF-8/duplicate-key checking before figure-kind validation."""
+    return validate_figure(_strict_json(source, name="figure"))
+
+
+def figure_html(spec):
+    """Render the validated figure using its canonical renderer only."""
+    normalized = validate_figure(spec)
+    renderers = {"flow": flow_html, "axis": axis_html, "checklist": checklist_html}
+    return renderers[normalized["kind"]](normalized["data"])
+
+
+def figure_markdown(spec):
+    """Portable Markdown source for generic future figure requests."""
+    normalized = validate_figure(spec)
+    raw = json.dumps(normalized, ensure_ascii=False, allow_nan=False, indent=2)
+    for char in ("\u0085", "\u2028", "\u2029"):
+        raw = raw.replace(char, "\\u%04x" % ord(char))
+    fence = "\x60" * 3
+    return fence + "ascii-figure\n" + raw + "\n" + fence + "\n"
+
+
+def figure_fence_html(source):
+    """Optional callback supplied to markdown's generic fence_renderers."""
+    return figure_html(parse_figure_json(source))
+
 
 def _cli_flow(args):
     budget = FLOW_MAX_INPUT + (FLOW_MAX_PATCH if args.command == "flow-patch" else 0)
@@ -1506,6 +2126,8 @@ def _cli_flow(args):
     if args.command == "flow-patch":
         return json.dumps(_apply_flow_patch_document(document), ensure_ascii=False,
                           indent=2 if args.pretty else None)
+    if args.format == "markdown":
+        return flow_markdown(document)
     if args.format == "mermaid":
         return flow_mermaid(document)
     if args.format == "fragment":
@@ -1519,6 +2141,18 @@ def _cli_read(path: str) -> str:
         return sys.stdin.read()
     with open(path, encoding="utf-8") as handle:
         return handle.read()
+
+
+def _cli_figure_bytes(path):
+    """Use the same bounded stdin/file/cache transport for every JSON figure."""
+    if path == "-":
+        return sys.stdin.buffer.read(AXIS_MAX_INPUT + 1)
+    with open(path, "rb") as handle:
+        return handle.read(AXIS_MAX_INPUT + 1)
+
+
+def _cli_axis(path: str) -> str:
+    return axis_html(parse_axis_json(_cli_figure_bytes(path)))
 
 
 def _cli_convert(args: argparse.Namespace) -> str:
@@ -1633,8 +2267,23 @@ def _cli_parser() -> argparse.ArgumentParser:
                          help="charset for --to render (default: unicode)")
     convert.add_argument("--layout", choices=("adjacency", "layered"),
                          help="layout for --to render (default: adjacency)")
+    preview = commands.add_parser("json-tree", help="preview validated JSON as a text tree", allow_abbrev=False)
+    preview.add_argument("input", nargs="?", default="-", metavar="FILE",
+                         help="UTF-8 JSON file or - for stdin; cache files are paths")
+    preview.add_argument("--charset", choices=("unicode", "ascii"), default="unicode")
+    preview.add_argument("--figure", action="store_true",
+                         help="also check the existing typed-figure contract before emitting the preview")
+    axis = commands.add_parser("axis-chart", help="draw a strict JSON number-line as static SVG HTML", allow_abbrev=False)
+    axis.add_argument("input", nargs="?", default="-", metavar="FILE",
+                      help="UTF-8 JSON file; - reads stdin (cache files may be passed by path)")
+    figure = commands.add_parser("figure", help="render a typed JSON figure", allow_abbrev=False)
+    figure.add_argument("input", nargs="?", default="-", metavar="FILE",
+                        help="JSON source, - reads stdin; cache files are paths")
+    figure.add_argument("--to", choices=("html", "json", "markdown"), default="html")
+    scratch = commands.add_parser("figure-template", help="create a valid scratch JSON figure", allow_abbrev=False)
+    scratch.add_argument("kind", choices=FIGURE_KINDS)
     cards = commands.add_parser("flow-cards", help="render bounded JSON cards from stdin", allow_abbrev=False)
-    cards.add_argument("--format", choices=("html", "fragment", "mermaid"), default="html",help="full page, HTML fragment, or Mermaid (default: %(default)s)")
+    cards.add_argument("--format", choices=("html", "fragment", "mermaid", "markdown"), default="html",help="full page, HTML fragment, Mermaid, or ascii-flow Markdown (default: %(default)s)")
     cards.add_argument("--theme", choices=FLOW_THEMES, default="github-like",help="color theme (default: %(default)s)")
     cards.add_argument("--asset-base", default=".",help="local path prefix for linked assets (default: %(default)s)")
     cards.add_argument("--no-embed-css", action="store_true",help="link the stylesheet instead of embedding it")
@@ -1656,6 +2305,21 @@ def main(argv: Iterable[str] | None = None) -> int:
             generate = {"square": generate_square, "triangle": generate_triangle,
                         "diamond": generate_diamond}[args.command]
             text = generate(args.size, args.char)
+        elif args.command == "json-tree":
+            text = json_tree(_cli_figure_bytes(args.input), charset=args.charset,
+                             validator=validate_figure if args.figure else None)
+        elif args.command == "figure-template":
+            text = json.dumps(figure_template(args.kind), ensure_ascii=False, indent=2)
+        elif args.command == "figure":
+            spec = parse_figure_json(_cli_figure_bytes(args.input))
+            if args.to == "html":
+                text = figure_html(spec)
+            elif args.to == "markdown":
+                text = figure_markdown(spec)
+            else:
+                text = json.dumps(spec, ensure_ascii=False, indent=2, allow_nan=False)
+        elif args.command == "axis-chart":
+            text = _cli_axis(args.input)
         elif args.command in ("flow-cards", "flow-patch"):
             text = _cli_flow(args)
         elif args.command == "box":
@@ -1695,7 +2359,7 @@ def main(argv: Iterable[str] | None = None) -> int:
         print(f"ascii_artist.py: error: {exc}", file=sys.stderr)
         return 2
     output = text if not text or text.endswith("\n") else text + "\n"
-    if args.command in ("flow-cards", "flow-patch") and hasattr(sys.stdout, "buffer"):
+    if args.command in ("flow-cards", "flow-patch", "axis-chart", "figure", "figure-template", "json-tree") and hasattr(sys.stdout, "buffer"):
         # Card-flow JSON/HTML is UTF-8 even when redirected Windows stdout is not.
         sys.stdout.buffer.write(output.encode("utf-8"))
     else:
