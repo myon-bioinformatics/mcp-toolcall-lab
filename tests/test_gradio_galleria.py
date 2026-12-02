@@ -1,7 +1,14 @@
 """Transferred callbacks run offline against real pinned helpers, without Gradio."""
 import importlib.util
+from pathlib import Path
 import pytest
 from mcp_toolcall_lab import gradio_galleria as gallery
+
+
+def test_galleria_uses_pinned_ascii_source_not_markdown_adapter():
+    assert Path(gallery._artist.__file__).resolve() == (
+        gallery.REPO_ROOT / "vendor" / "ascii_artist.py"
+    ).resolve()
 
 
 def test_shapes_and_templates():
