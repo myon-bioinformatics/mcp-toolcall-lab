@@ -4,16 +4,24 @@ Source: myon-bioinformatics/Ironmate@1281553 (MIT).
 Run from a source checkout with PYTHONPATH=src python -m mcp_toolcall_lab.gradio_galleria.
 """
 from __future__ import annotations
-import csv, io, json
+import csv, io, json, sys
+from importlib.util import module_from_spec, spec_from_file_location
 from pathlib import Path; from typing import Dict, Mapping, Optional
 
-from mcp_toolcall_lab.markdown_lib import REPO_ROOT, load_ascii_artist, load_markdown
+from mcp_toolcall_lab.markdown_lib import REPO_ROOT, load_markdown
 
-# Reuse the lab's existing pinned sources and loaders, never pip's markdown package.
-_artist = load_ascii_artist()
+# The optional Galleria is the actual consumer of the ASCII renderer.
+# Load its checked-out source directly, never via an HTML/Markdown adapter.
+_artist_file = REPO_ROOT / "vendor" / "ascii_artist.py"
+_spec = spec_from_file_location("mcp_galleria_ascii_artist", _artist_file)
+if _spec is None or _spec.loader is None:
+    raise FileNotFoundError(f"Galleria needs vendored ASCII art: {_artist_file}")
+_artist = module_from_spec(_spec)
+sys.modules[_spec.name] = _artist  # dataclasses need their defining module registered
+_spec.loader.exec_module(_artist)
 _markdown = load_markdown()
-if _artist is None or _markdown is None:
-    raise RuntimeError("Galleria requires the checkout's vendored ASCII and Markdown sources")
+if _markdown is None:
+    raise RuntimeError("Galleria requires the checkout's vendored Markdown source")
 generate_diamond = _artist.generate_diamond
 generate_square = _artist.generate_square
 generate_triangle = _artist.generate_triangle
