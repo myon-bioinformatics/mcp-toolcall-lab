@@ -176,3 +176,15 @@ async def test_package_and_standalone_advertise_the_same_tool_specs():
 async def test_librechat_standalone_advertises_the_same_tool_specs():
     librechat_specs = await _advertised_specs(_load_standalone("librechat_mcp_mock.py").mcp)
     assert librechat_specs == EXPECTED_TOOL_SPECS
+
+
+def test_retired_ascii_html_document_adapter_is_absent_in_all_surfaces():
+    """No alternate ASCII->HTML document or fallback remains in MCP mocks."""
+    from mcp_toolcall_lab import markdown_lib
+
+    for name in ("to_web_ui_v1_html", "load_ascii_artist", "ascii_artist_py_path"):
+        assert not hasattr(markdown_lib, name)
+        for standalone in ("openwebui_mcp_mock.py", "librechat_mcp_mock.py"):
+            source = (ROOT / standalone).read_text(encoding="utf-8")
+            assert "def " + name + "(" not in source
+    assert callable(markdown_lib.load_markdown)
