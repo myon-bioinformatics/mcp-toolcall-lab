@@ -1,10 +1,10 @@
-"""Optional Jev pre-route executor for the Ironmate MCP boundary."""
+"""Optional Jev pre-route executor for the ``github`` family's MCP client boundary."""
 from __future__ import annotations
 
 import time
 from dataclasses import asdict, dataclass; from typing import Any, Callable
 
-from mcp_toolcall_lab.ironmate_client import IronmateClient
+from mcp_toolcall_lab.mcp_client import McpClient
 from mcp_toolcall_lab.jev_backend import Backend
 from mcp_toolcall_lab.jev_router import RouteDecision, decide_route
 
@@ -61,9 +61,9 @@ def execute_jev_assisted(
     backend: Backend,
     state: Any,
     *,
-    ironmate_client: IronmateClient,
-    ironmate_tool: str,
-    ironmate_arguments: dict[str, Any],
+    mcp_client: McpClient,
+    mcp_tool: str,
+    mcp_arguments: dict[str, Any],
     fallback: Fallback,
     threshold: float = 0.75,
     meta: dict[str, Any] | None = None,
@@ -72,7 +72,7 @@ def execute_jev_assisted(
 ) -> AssistedResult:
     """Pre-route only safe cases; preserve the existing fallback for everything else.
 
-    Ironmate keeps its traced client boundary. Other high-confidence families can
+    The github family keeps its traced client boundary. Other high-confidence families can
     opt into direct execution through caller-injected zero-argument callables.
     Unsupported families and all policy fallbacks preserve the existing LLM flow.
     """
@@ -102,18 +102,18 @@ def execute_jev_assisted(
             error_reason=f"{decision.tool_family}_call_error",
         )
 
-    if decision.tool_family == "ironmate" and decision.fallback_reason is None:
+    if decision.tool_family == "github" and decision.fallback_reason is None:
         return _execute_direct(
-            lambda: ironmate_client.call(
-                ironmate_tool,
-                ironmate_arguments,
+            lambda: mcp_client.call(
+                mcp_tool,
+                mcp_arguments,
                 meta={"source": "jev-router", **(meta or {})},
                 debug=debug,
             ),
             decision=decision,
             state=state,
             fallback=fallback,
-            error_reason="ironmate_call_error",
+            error_reason="github_call_error",
         )
 
     started = time.monotonic()

@@ -7,7 +7,7 @@ is safe to pre-route or should fall back to the existing LLM path.
 ## Decision fields
 
 `needs_tool` is the boolean interpretation of the `noul` answer
-(`noul >= 0.5`). `tool_family` is one of `ironmate`, `wikipedia`,
+(`noul >= 0.5`). `tool_family` is one of `github`, `wikipedia`,
 `pokeapi`, `mock`, or `none`.
 
 `none` means **no tool is required**. It is not an "unknown" or "cannot

@@ -51,7 +51,7 @@ class PortableExecutionTests(unittest.TestCase):
             {'event': 'tools/call', 'outcome': 'empty'},
             {'event': 'tools/call', 'outcome': 'error'},
             {'event': 'tools/call', 'outcome': 'new-outcome'},
-            {'event': 'ironmate-client/tools/call', 'outcome': 'success'},
+            {'event': 'mcp-client/tools/call', 'outcome': 'success'},
             {'event': 'portable/execution'},
         ]) + '\n'
         value = request(jsonl=text)

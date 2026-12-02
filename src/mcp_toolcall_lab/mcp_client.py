@@ -1,10 +1,10 @@
-"""Thin Ironmate MCP boundary built on the lab's stdlib MCP session."""
+"""Thin MCP client boundary (the 🐙 ``github`` family's downstream) built on the lab's stdlib MCP session."""
 from __future__ import annotations
 
 import time
 from dataclasses import dataclass; from typing import Any, Protocol
 
-from mcp_toolcall_lab.record import EVENT_IRONMATE_CALLER, OUTCOME_ERROR, OUTCOME_SUCCESS, record_call
+from mcp_toolcall_lab.record import EVENT_MCP_CALLER, OUTCOME_ERROR, OUTCOME_SUCCESS, record_call
 
 
 class McpSession(Protocol):
@@ -17,14 +17,14 @@ def normalize_catalog(response: dict[str, Any]) -> list[dict[str, Any]]:
     """Keep only the stable MCP catalog surface used by the snapshot."""
     result = response.get("result")
     if not isinstance(result, dict):
-        raise ValueError("Ironmate tools/list response has no result.tools list")
+        raise ValueError("MCP tools/list response has no result.tools list")
     tools = result.get("tools")
     if not isinstance(tools, list):
-        raise ValueError("Ironmate tools/list response has no result.tools list")
+        raise ValueError("MCP tools/list response has no result.tools list")
     out = []
     for tool in tools:
         if not isinstance(tool, dict) or not isinstance(tool.get("name"), str):
-            raise ValueError("Ironmate catalog contains an invalid tool")
+            raise ValueError("MCP catalog contains an invalid tool")
         spec = {
             "name": tool["name"],
             "description": tool.get("description", ""),
@@ -37,8 +37,8 @@ def normalize_catalog(response: dict[str, Any]) -> list[dict[str, Any]]:
 
 
 @dataclass
-class IronmateClient:
-    """No Ironmate business logic: only normal MCP discovery/call delegation."""
+class McpClient:
+    """No business logic: only normal MCP discovery/call delegation."""
     session: McpSession
 
     def discover(self) -> list[dict[str, Any]]:
@@ -53,8 +53,8 @@ class IronmateClient:
         meta: dict[str, Any] | None = None,
         debug: dict[str, Any] | None = None,
     ) -> dict[str, Any]:
-        """Delegate one Ironmate call and record it using the lab's shared trace."""
-        meta = {"source": "ironmate-client", **(meta or {})}
+        """Delegate one MCP call and record it using the lab's shared trace."""
+        meta = {"source": "mcp-client", **(meta or {})}
         started = time.monotonic()
         try:
             result = self.session.call_tool(name, arguments, meta=meta)
@@ -67,7 +67,7 @@ class IronmateClient:
                 meta=meta,
                 debug=debug,
                 duration_ms=round((time.monotonic() - started) * 1000, 3),
-                event=EVENT_IRONMATE_CALLER,
+                event=EVENT_MCP_CALLER,
             )
             raise
         record_call(
@@ -78,6 +78,6 @@ class IronmateClient:
             meta=meta,
             debug=debug,
             duration_ms=round((time.monotonic() - started) * 1000, 3),
-            event=EVENT_IRONMATE_CALLER,
+            event=EVENT_MCP_CALLER,
         )
         return result

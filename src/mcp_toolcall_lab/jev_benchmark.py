@@ -4,7 +4,7 @@ from __future__ import annotations
 import json
 from pathlib import Path; from typing import Any, Callable
 
-from mcp_toolcall_lab.ironmate_client import IronmateClient
+from mcp_toolcall_lab.mcp_client import McpClient
 from mcp_toolcall_lab.jev_assisted import benchmark_row, benchmark_summary, execute_jev_assisted
 from mcp_toolcall_lab.jev_backend import FixtureBackend
 from mcp_toolcall_lab.jev_router import TOOL_FAMILIES as _FAMILIES
@@ -42,7 +42,7 @@ def _backend_for_case(case: dict[str, Any]) -> FixtureBackend:
 def run_offline_comparison(
     cases: list[dict[str, Any]],
     *,
-    ironmate_client: IronmateClient,
+    mcp_client: McpClient,
     fallback: Callable[[Any], Any],
     threshold: float = 0.75,
 ) -> dict[str, Any]:
@@ -56,9 +56,9 @@ def run_offline_comparison(
         result = execute_jev_assisted(
             _backend_for_case(case),
             case["state"],
-            ironmate_client=ironmate_client,
-            ironmate_tool=str(case.get("ironmate_tool", "search_repository_metadata")),
-            ironmate_arguments=dict(case.get("ironmate_arguments", {})),
+            mcp_client=mcp_client,
+            mcp_tool=str(case.get("mcp_tool", "search_repository_metadata")),
+            mcp_arguments=dict(case.get("mcp_arguments", {})),
             fallback=fallback,
             threshold=threshold,
             meta={"benchmark_case": case["id"]},

@@ -11,13 +11,13 @@ from mcp_toolcall_lab.jev_typesafe import choice_question, noul_question
 from mcp_toolcall_lab.mock.common import append_jsonl
 
 EVENT_ROUTE_DECISION = "jev/route_decision"
-TOOL_FAMILIES = ("ironmate", "wikipedia", "pokeapi", "mock", "none")
+TOOL_FAMILIES = ("github", "wikipedia", "pokeapi", "mock", "none")
 
 # A host can add hypotheses for other registered families, for example test results.
 NLI_HYPOTHESES = {
     "wikipedia": "これは百科事典（Wikipedia）で人物・場所・物事を調べる質問だ。",
     "pokeapi": "これはポケモンについての質問だ。",
-    "ironmate": "これは GitHub のリポジトリやその中のファイルについての質問だ。",
+    "github": "これは GitHub のリポジトリやその中のファイルについての質問だ。",
     "oembed": "これは動画や音楽の URL について、題名や作者を知りたい質問だ。",
     "uniprot": "これはタンパク質や遺伝子についての質問だ。",
     "none": "これは挨拶や文章の言い換えなど、何も調べずに答えられる依頼だ。",

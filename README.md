@@ -33,7 +33,7 @@ tracks that boundary and the acceptance criteria.
 | Lane | Implemented now | Important boundary |
 | --- | --- | --- |
 | MCP protocol and tool calls | FastMCP Streamable HTTP, generated standalone servers, curl/httpx/SDK tests, LibreChat/Open WebUI integration, correlated JSONL traces | Three tools are deterministic mocks; Wikipedia and pixiv tools perform real public HTTP access when called. |
-| Avoiding a selector-LLM call | Typed Jev routing decisions and an assisted executor with confidence/policy fallback; direct Ironmate calls and injected Wikipedia/mock calls | Skipping the downstream selector is not “zero inference”: the decision backend may itself run a model. It is not a general execution planner. |
+| Avoiding a selector-LLM call | Typed Jev routing decisions and an assisted executor with confidence/policy fallback; direct GitHub (`McpClient`) calls and injected Wikipedia/mock calls | Skipping the downstream selector is not “zero inference”: the decision backend may itself run a model. It is not a general execution planner. |
 | Fetch once, inspect locally | HTML snapshots, hash-checked extraction, constrained selectors, offline CSS inspection; Wikipedia/pixiv article reuse | Source retrieval and cached extraction are not model inference. A snapshot is not a browser DOM or proof of source authenticity. |
 | Reusing engine observations | `EngineSpec`, `DistilledAdapter`, caller-supplied observations, JSON export/load with a canonical SHA-256 checksum, keyed lookup | Despite the API name, this does not train/distill weights, quantize a model, launch Hugging Face/Docker engines, or execute their model weights. |
 | Reducing history work | Conservative compaction, provenance kept out of model messages, numeric history-growth telemetry, a separate real-GGUF benchmark path | Compaction can decline reduction to preserve user instructions. Character estimates are not measured tokens; the optional benchmark reports actual server usage. |
@@ -453,7 +453,7 @@ lock consistency and the exercised UI behavior are separate checks.
   [pixiv normalization](docs/pixiv-markup-normalization.md).
 - **Routing and judgments:** [Jev wire/calibration](docs/jev-shim.md),
   [backend contracts](docs/jev-backend.md), [router](docs/jev-router.md),
-  [Ironmate boundary](docs/jev-ironmate-routing.md),
+  [GitHub routing](docs/jev-github-routing.md),
   [direct Wikipedia/mock routes](docs/jev-family-direct.md).
 - **MCP and UIs:** [LibreChat](docs/librechat-mcp-notes.md),
   [Open WebUI](docs/openwebui-mcp-notes.md),

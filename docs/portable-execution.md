@@ -16,7 +16,7 @@ https://docs.github.com/en/pages/getting-started-with-github-pages/what-is-githu
 - `trace_summary`: browser and Node import the identical JavaScript module.
   Python invokes that same fixed Node command. Counts come from recorded
   `tools/call` outcomes (`success`, `empty`, `error`, unknown), not caller-side
-  Ironmate events, fabricated model answers, or a second heuristic implementation.
+  MCP client events, fabricated model answers, or a second heuristic implementation.
 - `adapter_lookup`: Python calls existing `load_adapter_cache` and
   `execute_via_adapter`; Node invokes that fixed Python command. Input is
   `{"selector":{"query":"public-example"}}` or a `position` selector. The

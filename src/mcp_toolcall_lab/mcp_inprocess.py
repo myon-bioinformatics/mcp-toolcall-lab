@@ -351,4 +351,4 @@ def browser_tools(get: Callable[[str], str]) -> dict:
 
     return {'tools': tools, 'run': run, 'cues': {name: cues for name, (*_, cues) in keyless.TOOLS.items()},
             'families': {'wikipedia': ('fetch_wikipedia_article', 'fetch_wikipedia_section', 'search_wikidata', 'fetch_wikidata_entity'),
-                         'pokeapi': ('fetch_pokemon',), 'ironmate': ('fetch_github_repo',), 'none': (), **NLI_KEYLESS_FAMILIES}}
+                         'pokeapi': ('fetch_pokemon',), 'github': ('fetch_github_repo',), 'none': (), **NLI_KEYLESS_FAMILIES}}

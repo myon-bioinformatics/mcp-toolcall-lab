@@ -4,7 +4,7 @@ This is the opt-in/live counterpart to the deterministic scenario benchmark from
 
 `run_backend_routing_benchmark()` accepts any existing `Backend`. With `OpenAICompatBackend` plus the provided stdlib `urllib_json_post`, it can measure the repository's opt-in llama.cpp/OpenAI-compatible path. A future authorized TypeSafe backend can use the same runner.
 
-The runner deliberately measures **routing only**. It does not execute Ironmate, Wikipedia, or mock MCP tools. Therefore:
+The runner deliberately measures **routing only**. It does not execute GitHub, Wikipedia, or mock MCP tools. Therefore:
 
 - `wrong_routes` is measured against the labeled expected family;
 - `selector_calls_skipped_by_policy` counts every confident non-fallback route where policy would skip the existing selector LLM, including confident **wrong** routes;
