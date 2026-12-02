@@ -435,8 +435,8 @@ def test_python_junit_workflow_keeps_failed_producer_visible():
     workflow = (Path(__file__).parents[1] / ".github/workflows/ci.yml").read_text(encoding="utf-8")
     producer = workflow.split("  test:\n", 1)[1].split("  failure-identity:\n", 1)[0]
     collector = workflow.split("  failure-identity:\n", 1)[1].split("  public-resolver-compat:", 1)[0]
-    assert "astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0" in producer
-    assert "actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0" in producer
+    assert "astral-sh/setup-uv@2a39bcff78b189a5800d31cfcf0205c7a3e8381e # v10.4.1" in producer
+    assert "actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0" in producer
     assert "node-version: ${{ matrix.node-version }}" in producer
     assert "run: uv run --locked --extra test pytest -q --junitxml=reports/pytest.xml" in producer
     assert "continue-on-error" not in producer
@@ -471,7 +471,7 @@ def test_jsonl_archive_portability_uses_locked_uv():
     assert "os: [ubuntu-latest, windows-latest, macos-latest]" in workflow
     assert "python: ['3.12.15', '3.13.17', '3.14.9']" in workflow
     assert "node-version: '26.13.1'" in workflow
-    assert "astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d" in workflow
+    assert "astral-sh/setup-uv@2a39bcff78b189a5800d31cfcf0205c7a3e8381e" in workflow
     assert "python-version: ${{ matrix.python }}" in workflow
     assert "run: uv run --locked --only-group ci-stdlib --exact pytest -q tests/test_jsonl_log_archive.py" in workflow
     assert 'version: "latest"' in workflow
