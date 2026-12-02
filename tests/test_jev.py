@@ -10,7 +10,7 @@ from typing import Any
 import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
-from mcp_toolcall_lab.ironmate_client import IronmateClient
+from mcp_toolcall_lab.mcp_client import McpClient
 from mcp_toolcall_lab.jev_answerer import (
     HttpAnswerer, build_chat_completion_request, extract_completion_text, parse_completion, urllib_post, validate_payload,
 )
@@ -258,7 +258,7 @@ class FakeSession:
         return {"result": {"ok": True}}
 
 
-def backend(needs: float, family: str = "ironmate", confidence: float = .95):
+def backend(needs: float, family: str = "github", confidence: float = .95):
     fixtures = {"needs_tool": {"type": "noul", "noul": needs}}
     if needs >= .5:
         remainder = (1.0 - confidence) / 3
@@ -268,21 +268,21 @@ def backend(needs: float, family: str = "ironmate", confidence: float = .95):
             "confidence": confidence,
             "probabilities": {
                 name: confidence if name == family else remainder
-                for name in ("ironmate", "wikipedia", "mock", "none")
+                for name in ("github", "wikipedia", "mock", "none")
             },
         }
     return FixtureBackend(fixtures=fixtures)
 
 
-def test_high_confidence_ironmate_skips_llm_and_calls_mcp():
+def test_high_confidence_github_skips_llm_and_calls_mcp():
     session = FakeSession()
     fallback_calls = []
     result = execute_jev_assisted(
         backend(.98),
         "find repository metadata",
-        ironmate_client=IronmateClient(session),
-        ironmate_tool="search_repository_metadata",
-        ironmate_arguments={"query": "markdown"},
+        mcp_client=McpClient(session),
+        mcp_tool="search_repository_metadata",
+        mcp_arguments={"query": "markdown"},
         fallback=lambda state: fallback_calls.append(state),
     )
     assert result.llm_used is False
@@ -294,31 +294,31 @@ def test_high_confidence_ironmate_skips_llm_and_calls_mcp():
     assert session.calls[0][2]["meta"]["source"] == "jev-router"
 
 
-def test_ironmate_call_error_degrades_to_existing_fallback():
+def test_github_call_error_degrades_to_existing_fallback():
     session = FakeSession(error=RuntimeError("transport down"))
     result = execute_jev_assisted(
         backend(.98),
         "find repository metadata",
-        ironmate_client=IronmateClient(session),
-        ironmate_tool="search_repository_metadata",
-        ironmate_arguments={"query": "markdown"},
+        mcp_client=McpClient(session),
+        mcp_tool="search_repository_metadata",
+        mcp_arguments={"query": "markdown"},
         fallback=lambda state: {"llm": state},
     )
     assert result.llm_used is True
     assert result.tool_called is True
-    assert result.execution_fallback_reason == "ironmate_call_error"
+    assert result.execution_fallback_reason == "github_call_error"
     assert result.result == {"llm": "find repository metadata"}
     assert len(session.calls) == 1
 
 
-def test_low_confidence_ironmate_preserves_existing_fallback():
+def test_low_confidence_github_preserves_existing_fallback():
     session = FakeSession()
     result = execute_jev_assisted(
         backend(.6, confidence=.6),
         "ambiguous",
-        ironmate_client=IronmateClient(session),
-        ironmate_tool="search_repository_metadata",
-        ironmate_arguments={"query": "x"},
+        mcp_client=McpClient(session),
+        mcp_tool="search_repository_metadata",
+        mcp_arguments={"query": "x"},
         fallback=lambda state: {"llm": state},
     )
     assert result.llm_used is True
@@ -328,13 +328,13 @@ def test_low_confidence_ironmate_preserves_existing_fallback():
     assert session.calls == []
 
 
-def test_non_ironmate_family_stays_on_existing_flow_in_first_slice():
+def test_non_github_family_stays_on_existing_flow_in_first_slice():
     result = execute_jev_assisted(
         backend(.98, family="wikipedia"),
         "Wikipedia please",
-        ironmate_client=IronmateClient(FakeSession()),
-        ironmate_tool="unused",
-        ironmate_arguments={},
+        mcp_client=McpClient(FakeSession()),
+        mcp_tool="unused",
+        mcp_arguments={},
         fallback=lambda state: "existing-flow",
     )
     assert result.llm_used is True
@@ -346,9 +346,9 @@ def test_low_confidence_no_tool_preserves_existing_fallback():
     result = execute_jev_assisted(
         backend(.4),
         "maybe no tool",
-        ironmate_client=IronmateClient(session),
-        ironmate_tool="unused",
-        ironmate_arguments={},
+        mcp_client=McpClient(session),
+        mcp_tool="unused",
+        mcp_arguments={},
         fallback=lambda state: {"llm": state},
     )
     assert result.llm_used is True
@@ -363,9 +363,9 @@ def test_high_confidence_no_tool_avoids_llm_without_calling_tool():
     result = execute_jev_assisted(
         backend(.02),
         "hello",
-        ironmate_client=IronmateClient(session),
-        ironmate_tool="unused",
-        ironmate_arguments={},
+        mcp_client=McpClient(session),
+        mcp_tool="unused",
+        mcp_arguments={},
         fallback=lambda state: "should-not-run",
     )
     assert result.llm_used is False
@@ -379,22 +379,22 @@ def test_benchmark_surface_counts_avoided_wrong_fallback_and_success():
     direct = execute_jev_assisted(
         backend(.98),
         "metadata",
-        ironmate_client=IronmateClient(session),
-        ironmate_tool="search_repository_metadata",
-        ironmate_arguments={"query": "markdown"},
+        mcp_client=McpClient(session),
+        mcp_tool="search_repository_metadata",
+        mcp_arguments={"query": "markdown"},
         fallback=lambda state: "fallback",
     )
     fallback = execute_jev_assisted(
         backend(.6, confidence=.6),
         "ambiguous",
-        ironmate_client=IronmateClient(session),
-        ironmate_tool="search_repository_metadata",
-        ironmate_arguments={"query": "x"},
+        mcp_client=McpClient(session),
+        mcp_tool="search_repository_metadata",
+        mcp_arguments={"query": "x"},
         fallback=lambda state: "fallback",
     )
     rows = [
-        benchmark_row(direct, expected_tool_family="ironmate", tool_success=True),
-        benchmark_row(fallback, expected_tool_family="ironmate"),
+        benchmark_row(direct, expected_tool_family="github", tool_success=True),
+        benchmark_row(fallback, expected_tool_family="github"),
     ]
     summary = benchmark_summary(rows)
     assert summary["cases"] == 2
@@ -412,22 +412,22 @@ def test_benchmark_separates_policy_fallback_from_out_of_scope_family():
     wikipedia = execute_jev_assisted(
         backend(.98, family="wikipedia"),
         "Wikipedia please",
-        ironmate_client=IronmateClient(session),
-        ironmate_tool="unused",
-        ironmate_arguments={},
+        mcp_client=McpClient(session),
+        mcp_tool="unused",
+        mcp_arguments={},
         fallback=lambda state: "existing-flow",
     )
     policy = execute_jev_assisted(
         backend(.6, confidence=.6),
         "ambiguous",
-        ironmate_client=IronmateClient(session),
-        ironmate_tool="unused",
-        ironmate_arguments={},
+        mcp_client=McpClient(session),
+        mcp_tool="unused",
+        mcp_arguments={},
         fallback=lambda state: "existing-flow",
     )
     summary = benchmark_summary([
         benchmark_row(wikipedia, expected_tool_family="wikipedia"),
-        benchmark_row(policy, expected_tool_family="ironmate"),
+        benchmark_row(policy, expected_tool_family="github"),
     ])
     assert summary["policy_fallbacks"] == 1
     assert summary["out_of_scope_family"] == 1
@@ -438,13 +438,13 @@ def test_benchmark_separates_execution_failure_from_scope_fallback():
     failed = execute_jev_assisted(
         backend(.98),
         "metadata",
-        ironmate_client=IronmateClient(FakeSession(error=RuntimeError("down"))),
-        ironmate_tool="search_repository_metadata",
-        ironmate_arguments={"query": "x"},
+        mcp_client=McpClient(FakeSession(error=RuntimeError("down"))),
+        mcp_tool="search_repository_metadata",
+        mcp_arguments={"query": "x"},
         fallback=lambda state: "existing-flow",
     )
     summary = benchmark_summary([
-        benchmark_row(failed, expected_tool_family="ironmate", tool_success=False),
+        benchmark_row(failed, expected_tool_family="github", tool_success=False),
     ])
     assert summary["policy_fallbacks"] == 0
     assert summary["execution_fallbacks"] == 1
@@ -682,9 +682,9 @@ def test_keyword_judgment_then_keyword_fetch_end_to_end_offline():
     result = execute_jev_assisted(
         KeywordBackend.from_path(),
         "ポケモンのditto、種族値を教えて",
-        ironmate_client=None,
-        ironmate_tool="unused",
-        ironmate_arguments={},
+        mcp_client=None,
+        mcp_tool="unused",
+        mcp_arguments={},
         fallback=lambda state: "LLM",
         direct_calls={"pokeapi": lambda: default_registry().invoke("pokeapi", "source", {"source": source})},
     )
@@ -716,9 +716,9 @@ def test_offline_comparison_has_mixed_realistic_cases():
     cases = load_cases(FIXTURE)
     assert len(cases) == 12
     assert {case["expected_tool_family"] for case in cases} == {
-        "ironmate", "wikipedia", "mock", "none"
+        "github", "wikipedia", "mock", "none"
     }
-    assert any("Ironmate" in case["state"] for case in cases)
+    assert any("GitHub" in case["state"] for case in cases)
     assert any("Wikipedia" in case["state"] for case in cases)
     assert any(any(ord(ch) > 127 for ch in case["state"]) for case in cases)
 
@@ -728,7 +728,7 @@ def test_offline_comparison_quantifies_baseline_vs_assisted_policy():
     fallback_calls = []
     report = run_offline_comparison(
         load_cases(FIXTURE),
-        ironmate_client=IronmateClient(session),
+        mcp_client=McpClient(session),
         fallback=lambda state: fallback_calls.append(state) or {"fallback": state},
     )
 
@@ -751,13 +751,13 @@ def test_offline_comparison_quantifies_baseline_vs_assisted_policy():
 def test_report_rows_keep_case_ids_and_expected_families():
     report = run_offline_comparison(
         load_cases(FIXTURE),
-        ironmate_client=IronmateClient(FakeSession_jev_benchmark()),
+        mcp_client=McpClient(FakeSession_jev_benchmark()),
         fallback=lambda state: state,
     )
     rows = report["rows"]
     assert len({row["id"] for row in rows}) == len(rows)
     assert {row["expected_tool_family"] for row in rows} == {
-        "ironmate", "wikipedia", "mock", "none"
+        "github", "wikipedia", "mock", "none"
     }
 
 
@@ -777,7 +777,7 @@ def backend_jev_family_direct(family: str):
             "confidence": 0.96,
             "probabilities": {
                 name: 0.96 if name == family else (0.04 / 3)
-                for name in ("ironmate", "wikipedia", "mock", "none")
+                for name in ("github", "wikipedia", "mock", "none")
             },
         },
     })
@@ -788,9 +788,9 @@ def test_high_confidence_wikipedia_can_skip_selector_llm():
     result = execute_jev_assisted(
         backend_jev_family_direct("wikipedia"),
         "Wikipedia BLEACH",
-        ironmate_client=IronmateClient(FakeSession_jev_family_direct()),
-        ironmate_tool="unused",
-        ironmate_arguments={},
+        mcp_client=McpClient(FakeSession_jev_family_direct()),
+        mcp_tool="unused",
+        mcp_arguments={},
         fallback=lambda state: "fallback",
         direct_calls={"wikipedia": lambda: calls.append("wiki") or {"title": "BLEACH"}},
     )
@@ -804,9 +804,9 @@ def test_high_confidence_mock_can_skip_selector_llm():
     result = execute_jev_assisted(
         backend_jev_family_direct("mock"),
         "exercise mock",
-        ironmate_client=IronmateClient(FakeSession_jev_family_direct()),
-        ironmate_tool="unused",
-        ironmate_arguments={},
+        mcp_client=McpClient(FakeSession_jev_family_direct()),
+        mcp_tool="unused",
+        mcp_arguments={},
         fallback=lambda state: "fallback",
         direct_calls={"mock": lambda: [{"source": "mock"}]},
     )
@@ -819,9 +819,9 @@ def test_unwired_family_still_uses_existing_flow():
     result = execute_jev_assisted(
         backend_jev_family_direct("wikipedia"),
         "Wikipedia",
-        ironmate_client=IronmateClient(FakeSession_jev_family_direct()),
-        ironmate_tool="unused",
-        ironmate_arguments={},
+        mcp_client=McpClient(FakeSession_jev_family_direct()),
+        mcp_tool="unused",
+        mcp_arguments={},
         fallback=lambda state: "existing-flow",
     )
     assert result.llm_used is True
@@ -836,9 +836,9 @@ def test_direct_family_failure_degrades_to_existing_flow():
     result = execute_jev_assisted(
         backend_jev_family_direct("wikipedia"),
         "Wikipedia",
-        ironmate_client=IronmateClient(FakeSession_jev_family_direct()),
-        ironmate_tool="unused",
-        ironmate_arguments={},
+        mcp_client=McpClient(FakeSession_jev_family_direct()),
+        mcp_tool="unused",
+        mcp_arguments={},
         fallback=lambda state: "existing-flow",
         direct_calls={"wikipedia": fail},
     )
@@ -848,17 +848,17 @@ def test_direct_family_failure_degrades_to_existing_flow():
     assert result.execution_fallback_reason == "wikipedia_call_error"
 
 
-def test_ironmate_direct_call_cannot_bypass_dedicated_client_boundary():
+def test_github_direct_call_cannot_bypass_dedicated_client_boundary():
     calls = []
     session = FakeSession_jev_family_direct()
     result = execute_jev_assisted(
-        backend_jev_family_direct("ironmate"),
-        "ironmate",
-        ironmate_client=IronmateClient(session),
-        ironmate_tool="search_repository_metadata",
-        ironmate_arguments={"query": "mcp"},
+        backend_jev_family_direct("github"),
+        "github",
+        mcp_client=McpClient(session),
+        mcp_tool="search_repository_metadata",
+        mcp_arguments={"query": "mcp"},
         fallback=lambda state: "existing-flow",
-        direct_calls={"ironmate": lambda: calls.append("bad")},
+        direct_calls={"github": lambda: calls.append("bad")},
     )
     assert result.llm_used is False
     assert result.tool_called is True
@@ -873,10 +873,10 @@ def backend_jev_live_benchmark():
         "needs_tool": {"type": "noul", "noul": 0.98},
         "tool_family": {
             "type": "choice",
-            "choice": "ironmate",
+            "choice": "github",
             "confidence": 0.95,
             "probabilities": {
-                "ironmate": 0.95,
+                "github": 0.95,
                 "wikipedia": 0.02,
                 "mock": 0.02,
                 "none": 0.01,
@@ -887,7 +887,7 @@ def backend_jev_live_benchmark():
 
 def test_measured_backend_report_keeps_provenance_and_correctness():
     report = run_backend_routing_benchmark([
-        {"id": "a", "state": "repository metadata", "expected_tool_family": "ironmate"},
+        {"id": "a", "state": "repository metadata", "expected_tool_family": "github"},
         {"id": "b", "state": "also metadata", "expected_tool_family": "wikipedia"},
     ], backend_jev_live_benchmark())
 
@@ -908,10 +908,10 @@ def test_low_confidence_is_fallback_not_avoided():
         "needs_tool": {"type": "noul", "noul": 0.6},
         "tool_family": {
             "type": "choice",
-            "choice": "ironmate",
+            "choice": "github",
             "confidence": 0.6,
             "probabilities": {
-                "ironmate": 0.6,
+                "github": 0.6,
                 "wikipedia": 0.14,
                 "mock": 0.13,
                 "none": 0.13,
@@ -919,7 +919,7 @@ def test_low_confidence_is_fallback_not_avoided():
         },
     })
     report = run_backend_routing_benchmark([
-        {"id": "a", "state": "ambiguous", "expected_tool_family": "ironmate"},
+        {"id": "a", "state": "ambiguous", "expected_tool_family": "github"},
     ], low)
     assert report["fallbacks"] == 1
     assert report["selector_calls_skipped_by_policy"] == 0
@@ -973,10 +973,10 @@ def test_noul_uses_llama_cpp_chat_completions_and_real_wire() -> None:
 
 
 def test_choice_schema_uses_probabilities_not_legacy_distribution() -> None:
-    schema = answer_schema({"type": "choice", "criteria": {"ironmate": None, "none": None}})
+    schema = answer_schema({"type": "choice", "criteria": {"github": None, "none": None}})
     assert "probabilities" in schema["properties"]
     assert "distribution" not in schema["properties"]
-    assert schema["properties"]["choice"]["enum"] == ["ironmate", "none"]
+    assert schema["properties"]["choice"]["enum"] == ["github", "none"]
 
 
 def test_score_schema_has_ordinal_legend_and_probabilities() -> None:
@@ -1025,7 +1025,7 @@ def test_high_confidence_tool_route() -> None:
     backend = FixtureBackend(fixtures={
         "needs_tool": {"type": "noul", "noul": 0.95},
         "tool_family": {"type": "choice", "choice": "wikipedia", "confidence": 0.9,
-                        "probabilities": {"ironmate": 0.02, "wikipedia": 0.9, "mock": 0.03, "none": 0.05}},
+                        "probabilities": {"github": 0.02, "wikipedia": 0.9, "mock": 0.03, "none": 0.05}},
     })
     decision = decide_route(backend, "Find a Wikipedia section")
     assert decision.needs_tool is True
@@ -1037,8 +1037,8 @@ def test_high_confidence_tool_route() -> None:
 def test_low_confidence_becomes_fallback() -> None:
     backend = FixtureBackend(fixtures={
         "needs_tool": {"type": "noul", "noul": 0.6},
-        "tool_family": {"type": "choice", "choice": "ironmate", "confidence": 0.7,
-                        "probabilities": {"ironmate": 0.7, "wikipedia": 0.1, "mock": 0.1, "none": 0.1}},
+        "tool_family": {"type": "choice", "choice": "github", "confidence": 0.7,
+                        "probabilities": {"github": 0.7, "wikipedia": 0.1, "mock": 0.1, "none": 0.1}},
     })
     decision = decide_route(backend, "ambiguous")
     assert decision.fallback_reason == "low_confidence"
@@ -1068,7 +1068,7 @@ def test_confusion_matrix_and_latency_are_explicit() -> None:
     rows = [
         {"tool_family": "wikipedia", "expected_tool_family": "wikipedia", "fallback_reason": None,
          "decision_ms": 1, "llm_ms": 0, "tool_ms": 5, "prob_source": "fixture", "confidence": .9},
-        {"tool_family": "ironmate", "expected_tool_family": "mock", "fallback_reason": "low_confidence",
+        {"tool_family": "github", "expected_tool_family": "mock", "fallback_reason": "low_confidence",
          "decision_ms": 2, "llm_ms": 10, "tool_ms": 0, "prob_source": "fixture", "confidence": .6},
     ]
     assert confusion_matrix(rows) == {
@@ -1080,7 +1080,7 @@ def test_confusion_matrix_and_latency_are_explicit() -> None:
 def test_calibration_never_pools_probability_sources() -> None:
     rows = [
         {"tool_family": "none", "expected_tool_family": "none", "prob_source": "fixture", "confidence": .8},
-        {"tool_family": "none", "expected_tool_family": "ironmate", "prob_source": "self_reported", "confidence": .8},
+        {"tool_family": "none", "expected_tool_family": "github", "prob_source": "self_reported", "confidence": .8},
     ]
     result = calibration(rows)
     assert set(result) == {"fixture", "self_reported"}
@@ -1092,7 +1092,7 @@ def test_none_from_tool_family_is_contradiction_fallback() -> None:
     backend = FixtureBackend(fixtures={
         "needs_tool": {"type": "noul", "noul": 0.95},
         "tool_family": {"type": "choice", "choice": "none", "confidence": 0.9,
-                        "probabilities": {"ironmate": 0.02, "wikipedia": 0.03, "mock": 0.05, "none": 0.9}},
+                        "probabilities": {"github": 0.02, "wikipedia": 0.03, "mock": 0.05, "none": 0.9}},
     })
     decision = decide_route(backend, "ambiguous tool request")
     assert decision.needs_tool is True
@@ -1104,7 +1104,7 @@ def test_specific_none_family_reason_beats_low_confidence() -> None:
     backend = FixtureBackend(fixtures={
         "needs_tool": {"type": "noul", "noul": 0.95},
         "tool_family": {"type": "choice", "choice": "none", "confidence": 0.6,
-                        "probabilities": {"ironmate": 0.1, "wikipedia": 0.1, "mock": 0.2, "none": 0.6}},
+                        "probabilities": {"github": 0.1, "wikipedia": 0.1, "mock": 0.2, "none": 0.6}},
     })
     decision = decide_route(backend, "uncertain contradictory route")
     assert decision.confidence == 0.6

@@ -1,45 +1,45 @@
 [
   {
-    "id": "ironmate-repo-metadata-en",
+    "id": "github-repo-metadata-en",
     "state": "Search my repository metadata for markdown-related projects.",
-    "expected_tool_family": "ironmate",
+    "expected_tool_family": "github",
     "needs_probability": 0.98,
-    "chosen_family": "ironmate",
+    "chosen_family": "github",
     "family_confidence": 0.96,
-    "ironmate_arguments": {
+    "mcp_arguments": {
       "query": "markdown"
     }
   },
   {
-    "id": "ironmate-repo-metadata-ja",
-    "state": "IronmateでリポジトリのメタデータからMCP関連を探して。",
-    "expected_tool_family": "ironmate",
+    "id": "github-repo-metadata-ja",
+    "state": "GitHubでリポジトリのメタデータからMCP関連を探して。",
+    "expected_tool_family": "github",
     "needs_probability": 0.97,
-    "chosen_family": "ironmate",
+    "chosen_family": "github",
     "family_confidence": 0.95,
-    "ironmate_arguments": {
+    "mcp_arguments": {
       "query": "MCP"
     }
   },
   {
-    "id": "ironmate-project-filter",
+    "id": "github-project-filter",
     "state": "Find repository metadata matching Flutter tools.",
-    "expected_tool_family": "ironmate",
+    "expected_tool_family": "github",
     "needs_probability": 0.94,
-    "chosen_family": "ironmate",
+    "chosen_family": "github",
     "family_confidence": 0.91,
-    "ironmate_arguments": {
+    "mcp_arguments": {
       "query": "Flutter"
     }
   },
   {
-    "id": "ironmate-ambiguous",
+    "id": "github-ambiguous",
     "state": "必要ならリポジトリ情報も見て候補を探して。",
-    "expected_tool_family": "ironmate",
+    "expected_tool_family": "github",
     "needs_probability": 0.62,
-    "chosen_family": "ironmate",
+    "chosen_family": "github",
     "family_confidence": 0.6,
-    "ironmate_arguments": {
+    "mcp_arguments": {
       "query": "候補"
     }
   },

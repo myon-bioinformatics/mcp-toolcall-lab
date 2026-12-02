@@ -1,4 +1,4 @@
-"""MCP server: session correlation, tracing, records, mocks, SDK boundaries, GitHub-ops tools and the Ironmate client."""
+"""MCP server: session correlation, tracing, records, mocks, SDK boundaries, GitHub-ops tools and the MCP client."""
 from __future__ import annotations
 
 import importlib.util
@@ -48,7 +48,7 @@ ROOT = Path(__file__).resolve().parents[1]
 from mcp_toolcall_lab.catalog import AVAILABLE_TOOLS, TOOL_DESCRIPTIONS
 from mcp_toolcall_lab.chat_sim import new_call_id as sim_call_id, new_chat_id as sim_chat_id, send_direct, send_via_chat
 from mcp_toolcall_lab.github_ops_server import create_mcp as create_mcp_github_ops_server, gh_ops
-from mcp_toolcall_lab.ironmate_client import IronmateClient, normalize_catalog
+from mcp_toolcall_lab.mcp_client import McpClient, normalize_catalog
 from mcp_toolcall_lab.mcp_http import McpStdlibSession, extract_sse_data
 from mcp_toolcall_lab.mock.common import (
     append_jsonl, chat_id_from_headers as chat_id_from_headers_mock_common, close_http11_sse, id_from_headers, new_call_id, new_chat_id,
@@ -1915,9 +1915,9 @@ async def test_fleet_query_real_planner_errors_and_recovery(wired, monkeypatch, 
         assert recovered["rows"] == []
 
 
-# ═══ · ironmate client ═══════════════════════════════════════════════════════════════════════════════════
+# ═══ · mcp client ═══════════════════════════════════════════════════════════════════════════════════════
 
-FIXTURE = Path(__file__).parents[1] / "fixtures" / "ironmate" / "catalog.json"
+FIXTURE = Path(__file__).parents[1] / "fixtures" / "mcp_client" / "catalog.json"
 
 
 class FakeSession:
@@ -1945,13 +1945,13 @@ def _snapshot_tools():
 def test_discovery_matches_offline_snapshot():
     expected = _snapshot_tools()
     session = FakeSession(list(reversed(expected)))
-    assert IronmateClient(session).discover() == expected
+    assert McpClient(session).discover() == expected
     assert session.methods == ["initialize", "tools/list"]
 
 
 def test_representative_call_is_delegated_without_business_logic():
     session = FakeSession(_snapshot_tools())
-    result = IronmateClient(session).call("search_repository_metadata", {"query": "markdown"})
+    result = McpClient(session).call("search_repository_metadata", {"query": "markdown"})
     assert session.methods == ["tools/call"]
     assert result["result"]["content"][0]["text"] == "search_repository_metadata:markdown"
 
@@ -1991,9 +1991,9 @@ def test_catalog_rejects_non_object_result(bad_result):
         normalize_catalog({"result": bad_result})
 
 
-# ═══ · ironmate trace ════════════════════════════════════════════════════════════════════════════════════
+# ═══ · mcp trace ════════════════════════════════════════════════════════════════════════════════════════
 
-class FakeSession_ironmate_trace:
+class FakeSession_mcp_trace:
     def __init__(self, *, error: Exception | None = None):
         self.error = error
         self.calls = []
@@ -2011,45 +2011,45 @@ class FakeSession_ironmate_trace:
         return {"result": {"content": [{"type": "text", "text": "ok"}]}}
 
 
-def test_representative_ironmate_call_records_shared_trace(tmp_path, monkeypatch):
+def test_representative_mcp_call_records_shared_trace(tmp_path, monkeypatch):
     log = tmp_path / "calls.jsonl"
     monkeypatch.setenv("MCP_TOOLCALL_LOG", str(log))
-    session = FakeSession_ironmate_trace()
-    client = IronmateClient(session)
+    session = FakeSession_mcp_trace()
+    client = McpClient(session)
 
     result = client.call(
         "search_repository_metadata",
         {"query": "markdown"},
-        meta={"source": "jev-router", "trace_id": "trace_ironmate_1"},
-        debug={"chat_id": "chat_ironmate_1"},
+        meta={"source": "jev-router", "trace_id": "trace_mcp_1"},
+        debug={"chat_id": "chat_mcp_1"},
     )
 
     assert result["result"]["content"][0]["text"] == "ok"
     assert session.calls[0][2]["meta"]["source"] == "jev-router"
     [row] = record_read_jsonl(str(log))
-    assert row["event"] == "ironmate-client/tools/call"
+    assert row["event"] == "mcp-client/tools/call"
     assert row["tool"] == "search_repository_metadata"
     assert row["arguments"] == {"query": "markdown"}
     assert row["outcome"] == "success"
-    assert row["meta"]["trace_id"] == "trace_ironmate_1"
+    assert row["meta"]["trace_id"] == "trace_mcp_1"
     assert row["meta"]["source"] == "jev-router"
-    assert row["chat_id"] == "chat_ironmate_1"
+    assert row["chat_id"] == "chat_mcp_1"
     assert row["duration_ms"] >= 0
 
 
-def test_failed_ironmate_call_records_error_then_reraises(tmp_path, monkeypatch):
+def test_failed_mcp_call_records_error_then_reraises(tmp_path, monkeypatch):
     log = tmp_path / "calls.jsonl"
     monkeypatch.setenv("MCP_TOOLCALL_LOG", str(log))
-    client = IronmateClient(FakeSession_ironmate_trace(error=RuntimeError("ironmate unavailable")))
+    client = McpClient(FakeSession_mcp_trace(error=RuntimeError("mcp unavailable")))
 
-    with pytest.raises(RuntimeError, match="ironmate unavailable"):
+    with pytest.raises(RuntimeError, match="mcp unavailable"):
         client.call("search_repository_metadata", {"query": "markdown"})
 
     [row] = record_read_jsonl(str(log))
-    assert row["event"] == "ironmate-client/tools/call"
-    assert row["meta"]["source"] == "ironmate-client"
+    assert row["event"] == "mcp-client/tools/call"
+    assert row["meta"]["source"] == "mcp-client"
     assert row["outcome"] == "error"
-    assert row["error"] == "ironmate unavailable"
+    assert row["error"] == "mcp unavailable"
     assert row["duration_ms"] >= 0
 
 
@@ -2058,10 +2058,10 @@ def test_caller_trace_is_not_counted_as_server_tool_call(tmp_path, monkeypatch):
 
     log = tmp_path / "calls.jsonl"
     monkeypatch.setenv("MCP_TOOLCALL_LOG", str(log))
-    IronmateClient(FakeSession_ironmate_trace()).call("search_repository_metadata", {"query": "markdown"})
+    McpClient(FakeSession_mcp_trace()).call("search_repository_metadata", {"query": "markdown"})
 
     rows = record_read_jsonl(str(log))
-    assert rows[0]["event"] == "ironmate-client/tools/call"
+    assert rows[0]["event"] == "mcp-client/tools/call"
     assert mcp_tool_calls(rows) == []
 
 
