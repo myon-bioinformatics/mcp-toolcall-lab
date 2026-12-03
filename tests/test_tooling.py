@@ -445,6 +445,12 @@ def test_python_junit_workflow_keeps_failed_producer_visible():
     assert "name: junit-python-${{ matrix.python-version }}-node-${{ matrix.node-version }}" in producer
     assert "path: reports/pytest.xml" in producer
     assert "if-no-files-found: error" in producer
+    locked = yaml.safe_load(workflow)["jobs"]["vendor-locked"]["steps"]
+    commands = [step.get("run", "") for step in locked]
+    assert not any("vendor_sync.py check" in command for command in commands)
+    assert [command for command in commands if "vendor_sync.py recreate" in command] == [
+        "python -S .vendor-sync-tools/vendor_sync.py recreate --manifest vendor.lock.json"
+    ]
     assert "needs: [changes, vendor-locked, test, public-resolver-compat, python-result-parity, actionlint]" in collector
     assert "if: ${{ !cancelled() && github.event_name != 'schedule' && (needs.changes.outputs.product_changed == 'true' || contains(needs.*.result, 'failure')) }}" in collector
     assert "producer-failed: ${{ contains(needs.*.result, 'failure') }}" in collector
