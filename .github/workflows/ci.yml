@@ -1,6 +1,8 @@
 name: CI
 
 on:
+  schedule:
+    - cron: "29 21 * * *"  # Existing follow-main schedule
   pull_request:
   push:
     branches: [main]
@@ -29,6 +31,7 @@ jobs:
 
   changes:
     name: Change detection
+    if: github.event_name != 'schedule'
     uses: myon-bioinformatics/myon-bioinformatics/.github/workflows/reusable-change-detection.yml@main
     with:
       force_heavy_paths: |-
@@ -131,9 +134,16 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
+  actionlint:
+    needs: changes
+    if: ${{ !cancelled() && (github.event_name == 'schedule' || needs.changes.result != 'success' || needs.changes.outputs.workflow_changed != 'false') }}
+    permissions:
+      contents: read
+    uses: myon-bioinformatics/myon-bioinformatics/.github/workflows/reusable-actionlint.yml@main
+
   failure-identity:
-    needs: [changes, vendor-locked, test, public-resolver-compat, python-result-parity]
-    if: ${{ !cancelled() && (needs.changes.outputs.product_changed == 'true' || contains(needs.*.result, 'failure')) }}
+    needs: [changes, vendor-locked, test, public-resolver-compat, python-result-parity, actionlint]
+    if: ${{ !cancelled() && github.event_name != 'schedule' && (needs.changes.outputs.product_changed == 'true' || contains(needs.*.result, 'failure')) }}
     permissions:
       contents: read
       actions: read
@@ -204,3 +214,14 @@ jobs:
           assert missing["resolved_url"] == "https://example.test/missing"
           print(success["checked_at"], missing["status"])
           PY
+
+  follow-main:
+    if: github.event_name == 'schedule'
+    uses: myon-bioinformatics/myon-bioinformatics/.github/workflows/reusable-follow-main.yml@main
+    permissions:
+      contents: write
+    with:
+      node-version: "26"
+      after: uv run --locked --extra test python scripts/build_terminal_css.py
+      check: |
+        uv run --locked --extra test pytest -q

@@ -445,8 +445,8 @@ def test_python_junit_workflow_keeps_failed_producer_visible():
     assert "name: junit-python-${{ matrix.python-version }}-node-${{ matrix.node-version }}" in producer
     assert "path: reports/pytest.xml" in producer
     assert "if-no-files-found: error" in producer
-    assert "needs: [changes, vendor-locked, test, public-resolver-compat, python-result-parity]" in collector
-    assert "if: ${{ !cancelled() && (needs.changes.outputs.product_changed == 'true' || contains(needs.*.result, 'failure')) }}" in collector
+    assert "needs: [changes, vendor-locked, test, public-resolver-compat, python-result-parity, actionlint]" in collector
+    assert "if: ${{ !cancelled() && github.event_name != 'schedule' && (needs.changes.outputs.product_changed == 'true' || contains(needs.*.result, 'failure')) }}" in collector
     assert "producer-failed: ${{ contains(needs.*.result, 'failure') }}" in collector
     assert yaml.safe_load(workflow)["jobs"]["failure-identity"]["permissions"] == {"contents": "read", "actions": "read"}
     assert "reusable-junit-identity.yml@main" in collector
@@ -696,3 +696,24 @@ def test_result_parity_uses_one_automatic_workflow():
     assert 'candidate-versions: "3.12"' in job
     assert 'compare-python-results@main' in job
     assert 'src/mcp_toolcall_lab/char_compress.py' in job
+
+
+def test_actionlint_and_follow_main_use_canonical_ci():
+    from pathlib import Path
+    workflows = Path(__file__).resolve().parents[1] / ".github/workflows"
+    assert not (workflows / "actionlint.yml").exists()
+    text = (workflows / "ci.yml").read_text(encoding="utf-8")
+    jobs = yaml.safe_load(text)["jobs"]
+    assert jobs["changes"]["if"] == "github.event_name != 'schedule'"
+    assert jobs["actionlint"]["needs"] == "changes"
+    assert jobs["actionlint"]["if"] == "${{ !cancelled() && (github.event_name == 'schedule' || needs.changes.result != 'success' || needs.changes.outputs.workflow_changed != 'false') }}"
+    assert jobs["actionlint"]["uses"].endswith("/reusable-actionlint.yml@main")
+    assert jobs["actionlint"]["permissions"] == {"contents": "read"}
+    assert 'cron: "29 21 * * *"' in text
+    follow = jobs["follow-main"]
+    assert follow["if"] == "github.event_name == 'schedule'"
+    assert follow["uses"].endswith("/reusable-follow-main.yml@main")
+    assert follow["permissions"] == {"contents": "write"}
+    assert follow["with"]["after"] == "uv run --locked --extra test python scripts/build_terminal_css.py"
+    assert follow["with"]["check"].strip() == "uv run --locked --extra test pytest -q"
+    assert "github.event_name != 'schedule'" in jobs["failure-identity"]["if"]
