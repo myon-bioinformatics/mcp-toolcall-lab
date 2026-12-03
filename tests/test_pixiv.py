@@ -205,43 +205,41 @@ def test_pixiv_adapter_uses_public_article_url_without_fixture_by_default() -> N
 
 def test_stub_pages_captures_real_pixiv_result_in_chromium_and_webkit() -> None:
     workflow = (ROOT / ".github" / "workflows" / "stub-pages.yml").read_text(encoding="utf-8")
-    assert 'PIXIV_URL="http://127.0.0.1:8765/pixiv?title=NARUTO"' in workflow
-    assert "https://dic.pixiv.net/a/NARUTO" in workflow
-    assert 'grep -q \'data-testid="pixiv-result"\'' in workflow
-    assert '--browser=chromium --device="Desktop Chrome"' in workflow
-    assert '--browser=webkit --device="iPhone 13"' in workflow
-    assert "pixiv-live-desktop.png" in workflow
-    assert "pixiv-live-mobile.png" in workflow
-    assert "test -s test-results/pixiv-pages-mobile.png" in workflow
-    assert 'od -An -tx1 -N8 test-results/pixiv-pages-mobile.png' in workflow
-    assert "test -s test-results/pixiv-live-mobile.png" in workflow
-    assert "static WebKit exit status: $WEBKIT_STATUS" in workflow
-    assert "live WebKit exit status: $LIVE_WEBKIT_STATUS" in workflow
-    assert "pixiv-pages-webkit.log" in workflow
-    assert "pixiv-live-webkit.log" in workflow
-    assert "HTTP status: $HTTP_STATUS" in workflow
-    assert "pixiv-live.html (first 120 lines)" in workflow
-    assert "logs --tail=200 stub-front" in workflow
-    assert "logs --tail=120 stub-front" not in workflow
-    assert "missing pixiv-result marker" in workflow
-    assert "missing expected Pixiv source URL" in workflow
+    ci_checks = (ROOT / "scripts" / "ci_checks.py").read_text(encoding="utf-8")
+    assert "scripts/ci_checks.py stub-capture-static" in workflow
+    assert "scripts/ci_checks.py stub-pixiv-live" in workflow
+    assert "scripts/ci_checks.py stub-capture-live" in workflow
+    assert 'PIXIV_URL = "http://127.0.0.1:8765/pixiv?title=NARUTO"' in ci_checks
+    assert "https://dic.pixiv.net/a/NARUTO" in ci_checks
+    assert 'data-testid="pixiv-result"' in ci_checks
+    assert "--browser=chromium" in ci_checks and "--device=Desktop Chrome" in ci_checks
+    assert "--browser=webkit" in ci_checks and "--device=iPhone 13" in ci_checks
+    assert "pixiv-live-desktop.png" in ci_checks
+    assert "pixiv-live-mobile.png" in ci_checks
+    assert "pixiv-pages-mobile.png" in ci_checks
+    assert "static WebKit exit status:" in ci_checks
+    assert "live WebKit exit status:" in ci_checks
+    assert "pixiv-pages-webkit.log" in ci_checks
+    assert "pixiv-live-webkit.log" in ci_checks
+    assert "pixiv-live.html (first 120 lines)" in ci_checks
+    assert '"logs", "--tail=200", "stub-front"' in ci_checks
+    assert "result-marker-missing" in ci_checks
+    assert "source-url-missing" in ci_checks
     assert workflow.count('"src/mcp_toolcall_lab/pixiv_dictionary_tool.py"') == 2
 
 
 def test_live_pixiv_fetch_is_split_and_strictly_classified() -> None:
     workflow = (ROOT / ".github" / "workflows" / "stub-pages.yml").read_text(encoding="utf-8")
+    ci_checks = (ROOT / "scripts" / "ci_checks.py").read_text(encoding="utf-8")
     assert "name: Live Pixiv fetch (stub-front -> dic.pixiv.net)" in workflow
     assert "id: pixiv_live" in workflow
     assert "name: Capture live Pixiv screenshots" in workflow
     assert "if: steps.pixiv_live.outputs.live == 'ok'" in workflow
-    assert "--max-time 30" in workflow
-    assert "--dump-header test-results/pixiv-live.headers" in workflow
-    assert "X-Pixiv-Stage" in workflow
-    assert "X-Pixiv-Upstream-Status" in workflow
-    assert "classification: $CLASSIFICATION" in workflow
-    assert "::warning title=Pixiv live skipped: $CLASSIFICATION::$DETAIL" in workflow
-    assert "::error title=Pixiv live: $1::$2" in workflow
-    assert "GITHUB_STEP_SUMMARY" in workflow
+    assert '"--max-time", "30"' in ci_checks
+    assert "pixiv-live.headers" in ci_checks
+    assert "X-Pixiv-Stage" in ci_checks
+    assert "X-Pixiv-Upstream-Status" in ci_checks
+    assert "GITHUB_STEP_SUMMARY" in ci_checks
     for category in (
         "stub-unreachable",
         "upstream-rate-limited-",
@@ -253,15 +251,10 @@ def test_live_pixiv_fetch_is_split_and_strictly_classified() -> None:
         "result-marker-missing",
         "source-url-missing",
     ):
-        assert category in workflow
-    # Only the two explicitly accepted upstream conditions may produce a skip.
-    skip_condition = (
-        '[ "$CLASSIFICATION" = "upstream-http-403" ] || '
-        '[ "$CLASSIFICATION" = "upstream-rate-limited-429" ]'
-    )
-    assert skip_condition in workflow
-    assert workflow.count('echo "live=skipped" >> "$GITHUB_OUTPUT"') == 1
-    assert 'echo "live=ok" >> "$GITHUB_OUTPUT"' in workflow
+        assert category in ci_checks
+    assert 'if classification in ("upstream-http-403", "upstream-rate-limited-429"):' in ci_checks
+    assert ci_checks.count('live=skipped\\n') == 1
+    assert 'live=ok\\n' in ci_checks
 
 
 def test_pixiv_error_headers_are_ascii_safe_for_japanese_title(monkeypatch) -> None:

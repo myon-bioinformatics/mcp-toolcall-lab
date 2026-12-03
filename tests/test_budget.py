@@ -753,8 +753,11 @@ def test_policy_rejects_each_reopened_automatic_model_route(damage):
 def test_runtime_retains_real_build_trust_and_original_artifact_contract():
     jobs = _workflows()["component-runtime.yml"]["jobs"]
     automatic = {step["name"]: step for step in jobs["runtime"]["steps"] if "name" in step}
-    assert "docker build --pull --no-cache" in automatic["Rebuild pinned runtime with no layer cache"]["run"]
-    assert "--live" in automatic["Verify actual container trust and installed component versions"]["run"]
+    assert "scripts/ci_checks.py runtime-build" in automatic["Rebuild pinned runtime with no layer cache"]["run"]
+    assert "scripts/ci_checks.py runtime-trust" in automatic["Verify actual container trust and installed component versions"]["run"]
+    ci_checks = (ROOT / "scripts" / "ci_checks.py").read_text(encoding="utf-8")
+    assert '"docker", "build", "--pull", "--no-cache"' in ci_checks
+    assert '"--live"' in ci_checks
     assert automatic["Preserve runtime receipts even on failure"]["with"]["name"] == "runtime-${{ matrix.name }}"
     assert "browser-protocol" in jobs
 

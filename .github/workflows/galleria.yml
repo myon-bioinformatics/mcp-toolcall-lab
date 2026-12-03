@@ -55,7 +55,7 @@ jobs:
       - name: Check lockfile matches pyproject (overrides may fail uv pip check)
         run: uv lock --check
       - name: Require the actual Gradio dependency
-        run: uv run --locked --extra test --extra galleria python -c "import gradio, fastmcp; print(gradio.__version__, fastmcp.__version__)"
+        run: uv run --locked --extra test --extra galleria python scripts/ci_checks.py check-galleria-imports
       - name: Test callbacks, UI construction and HTTP responses
         run: uv run --locked --extra test --extra galleria python -m pytest -q tests/test_gradio_galleria.py tests/test_streamable_http_protocol.py --junitxml=build/test-results/galleria.xml
       - name: Preserve Galleria JUnit

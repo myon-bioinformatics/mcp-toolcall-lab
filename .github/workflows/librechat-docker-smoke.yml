@@ -59,24 +59,10 @@ jobs:
         run: uv run --locked --extra test --extra browser-test playwright install --with-deps --only-shell chromium
 
       - name: Start the lab network (LibreChat + both mocks)
-        run: |
-          mkdir -p test-results
-          # `up --build` pulled the LibreChat/MongoDB images first (~50 s) and only then built
-          # the two mock images (~33 s). Pull and build at the same time, then start.
-          compose="docker compose -f docker/librechat-smoke/docker-compose.yml"
-          $compose pull --quiet --ignore-buildable &
-          pull=$!
-          $compose build --quiet
-          wait "$pull"
-          $compose up -d --no-build
+        run: python -S scripts/ci_checks.py docker-smoke-up --compose docker/librechat-smoke/docker-compose.yml --build-mode parallel
 
       - name: Wait for LibreChat
-        run: |
-          for _ in $(seq 1 90); do
-            curl -sf http://127.0.0.1:3080 > /dev/null && break
-            sleep 2
-          done
-          curl -sf http://127.0.0.1:3080 > /dev/null
+        run: python -S scripts/ci_checks.py wait-health --url http://127.0.0.1:3080 --attempts 90 --sleep 2
 
       - name: Playwright — input, Send, classify MCP
         env:
@@ -89,30 +75,11 @@ jobs:
 
       - name: Capture Docker logs (time, level, content)
         if: always()
-        run: |
-          uv run --locked --extra test --extra browser-test python -m mcp_toolcall_lab.docker_logs capture \
-            --compose docker/librechat-smoke/docker-compose.yml \
-            --out test-results/docker-logs
-          uv run --locked --extra test --extra browser-test python -m mcp_toolcall_lab.docker_logs timeline \
-            --dir test-results \
-            --out test-results/timeline.jsonl
+        run: python -S scripts/ci_checks.py docker-logs --compose docker/librechat-smoke/docker-compose.yml --browser-extra
 
       - name: Dump logs on failure
         if: failure()
-        working-directory: docker/librechat-smoke
-        run: |
-          echo "::group::compose ps"
-          docker compose ps -a || true
-          echo "::endgroup::"
-          echo "::group::mcp-mock"
-          docker compose logs --no-color mcp-mock || true
-          echo "::endgroup::"
-          echo "::group::openai-mock"
-          docker compose logs --no-color openai-mock || true
-          echo "::endgroup::"
-          echo "::group::librechat"
-          docker compose logs --no-color librechat || true
-          echo "::endgroup::"
+        run: python -S scripts/ci_checks.py docker-dump-logs --compose-dir docker/librechat-smoke --service mcp-mock --service openai-mock --service librechat
 
       - name: Upload observations and screenshots
         if: always()

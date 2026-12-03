@@ -65,7 +65,9 @@ def test_openwebui_docs_and_workflow_track_the_owui_named_mock() -> None:
     assert "workflow_dispatch:" in workflow
     assert "tests/real_chat_ui/test_openwebui_docker.py" in workflow
     assert "mcp_toolcall_lab.docker_logs" in workflow
-    assert "test-results/docker-logs" in workflow
+    assert "scripts/ci_checks.py docker-logs" in workflow
+    ci_checks = (ROOT / "scripts" / "ci_checks.py").read_text(encoding="utf-8")
+    assert "test-results/docker-logs" in ci_checks
     assert "openwebui-image.json" in workflow
     assert "docker_logs image" in workflow
     assert "uv run --locked --extra test pytest -q" in default_ci

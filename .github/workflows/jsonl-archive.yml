@@ -58,7 +58,7 @@ jobs:
       # Do not reinstall it: Windows cached minor-version links may not be
       # safely recreated by a second `uv python install` invocation.
       - name: Verify exact Python version
-        run: uv run --no-project python -c "import sys; assert '.'.join(map(str, sys.version_info[:3])) == '${{ matrix.python }}', sys.version; print(sys.version)"
+        run: uv run --no-project python -S scripts/ci_checks.py check-python-exact --expected "${{ matrix.python }}"
       - run: node --version
       - name: Standalone standard-library CLI import
         run: uv run --no-project python -S src/mcp_toolcall_lab/jsonl_log_archive.py --help
