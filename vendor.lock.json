@@ -4,16 +4,16 @@
     {
       "repository": "myon-bioinformatics/ascii_artist",
       "ref": "main",
-      "commit": "ab02cc4c6ff279cd2892e88ee4d18c02cf3de47b",
+      "commit": "f92a2794714ab8f8cf25c3c3ae2f7192c9c402e9",
       "source": "ascii_artist.py",
       "destination": "vendor/ascii_artist.py",
-      "blob_sha": "f5c66835b893cf5313362ae43335768edabc75a5",
-      "sha256": "80d3804bb9b5f4d4a2087ca128d2004442ecca9880d06776a86d409d0fffabb9"
+      "blob_sha": "fb06fdd26b75ceb5501b6c4c79d482eeb9bba9d9",
+      "sha256": "650cfba1236e853de4160605725af9ae437a5b1566aef2987e82d22b37ac980d"
     },
     {
       "repository": "myon-bioinformatics/myon-bioinformatics",
       "ref": "main",
-      "commit": "aaa3fdd746d0c8648b54896c9ec7cc8248bb4147",
+      "commit": "a449d116ce24b321e23ed0f27a36e032278c6d1d",
       "source": "gh_ops.py",
       "destination": "vendor/gh_ops.py",
       "blob_sha": "7334b0cc40b86179c8ef6459ededd5e174f90676",
@@ -22,11 +22,11 @@
     {
       "repository": "myon-bioinformatics/myon-bioinformatics",
       "ref": "main",
-      "commit": "aaa3fdd746d0c8648b54896c9ec7cc8248bb4147",
+      "commit": "a449d116ce24b321e23ed0f27a36e032278c6d1d",
       "source": "vendor_fleet_plan.py",
       "destination": "vendor/vendor_fleet_plan.py",
-      "blob_sha": "fba9874072046f247c50025b8d2c46f766ae286c",
-      "sha256": "58c2d6a7ef761e37bcbcc3708be5ba86feb64b38ceab2b6bf5b6436beee463e9"
+      "blob_sha": "35d1e989887a122063bd01c0397cc898d75052f2",
+      "sha256": "57ca11215faa0d3d275d521b2ea9ab96d7210b588024aaadcb99dbc91246882b"
     },
     {
       "repository": "myon-bioinformatics/markdown",
@@ -40,7 +40,7 @@
     {
       "repository": "myon-bioinformatics/ascii_artist",
       "ref": "main",
-      "commit": "ab02cc4c6ff279cd2892e88ee4d18c02cf3de47b",
+      "commit": "f92a2794714ab8f8cf25c3c3ae2f7192c9c402e9",
       "source": "LICENSE",
       "destination": "vendor/ascii_artist-LICENSE",
       "blob_sha": "4ec4989b801bf1a3df6184d21f79e6e7ed5931f6",
@@ -58,7 +58,7 @@
     {
       "repository": "myon-bioinformatics/myon-bioinformatics",
       "ref": "main",
-      "commit": "aaa3fdd746d0c8648b54896c9ec7cc8248bb4147",
+      "commit": "a449d116ce24b321e23ed0f27a36e032278c6d1d",
       "source": "LICENSE",
       "destination": "vendor/myon-bioinformatics-LICENSE",
       "blob_sha": "4ec4989b801bf1a3df6184d21f79e6e7ed5931f6",
@@ -67,16 +67,16 @@
     {
       "repository": "myon-bioinformatics/gh_identity",
       "ref": "main",
-      "commit": "63c857e3f21eebc9fadd976beda407310b4abbc9",
+      "commit": "2f238471c3b8bb1d60fdd74c8877ee095dc28d06",
       "source": "gh_identity.py",
       "destination": "vendor/gh_identity.py",
-      "blob_sha": "62c18f96d93136c464c0a2e1631cb5fc1102d2c5",
-      "sha256": "dd25f0154cb4d4799f0a8a8717d0cb023cec72d04d2f206da748964047a82220"
+      "blob_sha": "803a496f9c432e2862952d900ae1d1668c9089d6",
+      "sha256": "1c6d592c7cdbbb5c29cc011ca07d521e916451970f55f655175a2e93f7385845"
     },
     {
       "repository": "myon-bioinformatics/gh_identity",
       "ref": "main",
-      "commit": "63c857e3f21eebc9fadd976beda407310b4abbc9",
+      "commit": "2f238471c3b8bb1d60fdd74c8877ee095dc28d06",
       "source": "LICENSE",
       "destination": "vendor/gh_identity-LICENSE",
       "blob_sha": "4ec4989b801bf1a3df6184d21f79e6e7ed5931f6",
@@ -85,7 +85,7 @@
     {
       "repository": "myon-bioinformatics/myon-bioinformatics",
       "ref": "main",
-      "commit": "aaa3fdd746d0c8648b54896c9ec7cc8248bb4147",
+      "commit": "a449d116ce24b321e23ed0f27a36e032278c6d1d",
       "source": "njs_launch.py",
       "destination": "vendor/njs_launch.py",
       "blob_sha": "79521fdd4d77f4a0ae91ca4a1791f4ad46a0d574",
@@ -94,7 +94,7 @@
     {
       "repository": "myon-bioinformatics/myon-bioinformatics",
       "ref": "main",
-      "commit": "aaa3fdd746d0c8648b54896c9ec7cc8248bb4147",
+      "commit": "a449d116ce24b321e23ed0f27a36e032278c6d1d",
       "source": "fleet_check.py",
       "destination": "vendor/fleet_check.py",
       "blob_sha": "6360d4ac31eae2409f2187b4901da19b7af41964",

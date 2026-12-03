@@ -14,7 +14,6 @@ __all__ = [
     "banner_charset",
     "render_table",
     "render_prompt_ascii",
-    "to_web_ui_v1_html",
     "SUPPORTED",
     "UNSUPPORTED",
     "Node",
@@ -72,6 +71,13 @@ __all__ = [
     "figure_html",
     "figure_markdown",
     "figure_fence_html",
+    "diagram_diff",
+    "compare_diagram_figures",
+    "validate_grid",
+    "grid_from_text",
+    "grid_text",
+    "grid_html",
+    "grid_svg",
 ]
 
 import argparse, csv, html, json, math, re, sys, unicodedata
@@ -84,6 +90,7 @@ SUPPORTED = {
         "built-in text-art templates",
         "built-in 5-row banner font (A-Z, 0-9, space and common punctuation)",
         "plain-text tables with display_width-based (CJK-aware) padding",
+        "bounded numeric grid with explicit text and cell-color projections",
         "Diagram IR with deterministic flow / branch / tree rendering",
         "lossless Diagram <-> dict / JSON serialization",
         "edge-list and adjacency adapters",
@@ -871,42 +878,6 @@ def _sanitize_ascii_output(text: str) -> str:
 
 
 
-def to_web_ui_v1_html(
-    value: Diagram | str,
-    *,
-    title: str = "ASCII art",
-    theme: Literal["modern", "github-like"] = "modern",
-    charset: Literal["unicode", "ascii"] = "unicode",
-) -> str:
-    """Render Diagram/text art inside the stable web-ui HTML contract v1.
-
-    Semantic HTML only is emitted; CSS remains consumer-owned. Diagram values
-    are rendered with ``render_diagram`` first. Text and title are escaped so
-    ASCII characters such as ``<`` and ``&`` remain text rather than markup.\n    ``charset`` is passed to ``render_diagram`` and is currently limited to\n    ``unicode`` or ``ascii`` for Diagram input.
-    """
-    if theme not in {"modern", "github-like"}:
-        raise ValueError("theme must be 'modern' or 'github-like'")
-    if isinstance(value, Diagram):
-        rendered = render_diagram(value, charset=charset)
-    elif isinstance(value, str):
-        rendered = value
-    else:
-        raise TypeError("value must be Diagram or str")
-    return "\n".join([
-        "<!doctype html>",
-        '<html lang="en">',
-        '<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head>',
-        f'<body data-ui-theme="{theme}">',
-        '<main class="ui-page">',
-        f'<h1 class="ui-title">{html.escape(title)}</h1>',
-        '<section class="ui-panel">',
-        f'<pre class="ui-output">{html.escape(rendered)}</pre>',
-        "</section>",
-        "</main>",
-        "</body>",
-        "</html>",
-    ])
-
 def generate_square(size: int, char: str = "*") -> str:
     """Generate a square by repeating a non-empty single-line token.
 
@@ -1629,10 +1600,16 @@ def validate_flow(spec):
             result[key] = spec[key]
     return result
 
-def _card_html(card):
-    title = '<strong class="ui-flow-card-title">' + html.escape(card["title"]) + '</strong>'
-    note = ('<span class="ui-flow-card-note">' + html.escape(card["note"]) + '</span>') if card["note"] else ""
-    return '<div class="ui-flow-card">' + title + note + '</div>'
+def _card_html(card, *, embedded=False, align="center"):
+    # The composed diagram owns the outer border and layout. Reuse the same
+    # escaped title/note markup, with local styles when no flow CSS is present.
+    body_style = (' style="border:0;padding:0;background:transparent;'
+                  f'text-align:{align};overflow-wrap:anywhere"' if embedded else "")
+    title_style = ' style="display:block;font-weight:750;line-height:1.4"' if embedded else ""
+    note_style = ' style="display:block;margin-top:.35em;color:var(--ui-muted,inherit)"' if embedded else ""
+    title = '<strong class="ui-flow-card-title"' + title_style + '>' + html.escape(card["title"]) + '</strong>'
+    note = ('<span class="ui-flow-card-note"' + note_style + '>' + html.escape(card["note"]) + '</span>') if card["note"] else ""
+    return '<div class="ui-flow-card"' + body_style + '>' + title + note + '</div>'
 
 def flow_html(spec):
     """Render an escaped static figure fragment without styles or scripts."""
@@ -1856,7 +1833,7 @@ def patch_flow_workspace(workspace, operations):
 # contract; every concrete figure continues to use its canonical validator
 # and renderer. Neither Markdown nor consumers need to duplicate layout code.
 FIGURE_SCHEMA = "ascii-artist-figure/1"
-FIGURE_KINDS = ("flow", "axis", "checklist")
+FIGURE_KINDS = ("flow", "axis", "checklist", "diagram", "grid", "panel")
 
 
 def _strict_json(source, *, name):
@@ -2056,6 +2033,553 @@ def checklist_html(spec):
     return ''.join(parts)
 
 
+# The grouped card presentation is another view of the existing DAG, not a
+# new graph model. Containment/row order never creates an edge.
+_CARD_DIAGRAM_TONES = {
+    "neutral": "var(--ui-border,currentColor)",
+    "accent": "var(--ui-accent,#9165c4)",
+    "info": "#318ca8",
+    "success": "#27865e",
+    "warning": "#b87c2d",
+    "danger": "#c44747",
+}
+
+
+def _validate_card_diagram(spec):
+    _figure_fields(spec, ("title", "nodes", "edges", "layout"),
+                   ("rows", "connections", "appearance", "caption"))
+    title = _flow_label(spec["title"], length=120)
+    presentation = {}
+    for key, choices in (("connections", ("local", "lines")),
+                         ("appearance", ("cards", "tinted", "compact"))):
+        if key in spec:
+            presentation[key] = _axis_choice(spec[key], choices, "diagram " + key)
+    if "caption" in spec:
+        presentation["caption"] = _flow_label(spec["caption"], required=False)
+    raw_nodes, raw_edges = spec["nodes"], spec["edges"]
+    if type(raw_nodes) is not list or not 1 <= len(raw_nodes) <= 64:
+        raise ValueError("diagram needs 1..64 nodes")
+    if type(raw_edges) is not list or len(raw_edges) > 256:
+        raise ValueError("diagram allows at most 256 edges")
+    nodes, edges, groups = [], [], {}
+    for raw in raw_nodes:
+        _figure_fields(raw, ("id", "label"), ("note", "tone", "icon", "rows", "step", "density"))
+        node = {
+            "id": _flow_label(raw["id"], length=120),
+            "label": _flow_label(raw["label"], length=240),
+            "note": _flow_label(raw.get("note", ""), required=False),
+            "tone": _axis_choice(raw.get("tone", "neutral"), tuple(_CARD_DIAGRAM_TONES), "diagram tone"),
+            "icon": _flow_label(raw.get("icon", ""), required=False, length=16),
+        }
+        if "step" in raw:
+            if type(raw["step"]) is not int or not 1 <= raw["step"] <= 999:
+                raise ValueError("diagram step must be an integer in 1..999")
+            node["step"] = raw["step"]
+        if "density" in raw:
+            if "rows" not in raw:
+                raise ValueError("diagram density requires a group")
+            node["density"] = _axis_choice(raw["density"], ("tiles",), "diagram group density")
+        if "rows" in raw:
+            groups[node["id"]] = raw["rows"]
+        nodes.append(node)
+    seen_edges = set()
+    for raw in raw_edges:
+        _figure_fields(raw, ("source", "target"), ("label", "style", "tone"))
+        edge = {
+            "source": _flow_label(raw["source"], length=120),
+            "target": _flow_label(raw["target"], length=120),
+            "label": _flow_label(raw.get("label", ""), required=False, length=120),
+        }
+        if "style" in raw:
+            edge["style"] = _axis_choice(raw["style"], ("solid", "dashed"), "diagram edge style")
+        if "tone" in raw:
+            edge["tone"] = _axis_choice(raw["tone"], tuple(_CARD_DIAGRAM_TONES), "diagram edge tone")
+        key = (edge["source"], edge["target"], edge["label"])
+        if key in seen_edges:
+            raise ValueError("duplicate diagram edge")
+        seen_edges.add(key)
+        edges.append(edge)
+    value = diagram(
+        [Node(n["id"], n["label"]) for n in nodes],
+        [(e["source"], e["target"]) for e in edges],
+    )
+    # Groups must be placed explicitly; an ungrouped DAG can use the canonical
+    # topological layers. Never infer containment from graph relationships.
+    if groups and "rows" not in spec:
+        raise ValueError("grouped diagram requires explicit root rows")
+    rows = spec["rows"] if "rows" in spec else _topological_layers(value)
+    known = {n["id"]: n for n in nodes}
+    placed = set()
+
+    def visit(raw_rows, depth):
+        if depth > 6 or type(raw_rows) is not list or not 1 <= len(raw_rows) <= 64:
+            raise ValueError("diagram rows must be nonempty and at most 6 group levels")
+        result = []
+        for raw_row in raw_rows:
+            if type(raw_row) is not list or not 1 <= len(raw_row) <= 64:
+                raise ValueError("diagram row needs 1..64 node IDs")
+            row = []
+            for identity in raw_row:
+                if type(identity) is not str or identity not in known:
+                    raise ValueError("diagram row references unknown node")
+                if identity in placed:
+                    raise ValueError("diagram node placed more than once (or containment cycle)")
+                placed.add(identity)
+                row.append(identity)
+                if identity in groups:
+                    known[identity]["rows"] = visit(groups[identity], depth + 1)
+            result.append(row)
+        return result
+
+    normalized_rows = visit(rows, 0)
+    if placed != known.keys():
+        raise ValueError("every diagram node must be placed exactly once")
+    return {"title": title, "layout": "cards", "nodes": nodes,
+            "edges": edges, "rows": normalized_rows, **presentation}
+
+
+# Only explicit, simple adjacent-row connections are routed. The existing
+# responsive card grid remains the layout owner. Everything else retains the
+# source-named local arrows, including cross-group and labelled relations.
+_CARD_DIAGRAM_LINE_CSS = """
+@container ascii-card-rows (min-width: 40rem) {
+  .aa-diagram-route-row {
+    grid-template-columns:repeat(var(--aa-diagram-columns),minmax(0,1fr)) !important;
+    column-gap:0 !important;
+  }
+  .aa-diagram-route-row > div {box-sizing:border-box;padding-inline:.325rem}
+  .aa-diagram-line-gap {display:block !important}
+  .aa-diagram-line-gap + .aa-diagram-route-row {margin-top:0 !important}
+  .aa-diagram-route-fallback {
+    position:absolute !important;width:1px !important;height:1px !important;
+    overflow:hidden !important;clip-path:inset(50%);white-space:nowrap;
+    padding:0 !important
+  }
+}
+"""
+
+
+def _card_diagram_routes(previous, following, incoming):
+    """Return only unambiguous, unlabeled edges between simple adjacent rows."""
+    if not previous or max(len(previous), len(following)) > 4:
+        return []
+    edges = [e for target in following for e in incoming[target]]
+    if not edges or any(e["source"] not in previous or e["label"] for e in edges):
+        return []
+    pairs = [(e["source"], e["target"]) for e in edges]
+    if len(pairs) != len(set(pairs)):
+        return []
+    fan = len(previous) == 1 or len(following) == 1
+    if fan:
+        # A shared segment cannot faithfully show two conflicting styles.
+        if len({(e.get("style", "solid"), e.get("tone", "neutral")) for e in edges}) > 1:
+            return []
+    elif len(previous) != len(following) or any(
+        previous.index(a) != following.index(b) for a, b in pairs
+    ):
+        return []
+    return edges
+
+
+def _card_diagram_lines(previous, following, edges):
+    """Connect row centers in normalized coordinates; no DOM measurement or JS."""
+    def center(row, identity):
+        return (row.index(identity) + .5) * 1000 / len(row)
+
+    paths, heads = [], {}
+    for edge in edges:
+        a, b = center(previous, edge["source"]), center(following, edge["target"])
+        stroke = _CARD_DIAGRAM_TONES[edge.get("tone", "neutral")]
+        if edge.get("tone", "neutral") == "neutral":
+            stroke = "var(--ui-muted,currentColor)"
+        dash = ' stroke-dasharray="5 4"' if edge.get("style") == "dashed" else ""
+        # Adjacent-row routes share a final segment on fan-in. Draw one
+        # directional head per target, not a second semantic edge. Mixed
+        # fan styles already fall back to the named local arrows.
+        heads.setdefault(edge["target"],
+            '<polyline data-diagram-arrow-target="' + html.escape(edge["target"], quote=True)
+            + f'" points="{b-7:g},26 {b:g},33 {b+7:g},26" style="stroke:{stroke}"'
+            + ' vector-effect="non-scaling-stroke"/>')
+        paths.append(
+            '<path data-diagram-line-source="' + html.escape(edge["source"], quote=True)
+            + '" data-diagram-line-target="' + html.escape(edge["target"], quote=True)
+            + f'" d="M{a:g} 0 V17 H{b:g} V34" style="stroke:{stroke}"'
+            + dash + ' vector-effect="non-scaling-stroke"/>'
+        )
+    return ('<svg class="aa-diagram-line-gap" aria-hidden="true" focusable="false" '
+            'viewBox="0 0 1000 34" preserveAspectRatio="none" '
+            'width="100%" height="34" style="display:none;width:100%;height:34px" '
+            'fill="none" stroke-width="1.7" stroke-linejoin="round">'
+            + "".join(paths) + "".join(heads.values()) + "</svg>")
+
+
+def _card_diagram_html(data):
+    """Render the card grid with optional bounded adjacent-row connectors."""
+    esc = html.escape
+    lines = data.get("connections") == "lines"
+    appearance = data.get("appearance", "cards")
+    nodes = {n["id"]: n for n in data["nodes"]}
+    counts = {}
+    for n in nodes.values():
+        counts[n["label"]] = counts.get(n["label"], 0) + 1
+
+    def name(n):
+        return n["label"] + (f' [{n["id"]}]' if counts[n["label"]] > 1 else "")
+
+    incoming = {identity: [] for identity in nodes}
+    for edge in data["edges"]:
+        incoming[edge["target"]].append(edge)
+
+    def render_rows(rows, *, tiles=False):
+        parts = []
+        previous = []
+        for row in rows:
+            # Tile groups use the existing named local arrows rather than forcing
+            # wide connector tracks onto a responsive compact grid.
+            routes = _card_diagram_routes(previous, row, incoming) if lines and not tiles else []
+            routed = {(e["source"], e["target"], e["label"]) for e in routes}
+            if routes:
+                parts.append(_card_diagram_lines(previous, row, routes))
+            attrs = ' class="aa-diagram-route-row"' if lines and not tiles and len(row) <= 4 else ""
+            cols = f'--aa-diagram-columns:{len(row)};' if attrs else ""
+            min_width, gap = ("3.5rem", ".3rem") if tiles else ("12rem", ".65rem")
+            density = ' data-diagram-density="tiles"' if tiles else ""
+            parts.append(
+                '<div data-diagram-row=""' + attrs + density + ' style="display:grid;min-width:0;'
+                + cols + f'grid-template-columns:repeat(auto-fit,minmax(min(100%,{min_width}),1fr));'
+                + f'gap:{gap};align-items:stretch;margin-top:.65rem">'
+                + "".join(render_node(nodes[identity], routed, tiles=tiles) for identity in row) + "</div>"
+            )
+            previous = row
+        body = "".join(parts)
+        if lines:
+            return ('<div style="min-width:0;container-type:inline-size;'
+                    'container-name:ascii-card-rows">' + body + "</div>")
+        return body
+
+    def render_node(n, routed, *, tiles=False):
+        identity = n["id"]
+        arrows = []
+        for edge in incoming[identity]:
+            source = name(nodes[edge["source"]])
+            relation = " · " + edge["label"] if edge["label"] else ""
+            fallback = (' class="aa-diagram-route-fallback"'
+                        if (edge["source"], identity, edge["label"]) in routed else "")
+            style = edge.get("style", "solid")
+            tone = edge.get("tone", "neutral")
+            color = "var(--ui-muted,inherit)" if tone == "neutral" else _CARD_DIAGRAM_TONES[tone]
+            arrow = "⇣" if style == "dashed" else "↓"
+            arrows.append(
+                '<div data-diagram-edge-source="' + esc(edge["source"], quote=True)
+                + '" data-diagram-edge-target="' + esc(identity, quote=True)
+                + '" data-diagram-edge-style="' + style + '"' + fallback
+                + ' style="text-align:center;overflow-wrap:anywhere;font-size:.85em;'
+                + 'color:' + color + ';padding:.2em">'
+                + esc(source + relation) + ' <span aria-hidden="true">' + arrow + '</span></div>'
+            )
+        group = "rows" in n
+        compact = appearance == "compact" and not group
+        icon_marker = compact and n["icon"] and "step" not in n
+        title = (n["icon"] + " " if n["icon"] and not icon_marker else "") + name(n)
+        # Step numbers are presentation supplied by the caller, not progress,
+        # inferred ordering, or a new relation. Reuse the existing card body.
+        step = n.get("step")
+        card = _card_html({"title": title, "note": n["note"]},
+                          embedded=True, align="start" if step is not None or compact else "center")
+        label = name(n)
+        step_attr = ""
+        if step is not None:
+            label = f"{step}. {label}"
+            step_attr = f' data-diagram-step="{step}"'
+            card = (
+                '<div style="display:flex;align-items:flex-start;gap:.7rem;min-width:0">'
+                '<span data-diagram-step-marker="" aria-hidden="true" '
+                'style="display:grid;place-items:center;flex:0 0 2.7em;'
+                'min-height:2.7em;box-sizing:border-box;border-radius:50%;'
+                'border:1px solid var(--ui-border,currentColor);'
+                'background:var(--ui-panel,transparent);font-weight:750;line-height:1">'
+                + str(step) + '</span><div style="flex:1;min-width:0">'
+                + card + '</div></div>'
+            )
+        if icon_marker:
+            card = ('<div style="display:flex;align-items:flex-start;gap:.7rem;min-width:0">'
+                    '<span data-diagram-icon-marker="" aria-hidden="true" '
+                    'style="flex:0 0 2em;text-align:center;overflow-wrap:anywhere">'
+                    + esc(n["icon"]) + '</span><div style="flex:1;min-width:0">'
+                    + card + '</div></div>')
+        tone_color = _CARD_DIAGRAM_TONES[n["tone"]]
+        border = "0" if compact else "1px solid " + tone_color
+        background = ("transparent" if compact else "var(--ui-panel,transparent)")
+        if appearance == "tinted":
+            background += ";background:color-mix(in srgb," + tone_color + " 12%,var(--ui-panel,transparent))"
+        # All style fragments are constants or selected from the tone allowlist.
+        return (
+            '<div style="display:flex;flex-direction:column;min-width:0;gap:.25rem">'
+            + "".join(arrows)
+            + '<section data-diagram-node="' + esc(identity, quote=True)
+            + '" data-diagram-kind="' + ("group" if group else "card")
+            + '" data-diagram-tone="' + n["tone"]
+            + '"' + step_attr + ' aria-label="' + esc(label, quote=True)
+            + '" style="box-sizing:border-box;min-width:0;flex:1;'
+            'overflow-wrap:anywhere;border:' + border
+            + ';border-radius:.85rem;padding:' + (".35rem" if tiles else ".65rem")
+            + ';background:' + background + '">'
+            + card
+            + (render_rows(n["rows"], tiles=n.get("density") == "tiles") if group else "")
+            + "</section></div>"
+        )
+
+    caption = ('<p style="color:var(--ui-muted,inherit);font-size:.85em">'
+               + esc(data["caption"]) + "</p>" if data.get("caption") else "")
+    return ('<figure class="ascii-artist-card-diagram" style="min-width:0;'
+            'max-width:100%;margin:1rem 0;overflow-wrap:anywhere">'
+            + ('<style>' + _CARD_DIAGRAM_LINE_CSS + '</style>' if lines else "")
+            + '<figcaption style="font-weight:700;text-align:center">'
+            + esc(data["title"]) + "</figcaption>"
+            + render_rows(data["rows"]) + caption + "</figure>")
+
+
+def _validate_diagram_figure(spec):
+    """Bound the existing DAG representation at the JSON/HTML figure boundary."""
+    if type(spec) is dict and spec.get("layout") == "cards":
+        return _validate_card_diagram(spec)
+    _figure_fields(spec, ("title", "nodes", "edges"), ("layout", "charset"))
+    title = _flow_label(spec["title"], length=120)
+    nodes, edges = spec["nodes"], spec["edges"]
+    if type(nodes) is not list or not 1 <= len(nodes) <= 64:
+        raise ValueError("diagram needs 1..64 nodes")
+    if type(edges) is not list or len(edges) > 256:
+        raise ValueError("diagram allows at most 256 edges")
+    for node in nodes:
+        _figure_fields(node, ("id", "label"))
+        _flow_label(node["id"], length=120)
+        _flow_label(node["label"], length=240)
+    for edge in edges:
+        _figure_fields(edge, ("source", "target"))
+        _flow_label(edge["source"], length=120)
+        _flow_label(edge["target"], length=120)
+    value = from_dict({"nodes": nodes, "edges": edges})
+    return {"title": title, **to_dict(value),
+            "layout": _axis_choice(spec.get("layout", "layered"),
+                                   ("layered", "adjacency"), "diagram layout"),
+            "charset": _axis_choice(spec.get("charset", "unicode"),
+                                    ("unicode", "ascii"), "diagram charset")}
+
+
+def _diagram_figure_html(spec):
+    data = _validate_diagram_figure(spec)
+    if data["layout"] == "cards":
+        return _card_diagram_html(data)
+    value = from_dict({"nodes": data["nodes"], "edges": data["edges"]})
+    text = render_diagram(value, charset=data["charset"], layout=data["layout"])
+    return ('<figure class="ascii-artist-diagram" style="min-width:0;margin:1rem 0">'
+            f'<figcaption>{html.escape(data["title"])}</figcaption>'
+            '<pre style="white-space:pre;overflow-x:auto;max-width:100%">'
+            f'{html.escape(text)}</pre></figure>')
+
+
+
+def _grid_number(value):
+    value = _axis_number(value, "grid value")
+    if type(value) is int and abs(value) > 2**53 - 1:
+        raise ValueError("grid integer exceeds portable exact integer range")
+    return value
+
+
+def _grid_items(items):
+    if type(items) is not list or not 1 <= len(items) <= 95:
+        raise ValueError("grid items need 1..95 palette entries")
+    result, values, chars = [], set(), set()
+    for raw in items:
+        _figure_fields(raw, ("value", "char", "color"), ("label", "note"))
+        value = _grid_number(raw["value"])
+        char, color = raw["char"], raw["color"]
+        if type(char) is not str or len(char) != 1 or not 32 <= ord(char) <= 126:
+            raise ValueError("grid char must be one printable ASCII character")
+        if value in values or char in chars:
+            raise ValueError("grid values and characters must be unique")
+        if type(color) is not str or re.fullmatch(r"#[0-9A-Fa-f]{6}", color) is None:
+            raise ValueError("grid color must be #RRGGBB")
+        item = {"value": value, "char": char, "color": color}
+        for key in ("label", "note"):
+            if key in raw:
+                item[key] = _flow_label(raw[key], required=False)
+        result.append(item)
+        values.add(value)
+        chars.add(char)
+    return result
+
+
+def validate_grid(spec):
+    """Detached row-major numeric matrix; row zero at top, no inferred meaning."""
+    return _validate_grid(spec, limit=64)
+
+
+def _validate_grid(spec, *, limit):
+    _figure_fields(spec, ("matrix",), ("title", "caption", "items", "colors", "show_values"))
+    raw = spec["matrix"]
+    if type(raw) is not list or not 1 <= len(raw) <= limit:
+        raise ValueError(f"grid needs 1..{limit} rows")
+    if type(raw[0]) is not list or not 1 <= len(raw[0]) <= limit:
+        raise ValueError(f"grid needs 1..{limit} columns")
+    width = len(raw[0])
+    matrix = []
+    for row in raw:
+        if type(row) is not list or len(row) != width:
+            raise ValueError("grid matrix must be rectangular")
+        matrix.append([_grid_number(v) for v in row])
+    result = {"matrix": matrix}
+    for key, length in (("title", 120), ("caption", 240)):
+        if key in spec:
+            result[key] = _flow_label(spec[key], required=False, length=length)
+    if "items" in spec:
+        items = _grid_items(spec["items"])
+        known = {item["value"] for item in items}
+        if any(v not in known for row in matrix for v in row):
+            raise ValueError("grid palette does not cover every value")
+        result["items"] = items
+    if "colors" in spec:
+        if "items" in spec:
+            raise ValueError("grid colors and categorical items are mutually exclusive")
+        colors = spec["colors"]
+        if (type(colors) is not list or len(colors) != len(matrix)
+                or any(type(row) is not list or len(row) != width for row in colors)):
+            raise ValueError("grid color rows must match matrix shape")
+        for row in colors:
+            if any(type(color) is not str or re.fullmatch(r"#[0-9A-Fa-f]{6}", color) is None
+                   for color in row):
+                raise ValueError("grid color must be #RRGGBB")
+        result["colors"] = [row[:] for row in colors]
+    if "show_values" in spec:
+        if type(spec["show_values"]) is not bool:
+            raise ValueError("show_values must be boolean")
+        result["show_values"] = spec["show_values"]
+    return result
+
+
+def grid_from_text(text, *, items, title="", caption=""):
+    """Explicit ASCII-to-numeric mapping, preserving spaces and row order."""
+    if type(text) is not str or len(text) > 64 * 66:
+        raise ValueError("grid text must be bounded")
+    palette = _grid_items(items)
+    by_char = {item["char"]: item["value"] for item in palette}
+    rows = text.replace("\r\n", "\n").split("\n")
+    if len(rows) > 1 and rows[-1] == "":
+        rows.pop()
+    if any(c not in by_char for row in rows for c in row):
+        raise ValueError("unmapped grid character")
+    return make_figure("grid", title=title, caption=caption, items=palette,
+                       matrix=[[by_char[c] for c in row] for row in rows])
+
+
+def grid_text(spec):
+    """Render the matrix as explicit ASCII cells or aligned numeric text."""
+    data = validate_grid(spec)
+    if "items" in data:
+        chars = {item["value"]: item["char"] for item in data["items"]}
+        return "\n".join("".join(chars[v] for v in row) for row in data["matrix"])
+    rows = [[str(v) for v in row] for row in data["matrix"]]
+    widths = [max(len(row[i]) for row in rows) for i in range(len(rows[0]))]
+    return "\n".join(" ".join(v.rjust(widths[i]) for i, v in enumerate(row))
+                     for row in rows)
+
+
+def _grid_svg(data, *, pixel_width=None, pixel_height=None):
+    esc = html.escape
+    title = data.get("title") or "Grid"
+    items = {item["value"]: item for item in data.get("items", [])}
+    height, width = len(data["matrix"]), len(data["matrix"][0])
+    cells = []
+    for y, row in enumerate(data["matrix"]):
+        for x, value in enumerate(row):
+            item = items.get(value, {})
+            color = data["colors"][y][x] if "colors" in data else item.get("color", "#eeeeee")
+            label = " · ".join(str(v) for v in (value, item.get("label"), item.get("note"))
+                               if v is not None and v != "")
+            cells.append(f'<rect data-grid-row="{y}" data-grid-column="{x}" '
+                         f'data-grid-value="{esc(str(value), quote=True)}" '
+                         f'x="{x}" y="{y}" width="1" height="1" fill="{color}">'
+                         + '<title>' + esc(label) + '</title></rect>')
+            if data.get("show_values"):
+                shown = str(value)
+                # Keep exact labels, shrink long labels; the numeric text
+                # and title remain available even for tiny cells.
+                size = min(.5, 1.35 / max(1, len(shown)))
+                rgb = bytes.fromhex(color[1:])
+                ink = "#ffffff" if 299*rgb[0]+587*rgb[1]+114*rgb[2] < 140000 else "#111111"
+                cells.append(f'<text x="{x+.5}" y="{y+.5}" font-size="{size:.5g}" '
+                             f'fill="{ink}" text-anchor="middle" dominant-baseline="central">'
+                             + esc(shown) + '</text>')
+    return (f'<svg xmlns="http://www.w3.org/2000/svg" role="img" '
+            f'aria-label="{esc(title, quote=True)}" viewBox="0 0 {width} {height}" '
+            f'width="{pixel_width or width * (32 if data.get("show_values") else 16)}" '
+            f'height="{pixel_height or height * (32 if data.get("show_values") else 16)}" '
+            'style="max-width:100%;height:auto;display:block" shape-rendering="crispEdges">'
+            + "".join(cells) + '</svg>')
+
+
+def grid_svg(spec, *, pixel_width=None, pixel_height=None):
+    """Standalone SVG projection of the same numeric grid (up to 128² cells).
+
+    The embedded figure/Markdown contract remains bounded at 64².
+    """
+    for size in (pixel_width, pixel_height):
+        if size is not None and (type(size) is not int or not 1 <= size <= 8192):
+            raise ValueError("SVG pixel dimensions must be integers in 1..8192")
+    return _grid_svg(_validate_grid(spec, limit=128),
+                     pixel_width=pixel_width, pixel_height=pixel_height)
+
+
+def grid_html(spec):
+    """Static cell projection; source values are never inferred from the drawing."""
+    data = validate_grid(spec)
+    esc = html.escape
+    title = data.get("title") or "Grid"
+    body = ""
+    if "items" in data or "colors" in data or data.get("show_values"):
+        body = _grid_svg(data)
+    caption = ('<p>' + esc(data["caption"]) + '</p>') if data.get("caption") else ""
+    return ('<figure class="ascii-artist-grid" style="min-width:0;max-width:100%;margin:1rem 0">'
+            + '<figcaption>' + esc(title) + '</figcaption>' + body
+            + '<pre style="overflow:auto">' + esc(grid_text(data)) + '</pre>'
+            + caption + '</figure>')
+
+
+def _validate_panel(spec):
+    _figure_fields(spec, ("title", "figures"), ("columns", "formula", "caption"))
+    figures = spec["figures"]
+    if type(figures) is not list or not 1 <= len(figures) <= 8:
+        raise ValueError("panel needs 1..8 figures")
+    columns = spec.get("columns", 2)
+    if type(columns) is not int or not 1 <= columns <= 4:
+        raise ValueError("panel columns must be 1..4")
+    if any(type(child) is not dict or child.get("kind") == "panel" for child in figures):
+        raise ValueError("panel cannot contain another panel")
+    result = {"title": _flow_label(spec["title"], length=120),
+              "columns": columns, "figures": [validate_figure(child) for child in figures]}
+    for key in ("formula", "caption"):
+        if key in spec:
+            result[key] = _flow_label(spec[key], required=False)
+    return result
+
+
+def _panel_html(spec):
+    """Compose existing validated renderers; formula is plain escaped text."""
+    data = _validate_panel(spec)
+    esc = html.escape
+    children = "".join('<div style="min-width:0">' + figure_html(child) + '</div>'
+                       for child in data["figures"])
+    columns = data["columns"]
+    width = 100 / columns
+    formula = ('<p class="aa-panel-formula" style="text-align:center">'
+               + esc(data["formula"]) + '</p>') if data.get("formula") else ""
+    caption = '<p>' + esc(data["caption"]) + '</p>' if data.get("caption") else ""
+    return ('<figure class="ascii-artist-panel" style="min-width:0;max-width:100%;margin:1rem 0">'
+            + '<figcaption>' + esc(data["title"]) + '</figcaption>'
+            + f'<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,max(12rem,{width:.6g}% - 1rem)),1fr));gap:1rem">'
+            + children + '</div>' + formula + caption + '</figure>')
+
+
 def validate_figure(spec):
     """Normalize one typed figure; uses existing flow/axis owners."""
     _figure_fields(spec, ("schema", "kind", "data"))
@@ -2063,7 +2587,8 @@ def validate_figure(spec):
         raise ValueError("unsupported figure schema")
     kind = _axis_choice(spec["kind"], FIGURE_KINDS, "figure kind")
     validators = {"flow": validate_flow, "axis": validate_axis,
-                  "checklist": validate_checklist}
+                  "checklist": validate_checklist, "diagram": _validate_diagram_figure,
+                  "grid": validate_grid, "panel": _validate_panel}
     return {"schema": FIGURE_SCHEMA, "kind": kind,
             "data": validators[kind](spec["data"])}
 
@@ -2083,6 +2608,16 @@ def figure_template(kind):
         return make_figure("axis", schema=AXIS_SCHEMA, title="Untitled axis",
                            min=0, max=100, rows=[
                                {"label": "Values", "markers": [{"value": 50}]}])
+    if kind == "diagram":
+        return make_figure("diagram", title="Untitled diagram",
+                           **to_dict(diagram(["Input", "A", "B"], [("Input", "A"), ("Input", "B")])))
+    if kind == "grid":
+        return make_figure("grid", title="Untitled grid", matrix=[[0, 1], [1, 0]],
+                           items=[{"value": 0, "char": " ", "color": "#eeeeee"},
+                                  {"value": 1, "char": "#", "color": "#27865e"}])
+    if kind == "panel":
+        return make_figure("panel", title="Untitled panel", columns=2,
+                           figures=[figure_template("grid"), figure_template("axis")])
     return make_figure("checklist", title="Untitled checklist", sections=[
         {"heading": "Section", "items": [{"label": "Item", "state": "todo"}]}])
 
@@ -2095,7 +2630,8 @@ def parse_figure_json(source):
 def figure_html(spec):
     """Render the validated figure using its canonical renderer only."""
     normalized = validate_figure(spec)
-    renderers = {"flow": flow_html, "axis": axis_html, "checklist": checklist_html}
+    renderers = {"flow": flow_html, "axis": axis_html, "checklist": checklist_html,
+                 "diagram": _diagram_figure_html, "grid": grid_html, "panel": _panel_html}
     return renderers[normalized["kind"]](normalized["data"])
 
 
@@ -2112,6 +2648,118 @@ def figure_markdown(spec):
 def figure_fence_html(source):
     """Optional callback supplied to markdown's generic fence_renderers."""
     return figure_html(parse_figure_json(source))
+
+
+def _comparison_data(spec):
+    normalized = validate_figure(spec)
+    if normalized["kind"] != "diagram" or normalized["data"]["layout"] != "cards":
+        raise ValueError("comparison requires two card diagram figures")
+    return normalized["data"]
+
+
+def _comparison_changes(before, after):
+    def classify(left, right):
+        old, new = left.keys(), right.keys()
+        shared = old & new
+        return {
+            "added": sorted(new - old),
+            "removed": sorted(old - new),
+            "changed": sorted(k for k in shared if left[k] != right[k]),
+            "unchanged": sorted(k for k in shared if left[k] == right[k]),
+        }
+
+    def nodes(data):
+        return {n["id"]: {k: v for k, v in n.items() if k != "rows"}
+                for n in data["nodes"]}
+
+    def edges(data):
+        return {(e["source"], e["target"], e["label"]):
+                (e.get("style", "solid"), e.get("tone", "neutral"))
+                for e in data["edges"]}
+
+    def placements(data):
+        return (data["rows"], {n["id"]: n["rows"] for n in data["nodes"]
+                               if "rows" in n})
+
+    edge_changes = classify(edges(before), edges(after))
+    return {
+        "nodes": classify(nodes(before), nodes(after)),
+        "edges": {state: [{"source": s, "target": t, "label": label}
+                          for s, t, label in identities]
+                  for state, identities in edge_changes.items()},
+        "layout_changed": placements(before) != placements(after),
+        "figure_fields_changed": [k for k in ("title", "caption", "connections", "appearance")
+                                  if before.get(k, "") != after.get(k, "")],
+    }
+
+
+def diagram_diff(before, after):
+    """Compare validated card figures by node ID and (source, target, label).
+
+    Node attributes excluding rows and edge style/tone changes are reported
+    separately from placement. Input order alone is not an identity change.
+    No file/cache access, workflow interpretation or execution inference.
+    """
+    return _comparison_changes(_comparison_data(before), _comparison_data(after))
+
+
+def compare_diagram_figures(before, after, *, title="Diagram comparison",
+                            before_label="Before", after_label="After"):
+    """Return changes, source-to-render ID maps and a regular card figure.
+
+    The result is a presentation derivative, not a replacement for either
+    input snapshot. Existing diagram size/depth limits still apply.
+    """
+    previous, current = _comparison_data(before), _comparison_data(after)
+    changes = _comparison_changes(previous, current)
+    identities = sorted({n["id"] for data in (previous, current)
+                         for n in data["nodes"]})
+    ranks = {identity: i for i, identity in enumerate(identities)}
+    node_states = {identity: state for state, ids in changes["nodes"].items()
+                   for identity in ids}
+    edge_states = {(e["source"], e["target"], e["label"]): state
+                   for state, edges in changes["edges"].items() for e in edges}
+    tones = {"added": "success", "removed": "danger",
+             "changed": "warning", "unchanged": "neutral"}
+    markers = {"added": "+", "removed": "−", "changed": "~", "unchanged": ""}
+    nodes, edges, maps = [], [], {}
+    for side, data, label in (("before", previous, before_label),
+                              ("after", current, after_label)):
+        mapping = {n["id"]: f"{side}:{ranks[n['id']]}" for n in data["nodes"]}
+        maps[side] = mapping
+
+        def remap(rows):
+            return [[mapping[identity] for identity in row] for row in rows]
+
+        nodes.append({"id": side, "label": label, "rows": remap(data["rows"])})
+        for original in data["nodes"]:
+            node = dict(original)
+            state = node_states[original["id"]]
+            node.update(id=mapping[original["id"]], tone=tones[state],
+                        icon=markers[state])
+            if "rows" in original:
+                node["rows"] = remap(original["rows"])
+            nodes.append(node)
+        for original in data["edges"]:
+            edge = dict(original)
+            state = edge_states[(edge["source"], edge["target"], edge["label"])]
+            edge.update(source=mapping[original["source"]],
+                        target=mapping[original["target"]], tone=tones[state])
+            edges.append(edge)
+
+    def counts(kind):
+        return "/".join(str(len(changes[kind][state]))
+                        for state in ("added", "removed", "changed", "unchanged"))
+
+    figure = make_figure(
+        "diagram", title=title, layout="cards", connections="lines",
+        appearance="tinted", rows=[["before", "after"]], nodes=nodes, edges=edges,
+        caption=("Added / removed / changed / unchanged: nodes " + counts("nodes")
+                 + "; edges " + counts("edges")
+                 + ("; placement changed" if changes["layout_changed"] else "")
+                 + ". + added, − removed, ~ changed. Snapshot comparison only."),
+    )
+    return {"changes": changes, "node_ids": maps, "figure": figure}
 
 
 def _cli_flow(args):
@@ -2279,7 +2927,14 @@ def _cli_parser() -> argparse.ArgumentParser:
     figure = commands.add_parser("figure", help="render a typed JSON figure", allow_abbrev=False)
     figure.add_argument("input", nargs="?", default="-", metavar="FILE",
                         help="JSON source, - reads stdin; cache files are paths")
-    figure.add_argument("--to", choices=("html", "json", "markdown"), default="html")
+    figure.add_argument("--to", choices=("html", "json", "markdown", "text"), default="html")
+    comparison = commands.add_parser("figure-diff", help="compare two card figure snapshots", allow_abbrev=False)
+    comparison.add_argument("before", metavar="BEFORE")
+    comparison.add_argument("after", metavar="AFTER")
+    comparison.add_argument("--to", choices=("diff", "json", "html", "markdown"), default="markdown")
+    comparison.add_argument("--title", default="Diagram comparison")
+    comparison.add_argument("--before-label", default="Before")
+    comparison.add_argument("--after-label", default="After")
     scratch = commands.add_parser("figure-template", help="create a valid scratch JSON figure", allow_abbrev=False)
     scratch.add_argument("kind", choices=FIGURE_KINDS)
     cards = commands.add_parser("flow-cards", help="render bounded JSON cards from stdin", allow_abbrev=False)
@@ -2316,8 +2971,29 @@ def main(argv: Iterable[str] | None = None) -> int:
                 text = figure_html(spec)
             elif args.to == "markdown":
                 text = figure_markdown(spec)
+            elif args.to == "text":
+                if spec["kind"] != "grid":
+                    raise ValueError("figure --to text requires a grid")
+                text = grid_text(spec["data"])
             else:
                 text = json.dumps(spec, ensure_ascii=False, indent=2, allow_nan=False)
+        elif args.command == "figure-diff":
+            if args.before == args.after == "-":
+                raise ValueError("only one comparison input can be stdin")
+            before = parse_figure_json(_cli_figure_bytes(args.before))
+            after = parse_figure_json(_cli_figure_bytes(args.after))
+            if args.to == "diff":
+                text = json.dumps(diagram_diff(before, after), ensure_ascii=False, indent=2)
+            else:
+                result = compare_diagram_figures(before, after, title=args.title,
+                                                 before_label=args.before_label,
+                                                 after_label=args.after_label)
+                if args.to == "html":
+                    text = figure_html(result["figure"])
+                elif args.to == "markdown":
+                    text = figure_markdown(result["figure"])
+                else:
+                    text = json.dumps(result, ensure_ascii=False, indent=2, allow_nan=False)
         elif args.command == "axis-chart":
             text = _cli_axis(args.input)
         elif args.command in ("flow-cards", "flow-patch"):
@@ -2359,7 +3035,7 @@ def main(argv: Iterable[str] | None = None) -> int:
         print(f"ascii_artist.py: error: {exc}", file=sys.stderr)
         return 2
     output = text if not text or text.endswith("\n") else text + "\n"
-    if args.command in ("flow-cards", "flow-patch", "axis-chart", "figure", "figure-template", "json-tree") and hasattr(sys.stdout, "buffer"):
+    if args.command in ("flow-cards", "flow-patch", "axis-chart", "figure", "figure-template", "json-tree", "figure-diff") and hasattr(sys.stdout, "buffer"):
         # Card-flow JSON/HTML is UTF-8 even when redirected Windows stdout is not.
         sys.stdout.buffer.write(output.encode("utf-8"))
     else:
