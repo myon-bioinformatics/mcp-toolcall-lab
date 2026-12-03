@@ -20,7 +20,9 @@ match and receive the success fixture. Both paths are deterministic and offline.
     # open http://127.0.0.1:8787/
 
 The Python test tests/test_chat_contract.py and the Deno tests consume the
-same checked-in JSON. They are contract checks, not a second MCP implementation.
+same checked-in JSON. The main CI collects the Python contract in its normal
+pytest suite and runs the Deno checks once using the existing Deno setup.
+They are contract checks, not a second MCP implementation.
 No live model, API key, external-provider request, Deno Deploy project, or Docker production
 dependency is required. Deno is kept as a small reference/demo runtime so the
 same wire can later be reproduced by the Python markdown.py/FastMCP/FastAPI
