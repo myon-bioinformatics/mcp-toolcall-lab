@@ -126,12 +126,15 @@ def test_ci_verifies_vendor_lock_without_auto_update_jobs():
     ]
     assert pins == [VENDOR_SYNC_PIN, VENDOR_SYNC_PIN]
 
-    verify_steps = [
-        step["run"]
-        for step in vendor_job["steps"]
-        if "vendor_sync.py check" in step.get("run", "")
+    vendor_commands = [step.get("run", "") for step in vendor_job["steps"]]
+    assert not any("vendor_sync.py check" in command for command in vendor_commands)
+    assert [command for command in vendor_commands if "vendor_sync.py recreate" in command] == [
+        "python -S .vendor-sync-tools/vendor_sync.py recreate --manifest vendor.lock.json"
     ]
-    assert verify_steps
+    assert any(
+        step.get("run") == "python -S .vendor-sync-tools/vendor_sync.py check --manifest vendor.lock.json"
+        for step in test_job["steps"]
+    )
     assert any(
         step.get("run") == "uv run --locked --extra test pytest -q --junitxml=reports/pytest.xml"
         for step in test_job["steps"]
