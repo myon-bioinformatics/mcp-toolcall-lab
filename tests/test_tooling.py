@@ -445,8 +445,10 @@ def test_python_junit_workflow_keeps_failed_producer_visible():
     assert "name: junit-python-${{ matrix.python-version }}-node-${{ matrix.node-version }}" in producer
     assert "path: reports/pytest.xml" in producer
     assert "if-no-files-found: error" in producer
-    assert "needs: [changes, test]" in collector
-    assert "if: ${{ !cancelled() && needs.changes.outputs.product_changed == 'true' }}" in collector
+    assert "needs: [changes, vendor-locked, test, public-resolver-compat]" in collector
+    assert "if: ${{ !cancelled() && (needs.changes.outputs.product_changed == 'true' || contains(needs.*.result, 'failure')) }}" in collector
+    assert "producer-failed: ${{ contains(needs.*.result, 'failure') }}" in collector
+    assert yaml.safe_load(workflow)["jobs"]["failure-identity"]["permissions"] == {"contents": "read", "actions": "read"}
     assert "reusable-junit-identity.yml@main" in collector
     assert "commit-sha: ${{ github.event.pull_request.head.sha || github.sha }}" in collector
     assert 'expected-reports: \'["junit-python-3.12.15-node-26.13.1/pytest.xml", "junit-python-3.15-node-26.13.1/pytest.xml"]\'' in collector
