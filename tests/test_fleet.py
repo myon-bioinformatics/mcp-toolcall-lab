@@ -187,17 +187,21 @@ def test_archive_workflow_selects_only_group_without_shadowing_source() -> None:
         assert workflow.count(f"      - {path}\n") == 2
 
 
-def test_chat_contract_workflow_keeps_python_and_deno_checks() -> None:
-    workflow = (ROOT / ".github/workflows/chat-stub-contract.yml").read_text(encoding="utf-8")
-    assert "uv run --locked --only-group ci-stdlib --exact python -m pytest -q tests/test_chat_contract.py" in workflow
-    assert "PYTHONPATH: src" in workflow
-    assert "PYTEST_DISABLE_PLUGIN_AUTOLOAD" not in workflow
-    assert "deno check deploy/chat-stub/main.ts deploy/chat-stub/test_main.ts" in workflow
-    assert "deno test --allow-read deploy/chat-stub/test_main.ts" in workflow
-    for path in ("pyproject.toml", "uv.lock", "tests/test_fleet.py",
-                 "tests/test_chat_contract.py", "fixtures/prompt_experiments/**",
-                 "deploy/chat-stub/**", ".github/workflows/chat-stub-contract.yml"):
-        assert workflow.count(f'      - "{path}"\n') == 1
+def test_main_ci_reuses_the_chat_contract_without_a_separate_runner() -> None:
+    workflows = ROOT / ".github/workflows"
+    assert not (workflows / "chat-stub-contract.yml").exists()
+    workflow = (workflows / "ci.yml").read_text(encoding="utf-8")
+    test = workflow.split("\n  test:\n", 1)[1].split("\n  actionlint:\n", 1)[0]
+    assert test.count("uses: denoland/setup-deno@") == 1
+    assert "run: uv run --locked --extra test pytest -q --junitxml=reports/pytest.xml" in test
+    for command in ("deno check deploy/chat-stub/main.ts deploy/chat-stub/test_main.ts",
+                    "deno test --allow-read deploy/chat-stub/test_main.ts"):
+        assert test.count(
+            "if: ${{ !cancelled() && steps.deno.outcome == 'success' && matrix.python-version == '3.12.15' }}\n"
+            f"        run: {command}\n"
+        ) == 1
+    assert "pull_request:\n  push:\n    branches: [main]" in workflow
+    assert "uses: myon-bioinformatics/myon-bioinformatics/.github/workflows/reusable-change-detection.yml@main" in workflow
 
 
 # ═══ · screenshot lane profile ════════════════════════════════════════════════════════════

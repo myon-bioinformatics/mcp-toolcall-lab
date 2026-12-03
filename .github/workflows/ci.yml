@@ -117,6 +117,7 @@ jobs:
         with:
           node-version: ${{ matrix.node-version }}
       - uses: denoland/setup-deno@22d081ff2d3a40755e97629de92e3bcbfa7cf2ed # v2.0.5
+        id: deno
         with:
           deno-version: v2.9.8
       - name: Deno check
@@ -125,6 +126,14 @@ jobs:
         run: deno test --allow-env --allow-read deploy/wikipedia-mcp
       - name: Test
         run: uv run --locked --extra test pytest -q --junitxml=reports/pytest.xml
+      # pytest above already includes the Python chat contract. Reuse this Deno
+      # setup for the existing reference checks once, not in both Python lanes.
+      - name: Type-check the Deno chat reference
+        if: ${{ !cancelled() && steps.deno.outcome == 'success' && matrix.python-version == '3.12.15' }}
+        run: deno check deploy/chat-stub/main.ts deploy/chat-stub/test_main.ts
+      - name: Exercise the Deno chat contract
+        if: ${{ !cancelled() && steps.deno.outcome == 'success' && matrix.python-version == '3.12.15' }}
+        run: deno test --allow-read deploy/chat-stub/test_main.ts
       - name: Preserve raw Python JUnit
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
