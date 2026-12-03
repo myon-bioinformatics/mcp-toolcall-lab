@@ -445,7 +445,7 @@ def test_python_junit_workflow_keeps_failed_producer_visible():
     assert "name: junit-python-${{ matrix.python-version }}-node-${{ matrix.node-version }}" in producer
     assert "path: reports/pytest.xml" in producer
     assert "if-no-files-found: error" in producer
-    assert "needs: [changes, vendor-locked, test, public-resolver-compat]" in collector
+    assert "needs: [changes, vendor-locked, test, public-resolver-compat, python-result-parity]" in collector
     assert "if: ${{ !cancelled() && (needs.changes.outputs.product_changed == 'true' || contains(needs.*.result, 'failure')) }}" in collector
     assert "producer-failed: ${{ contains(needs.*.result, 'failure') }}" in collector
     assert yaml.safe_load(workflow)["jobs"]["failure-identity"]["permissions"] == {"contents": "read", "actions": "read"}
@@ -684,3 +684,15 @@ def test_floating_tag_digest_is_collected_from_inspect_and_images_listing() -> N
         image_id="sha256:deadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeef",
     )
     assert found == ["ghcr.io/open-webui/open-webui@sha256:" + "b" * 64]
+
+
+def test_result_parity_uses_one_automatic_workflow():
+    from pathlib import Path
+    root = Path(__file__).resolve().parents[1]
+    workflows = root / '.github/workflows'
+    assert not (workflows / 'python-result-parity.yml').exists()
+    text = (workflows / 'ci.yml').read_text(encoding='utf-8')
+    job = text.split('\n  python-result-parity:\n', 1)[1].split('\n  changes:\n', 1)[0]
+    assert 'candidate-versions: "3.12"' in job
+    assert 'compare-python-results@main' in job
+    assert 'src/mcp_toolcall_lab/char_compress.py' in job
