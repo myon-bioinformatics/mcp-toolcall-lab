@@ -767,7 +767,9 @@ def test_ci_command_uses_locked_cli_args_and_preserves_failure_status():
     result = run([sys.executable, "-c", "import os; print(os.environ['LAB_CI_TEST'])"],
                  cwd=ROOT, env={"LAB_CI_TEST": "canonical"}, capture=True)
     assert result.stdout.strip() == "canonical"
-    assert type(result) is checks["_cli_args"]["CommandResult"]
+    from scripts.mcp_lab_support import load_cli_args
+    assert checks["_cli_args"] is load_cli_args()
+    assert type(result) is load_cli_args().CommandResult
     cmd = [sys.executable, "-c", "raise SystemExit(7)"]
     assert run(cmd, check=False, capture=True).returncode == 7
     with pytest.raises(subprocess.CalledProcessError) as failure:

@@ -2,7 +2,6 @@
 from __future__ import annotations
 
 import argparse
-import importlib.util
 import os
 import shlex
 import subprocess
@@ -13,11 +12,14 @@ import urllib.error
 import urllib.request
 from io import BytesIO
 from pathlib import Path
-from runpy import run_path
 from urllib.error import HTTPError
 
 ROOT = Path(__file__).resolve().parents[1]
-_cli_args = run_path(str(ROOT / "vendor/cli_args.py"))
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+from scripts.mcp_lab_support import load_cli_args
+
+_cli_args = load_cli_args()
 PNG_MAGIC = b"\x89PNG\r\n\x1a\n"
 PIXIV_URL = "http://127.0.0.1:8765/pixiv?title=NARUTO"
 
@@ -25,8 +27,8 @@ PIXIV_URL = "http://127.0.0.1:8765/pixiv?title=NARUTO"
 def _run_checked(cmd: list[str], *, cwd: Path | None = None, env: dict[str, str] | None = None,
                  check: bool = True, capture: bool = False):
     """Retain CI's checked or explicitly observed exit policy, not a second runner."""
-    result = _cli_args["run_command"](
-        _cli_args["Command"](cmd), cwd=cwd, env=_cli_args["build_env"](env), capture=capture,
+    result = _cli_args.run_command(
+        _cli_args.Command(cmd), cwd=cwd, env=_cli_args.build_env(env), capture=capture,
     )
     if check and result.returncode != 0:
         raise subprocess.CalledProcessError(
@@ -63,10 +65,7 @@ def validate_pages_mcp_url(endpoint: str) -> None:
 def cmd_public_resolver_smoke() -> int:
     path = ROOT / "src" / "mcp_toolcall_lab" / "github_public_resolver.py"
     _run_checked([sys.executable, "-m", "py_compile", str(path)], cwd=ROOT)
-    spec = importlib.util.spec_from_file_location("github_public_resolver_smoke", path)
-    assert spec and spec.loader
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
+    module = _cli_args.load_vendored("github_public_resolver_smoke", path)
 
     class Response(BytesIO):
         def __init__(self, url: str) -> None:

@@ -1,7 +1,6 @@
 """Upstream distillation engine adapter: receipts, whole-cache integrity and offline fixture selection."""
 from __future__ import annotations
 
-import importlib.util
 import hashlib
 import json
 import os
@@ -14,17 +13,10 @@ from pathlib import Path
 import pytest
 
 
-def load_vendored(name, relpath):
-    """Load a vendored file by path under a repo-unique name (cli_args README: Loading a vendored copy)."""
-    if name not in sys.modules:
-        spec = importlib.util.spec_from_file_location(name, Path(__file__).resolve().parents[1] / relpath)
-        module = importlib.util.module_from_spec(spec)
-        sys.modules[name] = module
-        spec.loader.exec_module(module)
-    return sys.modules[name]
+from scripts.mcp_lab_support import load_cli_args
 
 
-_cli_args = load_vendored("mcp_toolcall_lab_cli_args", "vendor/cli_args.py")
+_cli_args = load_cli_args()
 Command = _cli_args.Command
 run_command = _cli_args.run_command
 
