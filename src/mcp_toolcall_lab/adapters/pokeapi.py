@@ -60,11 +60,12 @@ def parse(source, url=None):
     if not _NAME.fullmatch(record['name']) or not stats:
         raise ValueError('not a PokéAPI pokemon response')
     md = load_markdown()
-    if md is not None:
-        record['markdown'] = (f"# {record['name']} (#{record['id']})\n\n"
-                              + md.table(['type', 'height m', 'weight kg'], [[', '.join(record['types']), record['height_m'], record['weight_kg']]]) + '\n'
-                              + md.table(['stat', 'base'], list(stats.items())) + '\n'
-                              + md.table(['ability', 'hidden'], [[a['name'], 'yes' if a['hidden'] else ''] for a in record['abilities']]))
+    if md is None:
+        raise FileNotFoundError('vendor/markdown.py is required to render Pokémon records')
+    record['markdown'] = (f"# {record['name']} (#{record['id']})\n\n"
+                          + md.table(['type', 'height m', 'weight kg'], [[', '.join(record['types']), record['height_m'], record['weight_kg']]]) + '\n'
+                          + md.table(['stat', 'base'], list(stats.items())) + '\n'
+                          + md.table(['ability', 'hidden'], [[a['name'], 'yes' if a['hidden'] else ''] for a in record['abilities']]))
     record['source'] = {'url': url, 'sha256': hashlib.sha256(raw).hexdigest(), 'bytes': len(raw)}
     return record
 

@@ -262,6 +262,14 @@ def test_cli_capture_and_local_reuse(tmp_path, monkeypatch, capsys):
 DITTO = (Path(__file__).resolve().parents[1] / 'fixtures' / 'pokeapi' / 'ditto.json').read_text(encoding='utf-8')
 
 
+def test_pokeapi_missing_markdown_provider_is_not_a_partial_success(monkeypatch):
+    from mcp_toolcall_lab.adapters import pokeapi
+
+    monkeypatch.setattr(pokeapi, "load_markdown", lambda: None)
+    with pytest.raises(FileNotFoundError, match="vendor/markdown.py"):
+        pokeapi.pokemon_source(DITTO)
+
+
 @pytest.fixture
 def poke(monkeypatch):
     """Registry whose single-GET transport is a Mock answering with the fixture; the process cache starts empty."""

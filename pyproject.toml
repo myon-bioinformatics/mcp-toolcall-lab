@@ -68,6 +68,9 @@ packages = ["src/mcp_toolcall_lab"]
 
 [tool.hatch.build.targets.wheel.force-include]
 "vendor/cli_args.py" = "mcp_toolcall_lab/cli_args.py"
+"vendor/markdown.py" = "mcp_toolcall_lab/vendor/markdown.py"
+"vendor/markdown-LICENSE" = "mcp_toolcall_lab/vendor/markdown-LICENSE"
+"vendor.lock.json" = "mcp_toolcall_lab/vendor.lock.json"
 
 [tool.pytest.ini_options]
 asyncio_mode = "auto"

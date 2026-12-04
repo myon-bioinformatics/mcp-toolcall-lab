@@ -66,6 +66,27 @@ def _locked(destination):
     return next(e for e in lock["files"] if e["destination"] == destination)
 
 
+def test_installed_layout_includes_the_locked_markdown_provider(monkeypatch, tmp_path) -> None:
+    import shutil
+    import tomllib
+    from mcp_toolcall_lab import markdown_lib
+
+    config = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))
+    includes = config["tool"]["hatch"]["build"]["targets"]["wheel"]["force-include"]
+    for rel in ("vendor/markdown.py", "vendor/markdown-LICENSE", "vendor.lock.json"):
+        assert includes[rel] == "mcp_toolcall_lab/" + rel
+        target = tmp_path / includes[rel]
+        target.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(ROOT / rel, target)
+    package = tmp_path / "mcp_toolcall_lab"
+    monkeypatch.setattr(markdown_lib, "__file__", str(package / "markdown_lib.py"))
+    assert markdown_lib._repo_root() == package
+    monkeypatch.setattr(markdown_lib, "REPO_ROOT", package)
+    monkeypatch.setattr(markdown_lib, "VENDOR_LOCK_PATH", package / "vendor.lock.json")
+    assert markdown_lib.assert_markdown_provenance() == assert_markdown_provenance(ROOT / "vendor/markdown.py")
+    assert markdown_lib.parse_sections("# Title\nbody\n")[0].body == "body"
+
+
 def test_vendored_markdown_py_is_loadable() -> None:
     path = markdown_py_path()
     assert path is not None
