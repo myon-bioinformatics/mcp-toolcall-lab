@@ -28,7 +28,8 @@ def _header() -> str:
 Requires Python 3.12+. Install once with: pip install "fastmcp>=4.1.3"
 Run with:                         python mcp_mock.py
 
-No API key or project-local imports are required. The default endpoint is
+Keep the locked vendor/markdown.py and vendor/markdown-LICENSE beside this file
+under vendor/ for Markdown-dependent tools. No API key is required. The default endpoint is
 http://127.0.0.1:8000/mcp, using Streamable HTTP. Set MCP_HOST=0.0.0.0 when
 another container or VM must connect.
 """

@@ -1443,7 +1443,7 @@ def test_librechat_smoke_workflow_tracks_the_shared_mock() -> None:
 # children's headings/text and stop only at the next H2 -- otherwise the
 # Pages ``#wiki`` UI's "labels say inclusive but Docker/MCP say exclusive"
 # parity gap (see issue #34) comes back for the Python side. Both the
-# vendored ``markdown.py`` path and the local ATX-regex fallback must agree.
+# canonical vendored ``markdown.py`` path must preserve the inclusive contract.
 
 BLEACH_MARKDOWN = (
     "# BLEACH\n"
@@ -1488,11 +1488,21 @@ def test_parse_sections_inclusive_nested_bleach_shape_vendored() -> None:
     _assert_bleach_shape(parse_sections_markdown_lib(BLEACH_MARKDOWN))
 
 
-def test_parse_sections_inclusive_nested_bleach_shape_fallback(monkeypatch) -> None:
+def test_missing_markdown_cannot_select_an_alternate_parser_or_renderer(monkeypatch, tmp_path) -> None:
     import mcp_toolcall_lab.markdown_lib as markdown_lib
+    import mcp_toolcall_lab.stub_front as stub_front
 
-    monkeypatch.setattr(markdown_lib, "load_markdown", lambda: None)
-    _assert_bleach_shape(parse_sections_markdown_lib(BLEACH_MARKDOWN))
+    monkeypatch.setattr(markdown_lib, "REPO_ROOT", tmp_path)
+    with pytest.raises(FileNotFoundError, match="vendor/markdown.py"):
+        parse_sections_markdown_lib(BLEACH_MARKDOWN)
+    with pytest.raises(FileNotFoundError, match="vendor/markdown.py"):
+        stub_front.render_rows([{"column": "value"}])
+    with pytest.raises(FileNotFoundError, match="vendor/markdown.py"):
+        _assistant_html("# Title")
+    out = tmp_path / "site"
+    with pytest.raises(FileNotFoundError, match="vendor/markdown.py"):
+        write_pages(out, revision=_FAKE_REVISION)
+    assert not out.exists()
 
 
 def test_parse_sections_sibling_h2_still_stops_at_next_h2() -> None:

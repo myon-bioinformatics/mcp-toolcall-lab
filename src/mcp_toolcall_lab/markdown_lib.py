@@ -1,50 +1,24 @@
-"""Load the vendored stdlib ``markdown.py`` without making it a package import.
+"""Adapt the locked markdown.py's sections to MCP corpus records.
 
-The sibling repo ships one file. We keep a snapshot under ``vendor/`` so
-Docker / GitHub Pages builds stay offline after checkout. If the file is
-missing, callers fall back to the stub's own ATX splitter.
-
-Vendored ``markdown.py`` owns Markdown ↔ HTML/CSS and the thin Markdown ↔
-Kramdown IAL subset. This module does **not** reimplement
-``markdown_to_html``, ``html_to_markdown``, ``default_stylesheet``,
-``markdown_to_kramdown``, or ``ial`` — callers use ``load_markdown()``.
-
-``Section``/``slugify``/``parse_sections``/``lookup_heading`` live here
-too: the heading -> body split is "use the vendored module, else a local
-ATX regex fallback" regardless of *what* corpus is being split (a
-fixtures/stub_front/*.md file for stub_front.py, or a live Wikipedia
-extract converted to ATX for wikipedia_tool.py) -- one implementation,
-not one per caller. Fuzzy heading lookup for the stub / Wikipedia tools
-stays here; it is not the library's ``extract_section``.
+Markdown parsing and rendering have one owner: the vendored markdown.py.
+The lab retains only corpus-specific inclusive section and fuzzy lookup policy.
 """
 
 from __future__ import annotations
 
-import hashlib, importlib.util, json, os, re, sys
+import hashlib, importlib.util, json, re, sys
 from dataclasses import dataclass; from pathlib import Path; from types import ModuleType
 
 def _repo_root() -> Path:
-    """``src/mcp_toolcall_lab/markdown_lib.py`` -> repo root, two levels up.
-
-    This module is also concatenated into the standalone
-    ``mcp_mock.py`` (see
-    ``export.py``'s ``INLINE_MODULES``), which runs from a flat ``/app/``
-    with no such ancestry -- ``.parents[2]`` would raise ``IndexError``
-    there. Fall back to the file's own directory; ``markdown_py_path()``
-    already has an explicit ``/app/vendor/markdown.py`` candidate for
-    that case.
-    """
     here = Path(__file__).resolve()
-    parents = here.parents
-    return parents[2] if len(parents) > 2 else here.parent
+    if here.parent.name == "mcp_toolcall_lab" and here.parent.parent.name == "src":
+        return here.parents[2]
+    return here.parent  # generated standalone server beside its vendor directory
 
 
 REPO_ROOT = _repo_root()
 VENDOR_LOCK_PATH = REPO_ROOT / "vendor.lock.json"
 MARKDOWN_LOCK_DESTINATION = "vendor/markdown.py"
-
-_HEADING_RE = re.compile(r"^(#{1,6})\s+(.+?)\s*#*\s*$")
-
 
 @dataclass(frozen=True)
 class Section:
@@ -61,55 +35,31 @@ def slugify(title: str) -> str:
 
 
 def parse_sections(markdown: str) -> list[Section]:
-    """Heading → body. Prefer vendored ``markdown.py``; ATX regex is the fallback.
-
-    A section's body runs up to the next heading whose level is <= its own,
-    so nested child headings (e.g. an H2 with H3 subsections) stay inside
-    their parent's body instead of being cut off by the first child heading.
-    This matches the Pages ``#wiki`` JS (``parseWikiSections`` / #33) and
-    vendor ``markdown.py``'s own ``extract_section`` -- one inclusive
-    contract for every corpus this splits (stub_front fixtures, Wikipedia
-    extracts), on both the vendored and the fallback path.
-    """
+    """Inclusive nested heading bodies from the canonical Markdown splitter."""
     md = load_markdown()
-    if md is not None and hasattr(md, "split_sections"):
-        parts = list(md.split_sections(markdown))
-        levels = [int(part.get("level") or 0) for part in parts]
-        titles = [str(part.get("title") or "") for part in parts]
-        raws = [str(part.get("content") or "") for part in parts]
+    if md is None:
+        raise FileNotFoundError("vendor/markdown.py is required to parse sections")
+    parts = list(md.split_sections(markdown))
+    levels = [int(part.get("level") or 0) for part in parts]
+    titles = [str(part.get("title") or "") for part in parts]
+    raws = [str(part.get("content") or "") for part in parts]
 
-        starts: list[int] = []
-        line = 1
-        for raw in raws:
-            starts.append(line)
-            line += raw.count("\n") or 1
+    starts: list[int] = []
+    line = 1
+    for raw in raws:
+        starts.append(line)
+        line += raw.count("\n") or 1
 
-        sections: list[Section] = []
-        for idx, (level, title) in enumerate(zip(levels, titles)):
-            if level <= 0 or not title:
-                continue
-            end = idx + 1
-            while end < len(parts) and not (levels[end] > 0 and levels[end] <= level):
-                end += 1
-            body_lines = "".join(raws[idx:end]).splitlines()
-            body = "\n".join(body_lines[1:]).strip()
-            sections.append(Section(level, title, slugify(title), body, starts[idx]))
-        return sections
-    lines = markdown.splitlines()
-    found: list[tuple[int, int, str]] = []
-    for index, line in enumerate(lines):
-        match = _HEADING_RE.match(line)
-        if match:
-            found.append((index, len(match.group(1)), match.group(2).strip()))
-    sections = []
-    for idx, (start, level, title) in enumerate(found):
-        end = len(lines)
-        for j in range(idx + 1, len(found)):
-            if found[j][1] <= level:
-                end = found[j][0]
-                break
-        body = "\n".join(lines[start + 1 : end]).strip()
-        sections.append(Section(level, title, slugify(title), body, start + 1))
+    sections: list[Section] = []
+    for idx, (level, title) in enumerate(zip(levels, titles)):
+        if level <= 0 or not title:
+            continue
+        end = idx + 1
+        while end < len(parts) and not (levels[end] > 0 and levels[end] <= level):
+            end += 1
+        body_lines = "".join(raws[idx:end]).splitlines()
+        body = "\n".join(body_lines[1:]).strip()
+        sections.append(Section(level, title, slugify(title), body, starts[idx]))
     return sections
 
 
@@ -165,16 +115,8 @@ def lookup_heading(query: str, sections: list[Section], *, fuzzy: bool = True) -
 
 
 def markdown_py_path() -> Path | None:
-    override = os.environ.get("MARKDOWN_PY")
-    candidates = []
-    if override:
-        candidates.append(Path(override))
-    candidates.append(REPO_ROOT / "vendor" / "markdown.py")
-    candidates.append(Path("/app/vendor/markdown.py"))
-    for path in candidates:
-        if path.is_file():
-            return path
-    return None
+    path = REPO_ROOT / MARKDOWN_LOCK_DESTINATION
+    return path if path.is_file() else None
 
 
 def load_markdown() -> ModuleType | None:

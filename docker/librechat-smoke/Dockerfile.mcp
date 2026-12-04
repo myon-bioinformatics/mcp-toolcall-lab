@@ -15,6 +15,7 @@ RUN python -m pip install --no-cache-dir --require-hashes --no-deps --no-build-i
     && python -m pip check \
     && rm /tmp/runtime-requirements.txt
 COPY mcp_mock.py /app/mcp_mock.py
+COPY vendor/markdown.py vendor/markdown-LICENSE /app/vendor/
 ENV MCP_HOST=0.0.0.0
 ENV MCP_PORT=8000
 EXPOSE 8000
