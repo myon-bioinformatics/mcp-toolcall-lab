@@ -3905,11 +3905,11 @@ def _dom_details_to_markdown(node: HtmlNode) -> str:
     body_nodes: list[HtmlNode] = []
     for child in node.children or []:
         if child.kind == "element" and child.tag == "summary":
-            summary = _html_to_markdown_impl(dom_to_html(child)).strip() or "Details"
+            summary = html_to_markdown(dom_to_html(child)).strip() or "Details"
         else:
             body_nodes.append(child)
     body_root = HtmlNode("root", children=body_nodes)
-    body = _html_to_markdown_impl(dom_to_html(body_root)).strip()
+    body = html_to_markdown(dom_to_html(body_root)).strip()
     if body:
         return f":::details {summary}\n{body}\n:::\n"
     return f":::details {summary}\n:::\n"
@@ -3918,8 +3918,8 @@ def _dom_details_to_markdown(node: HtmlNode) -> str:
 def dom_to_markdown(node: HtmlNode) -> str:
     """Convert a lightweight DOM tree to normalized Markdown.
 
-    Existing html_to_markdown remains the compatibility engine. details is
-    handled explicitly so the DOM path preserves the repository contract.
+    html_to_markdown is the canonical HTML conversion engine. Handle details
+    explicitly so the DOM path preserves the repository contract.
     """
     if node.kind == "element" and node.tag == "details":
         return _dom_details_to_markdown(node)
@@ -3931,7 +3931,7 @@ def dom_to_markdown(node: HtmlNode) -> str:
             if not pending:
                 return
             fragment = HtmlNode("root", children=list(pending))
-            converted = _html_to_markdown_impl(dom_to_html(fragment))
+            converted = html_to_markdown(dom_to_html(fragment))
             if converted.strip():
                 parts.append(converted.strip())
             pending.clear()
@@ -3944,7 +3944,7 @@ def dom_to_markdown(node: HtmlNode) -> str:
                 pending.append(child)
         flush_pending()
         return "\n\n".join(part for part in parts if part).strip() + ("\n" if parts else "")
-    return _html_to_markdown_impl(dom_to_html(node))
+    return html_to_markdown(dom_to_html(node))
 
 
 def markdown_to_dom(content: str) -> HtmlNode:
@@ -4383,7 +4383,7 @@ class _HTMLToMarkdownParser(HTMLParser):
         return normalized + "\n" if normalized else ""
 
 
-def _html_to_markdown_impl(html: str) -> str:
+def html_to_markdown(html: str) -> str:
     """Conservatively convert common HTML tags to Markdown.
 
     Simple ``<table>`` trees become GFM pipe tables (``| a | b |`` plus a
@@ -4447,16 +4447,6 @@ def markdown_to_web_ui_v1(
         "</html>",
     ])
     return "\n".join(parts)
-
-def html_to_markdown(html: str) -> str:
-    """Conservatively convert common HTML tags to Markdown.
-
-    This public compatibility entry point intentionally delegates to the
-    legacy parser engine. Keeping the engine separate lets DOM conversion
-    reuse the same implementation without creating a future recursion loop.
-    """
-    return _html_to_markdown_impl(html)
-
 
 def _escape_html_text(text: str) -> str:
     return html_module.escape(text, quote=False)

@@ -624,17 +624,45 @@ def run_command(command: Command, *, cwd: str | os.PathLike[str] | None = None,
         stdin=stdin, max_output_bytes=max_output_bytes, encoding=encoding, capture=capture,
     )
     if check:
-        if result.timed_out:
-            raise subprocess.TimeoutExpired(result.argv, timeout, output=result.stdout, stderr=result.stderr)
-        if result.output_limited:
-            raise subprocess.SubprocessError("command exceeded the output byte limit")
-        if result.returncode is None:
-            raise subprocess.SubprocessError("command has no observed exit status")
-        if result.returncode != 0:
-            raise subprocess.CalledProcessError(
-                result.returncode, result.argv, output=result.stdout, stderr=result.stderr,
-            )
+        _require_command_exit(result, timeout, result.stdout, result.stderr, (0,))
     return result
+
+
+def _require_command_exit(result, timeout, stdout, stderr, allowed_codes):
+    if result.timed_out:
+        raise subprocess.TimeoutExpired(result.argv, timeout, output=stdout, stderr=stderr)
+    if result.output_limited:
+        raise subprocess.SubprocessError("command exceeded the output byte limit")
+    if result.returncode is None:
+        raise subprocess.SubprocessError("command has no observed exit status")
+    if result.returncode not in allowed_codes:
+        raise subprocess.CalledProcessError(
+            result.returncode, result.argv, output=stdout, stderr=stderr,
+        )
+
+
+def run_command_bytes(command: Command, *, cwd: str | os.PathLike[str] | None = None,
+                      timeout: float | None = None, env: Mapping[str, str] | None = None,
+                      stdin: bytes | None = None, max_output_bytes: int | None = None,
+                      allowed_codes: tuple[int, ...] = (0,)) -> subprocess.CompletedProcess[bytes]:
+    """Capture exact bytes and require a complete exit in the explicitly allowed set.
+
+    This is the checked binary contract, not a text re-encoding or another
+    subprocess runner. Timeout, incomplete output and missing exit status
+    always fail, even when nonzero exit codes are permitted. Launch failures
+    propagate. The returned streams and exception diagnostics preserve bytes.
+    """
+    if (not isinstance(allowed_codes, tuple) or not allowed_codes
+            or any(type(code) is not int for code in allowed_codes)):
+        raise ValueError("allowed_codes must be a nonempty tuple of integers")
+    if stdin is not None and not isinstance(stdin, bytes):
+        raise TypeError("binary stdin must be bytes or None")
+    result, stdout, stderr = _run_command_with_bytes(
+        command, cwd=cwd, timeout=timeout, env=env, stdin=stdin,
+        max_output_bytes=max_output_bytes, capture=True,
+    )
+    _require_command_exit(result, timeout, stdout, stderr, allowed_codes)
+    return subprocess.CompletedProcess(result.argv, result.returncode, stdout, stderr)
 
 
 def _run_command_with_bytes(command: Command, *, cwd: str | os.PathLike[str] | None = None,

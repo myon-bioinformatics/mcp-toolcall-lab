@@ -81,7 +81,7 @@ __all__ = [
 ]
 
 import argparse, csv, html, json, math, re, sys, unicodedata
-from collections import deque; from dataclasses import dataclass; from typing import Any, Callable, Iterable, Literal, Mapping, Protocol; from urllib.parse import urlsplit
+from collections import deque; from dataclasses import dataclass; from typing import Any, Callable, Iterable, Literal, Mapping; from urllib.parse import urlsplit
 
 SUPPORTED = {
     "generation": [
@@ -101,7 +101,6 @@ SUPPORTED = {
     ],
     "llm_adapter": [
         "plain callable generator",
-        "object exposing generate_light(prompt)",
         "string result or object with string .text attribute",
     ],
     "sanitization": [
@@ -818,11 +817,6 @@ _PREAMBLE_LINE_RE = re.compile(r"^\s*(?:here(?:\'s| is) your ascii art|ascii art
 _ROLE_LINE_RE = re.compile(r"^\s*(?:\[(?:system|user|assistant)\]|(?:system|user|assistant))\s*:?\s*$", re.IGNORECASE)
 
 
-class _SupportsGenerateLight(Protocol):
-    def generate_light(self, prompt: str) -> Any:
-        ...
-
-
 def _validate_token(token: str) -> str:
     if not isinstance(token, str):
         raise TypeError("char must be a string token")
@@ -834,16 +828,12 @@ def _validate_token(token: str) -> str:
 
 
 def _generated_text(
-    generator: Callable[[str], Any] | _SupportsGenerateLight,
+    generator: Callable[[str], Any],
     prompt: str,
 ) -> str:
-    method = getattr(generator, "generate_light", None)
-    if callable(method):
-        result = method(prompt)
-    elif callable(generator):
-        result = generator(prompt)
-    else:
-        raise TypeError("generator must be callable or provide generate_light(prompt)")
+    if not callable(generator):
+        raise TypeError("generator must be callable")
+    result = generator(prompt)
 
     if isinstance(result, str):
         return result
@@ -1321,9 +1311,9 @@ def banner(text: str, *, char: str = "#", spacing: int = 1, fallback: str | None
 
 def render_prompt_ascii(
     prompt: str,
-    generator: Callable[[str], Any] | _SupportsGenerateLight,
+    generator: Callable[[str], Any],
 ) -> str:
-    """Generate ASCII art using either a callable or generate_light object.
+    """Generate ASCII art using a caller-supplied callable.
 
     A callable may return a string directly or an object with a string text
     attribute. This keeps the module independent from any specific LLM SDK.
@@ -1379,10 +1369,14 @@ def _axis_choice(value, options, name):
     return value
 
 
+_AXIS_TONES = ("neutral", "info", "success", "warning", "danger")
+
+
 def validate_axis(spec):
     """Copy and strictly validate one recorded number-line diagram (no inference)."""
     _axis_fields(spec, ("schema", "title", "min", "max", "rows"),
-                 ("caption", "direction", "align", "ticks"))
+                 ("caption", "direction", "align", "ticks", "tick_labels",
+                  "regions", "legend"))
     if spec["schema"] != AXIS_SCHEMA:
         raise ValueError("unsupported axis schema")
     minimum = _axis_number(spec["min"], "min")
@@ -1397,9 +1391,6 @@ def validate_axis(spec):
     ticks = spec.get("ticks", 3)
     if type(ticks) is not int or not 1 <= ticks <= 10:
         raise ValueError("ticks must be 1..10")
-    rows = spec["rows"]
-    if type(rows) is not list or not 1 <= len(rows) <= 12:
-        raise ValueError("rows must contain 1..12 entries")
     result = {
         "schema": AXIS_SCHEMA,
         "title": _flow_label(spec["title"], length=120),
@@ -1410,6 +1401,15 @@ def validate_axis(spec):
                               ("left", "center", "right"), "align"),
         "rows": [],
     }
+    if "tick_labels" in spec:
+        tl = spec["tick_labels"]
+        if type(tl) is not list or len(tl) != ticks + 1:
+            raise ValueError("tick_labels must match ticks + 1")
+        result["tick_labels"] = [_flow_label(lbl, required=False, length=40) for lbl in tl]
+
+    rows = spec["rows"]
+    if type(rows) is not list or not 1 <= len(rows) <= 12:
+        raise ValueError("rows must contain 1..12 entries")
     for row in rows:
         _axis_fields(row, ("label",), ("segments", "markers"))
         segments, markers = row.get("segments", []), row.get("markers", [])
@@ -1417,10 +1417,11 @@ def validate_axis(spec):
             not segments and not markers
         ) or len(segments) > 16 or len(markers) > 32:
             raise ValueError("each row needs at most 16 segments and 32 markers")
-        checked = {"label": _flow_label(row["label"], length=80),
-                   "segments": [], "markers": []}
+        label = _flow_label(row["label"], length=80)
+        checked = {"label": label, "segments": [], "markers": []}
         for seg in segments:
-            _axis_fields(seg, ("from", "to"), ("style", "closed_start", "closed_end", "arrow"))
+            _axis_fields(seg, ("from", "to"),
+                         ("style", "closed_start", "closed_end", "arrow", "tone", "endpoints"))
             start = _axis_number(seg["from"], "segment from")
             end = _axis_number(seg["to"], "segment to")
             if not minimum <= start < end <= maximum:
@@ -1428,14 +1429,21 @@ def validate_axis(spec):
             closed_start, closed_end = seg.get("closed_start", True), seg.get("closed_end", True)
             if type(closed_start) is not bool or type(closed_end) is not bool:
                 raise ValueError("segment endpoint closure must be boolean")
-            checked["segments"].append({
+            item = {
                 "from": start, "to": end,
                 "style": _axis_choice(seg.get("style", "solid"),
                                       ("solid", "dashed"), "segment style"),
                 "closed_start": closed_start, "closed_end": closed_end,
                 "arrow": _axis_choice(seg.get("arrow", "none"),
                                       ("none", "start", "end", "both"), "arrow"),
-            })
+            }
+            if "tone" in seg:
+                item["tone"] = _axis_choice(seg["tone"], _AXIS_TONES, "segment tone")
+            if "endpoints" in seg:
+                if type(seg["endpoints"]) is not bool:
+                    raise ValueError("segment endpoints must be boolean")
+                item["endpoints"] = seg["endpoints"]
+            checked["segments"].append(item)
         for mark in markers:
             _axis_fields(mark, ("value",), ("label", "symbol", "tone"))
             val = _axis_number(mark["value"], "marker value")
@@ -1446,10 +1454,42 @@ def validate_axis(spec):
                 "label": _flow_label(mark.get("label", ""), required=False, length=80),
                 "symbol": _axis_choice(mark.get("symbol", "dot"),
                                         ("dot", "ring", "cross", "diamond"), "symbol"),
-                "tone": _axis_choice(mark.get("tone", "neutral"),
-                                      ("neutral", "success", "warning", "danger"), "tone"),
+                "tone": _axis_choice(mark.get("tone", "neutral"), _AXIS_TONES, "tone"),
             })
         result["rows"].append(checked)
+
+    if "regions" in spec:
+        regs = spec["regions"]
+        if type(regs) is not list or len(regs) > 16:
+            raise ValueError("regions allows at most 16 entries")
+        checked_regs = []
+        for reg in regs:
+            _axis_fields(reg, ("from", "to"), ("label", "style", "tone"))
+            r_from = _axis_number(reg["from"], "region from")
+            r_to = _axis_number(reg["to"], "region to")
+            if not minimum <= r_from < r_to <= maximum:
+                raise ValueError("region must lie within axis and have positive width")
+            checked_regs.append({
+                "from": r_from, "to": r_to,
+                "label": _flow_label(reg.get("label", ""), required=False, length=60),
+                "style": _axis_choice(reg.get("style", "dashed"), ("solid", "dashed"), "region style"),
+                "tone": _axis_choice(reg.get("tone", "info"), _AXIS_TONES, "region tone"),
+            })
+        result["regions"] = checked_regs
+
+    if "legend" in spec:
+        leg = spec["legend"]
+        if type(leg) is not list or len(leg) > 12:
+            raise ValueError("legend allows at most 12 entries")
+        checked_leg = []
+        for item in leg:
+            _axis_fields(item, ("label",), ("tone",))
+            checked_leg.append({
+                "label": _flow_label(item["label"], length=60),
+                "tone": _axis_choice(item.get("tone", "neutral"), _AXIS_TONES, "legend tone"),
+            })
+        result["legend"] = checked_leg
+
     return result
 
 
@@ -1490,7 +1530,7 @@ def axis_html(spec):
     def num(value):
         return format(value, ".6g")
 
-    colors = {"neutral": "#617083", "success": "#329b83",
+    colors = {"neutral": "#617083", "info": "#5285bb", "success": "#329b83",
               "warning": "#c18d31", "danger": "#c64b4b"}
     parts = [
         f'<figure class="ascii-artist-axis" style="text-align:{data["align"]};max-width:100%;margin:1em auto">',
@@ -1500,29 +1540,46 @@ def axis_html(spec):
         'style="width:100%;height:auto;max-width:800px;overflow:visible">',
     ]
     axis_y = 65 + 76 * len(data["rows"])
+    top_y = 28
+    tick_labels = data.get("tick_labels")
     for t in range(data["ticks"] + 1):
         value = low + span * t / data["ticks"]
         pos = x(value)
-        parts.append(f'<line x1="{pos:.3f}" x2="{pos:.3f}" y1="28" y2="{axis_y}" '
+        parts.append(f'<line x1="{pos:.3f}" x2="{pos:.3f}" y1="{top_y}" y2="{axis_y}" '
                      'stroke="#9aa3ae" stroke-width=".8" opacity=".35"/>')
+        lbl = tick_labels[t] if tick_labels is not None else num(value)
         parts.append(f'<text x="{pos:.3f}" y="{axis_y+26}" text-anchor="middle" '
-                     f'fill="currentColor" font-size="15">{e(num(value))}</text>')
+                     f'fill="currentColor" font-size="15">{e(lbl)}</text>')
     parts.append(f'<line x1="{left}" x2="{right}" y1="{axis_y}" y2="{axis_y}" '
                  'stroke="#9aa3ae" stroke-width="1.5"/>')
+
+    for reg in data.get("regions", ()):
+        xa, xb = sorted((x(reg["from"]), x(reg["to"])))
+        color = colors[reg["tone"]]
+        dash = ' stroke-dasharray="5 5"' if reg["style"] == "dashed" else ""
+        parts.append(f'<rect x="{xa:.3f}" y="{top_y-4}" width="{max(xb-xa, 2.0):.3f}" '
+                     f'height="{axis_y-top_y+2}" rx="8" fill="{color}" fill-opacity=".08" '
+                     f'stroke="{color}" stroke-width="1.5"{dash}/>')
+        if reg["label"]:
+            parts.append(f'<text x="{(xa+xb)/2:.3f}" y="{top_y-10}" text-anchor="middle" '
+                         f'fill="{color}" font-size="13" font-weight="600">{e(reg["label"])}</text>')
+
     for index, row in enumerate(data["rows"]):
         y = 53 + index * 76
         parts.append(f'<text x="12" y="{y-17}" fill="currentColor" '
                      f'font-size="17" font-weight="600">{e(row["label"])}</text>')
         for seg in row["segments"]:
             xa, xb = x(seg["from"]), x(seg["to"])
+            scolor = colors[seg["tone"]] if "tone" in seg else "#5285bb"
             parts.append(f'<line x1="{xa:.3f}" y1="{y}" x2="{xb:.3f}" y2="{y}" '
-                         f'stroke="#5285bb" stroke-width="9" stroke-linecap="round"'
+                         f'stroke="{scolor}" stroke-width="9" stroke-linecap="round"'
                          + (' stroke-dasharray="5 12"' if seg["style"] == "dashed" else "")
                          + '/>')
-            for coord, closed in ((xa, seg["closed_start"]), (xb, seg["closed_end"])):
-                parts.append(f'<circle cx="{coord:.3f}" cy="{y}" r="5" '
-                             'stroke="#5285bb" stroke-width="2" '
-                             f'fill="{ "#5285bb" if closed else "none" }"/>')
+            if seg.get("endpoints", True):
+                for coord, closed in ((xa, seg["closed_start"]), (xb, seg["closed_end"])):
+                    parts.append(f'<circle cx="{coord:.3f}" cy="{y}" r="5" '
+                                 f'stroke="{scolor}" stroke-width="2" '
+                                 f'fill="{scolor if closed else "none"}"/>')
             for endname, coord in (("start", xa), ("end", xb)):
                 if seg["arrow"] not in (endname, "both"):
                     continue
@@ -1530,7 +1587,7 @@ def axis_html(spec):
                 points_left = lower_side == (direction == "ltr")
                 arrow = "←" if points_left else "→"
                 parts.append(f'<text x="{coord:.3f}" y="{y-14}" text-anchor="middle" '
-                             f'fill="#5285bb" font-size="17">{arrow}</text>')
+                             f'fill="{scolor}" font-size="17">{arrow}</text>')
         for mark in row["markers"]:
             pos, color = x(mark["value"]), colors[mark["tone"]]
             shape = mark["symbol"]
@@ -1549,7 +1606,18 @@ def axis_html(spec):
             if mark["label"]:
                 parts.append(f'<text x="{pos:.3f}" y="{y+27}" text-anchor="middle" '
                              f'font-size="14" fill="currentColor">{e(mark["label"])}</text>')
+
     parts.append('</svg>')
+    if data.get("legend"):
+        items = "".join(
+            f'<span style="display:inline-flex;align-items:center;gap:.35rem">'
+            f'<span style="width:.65rem;height:.65rem;border-radius:50%;'
+            f'background:{colors[item["tone"]]};display:inline-block"></span>'
+            f'<span>{e(item["label"])}</span></span>'
+            for item in data["legend"]
+        )
+        parts.append('<div style="display:flex;flex-wrap:wrap;justify-content:center;'
+                     f'gap:1rem;margin-top:.4rem;font-size:.88em">{items}</div>')
     if data["caption"]:
         parts.append(f'<p>{e(data["caption"])}</p>')
     parts.append('</figure>')

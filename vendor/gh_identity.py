@@ -388,6 +388,52 @@ def releases(r,*,max_items=10,transport="auto",timeout=30):
  latest=next((x for x in rows if not x["draft"] and not x["prerelease"]),None)
  return {"schema":"gh-identity-releases/1","repository":r,"latest":latest,"releases":rows,"tags":tags,
          "complete":len(rel)<max_items and len(tag)<max_items,"max_items":max_items,"observed_at":now()}
+def latest_release_commit(repository, *, transport="auto", timeout=30):
+    """Resolve GitHub's latest release to an exact commit through its tag ref.
+
+    Follow only explicitly typed annotated tag objects, not ambiguous short
+    refs or the release's target_commitish. Missing release is reported only
+    after confirming the repository is accessible. Never treat malformed or
+    inaccessible tag evidence as absence.
+    """
+    r = repo(repository)
+    options = {"transport": transport, "timeout": timeout}
+    try:
+        release = request("GET", f"repos/{r}/releases/latest", **options)
+    except Error as exc:
+        if exc.code != "not_found_or_inaccessible":
+            raise
+        identity = request("GET", f"repos/{r}", **options)
+        if (not isinstance(identity, dict) or not isinstance(identity.get("full_name"), str)
+                or identity["full_name"].casefold() != r.casefold()
+                or type(identity.get("id")) is not int or identity["id"] <= 0):
+            raise Error("invalid_repository") from exc
+        return None
+    tag = release.get("tag_name") if isinstance(release, dict) else None
+    if not isinstance(tag, str) or not tag or len(tag) > 1024 or any(ord(c) < 32 for c in tag):
+        raise Error("invalid_release_tag")
+    ref = "refs/tags/" + tag
+    row = request("GET", f"repos/{r}/git/ref/tags/{urllib.parse.quote(tag, safe='/')}", **options)
+    if not isinstance(row, dict) or row.get("ref") != ref:
+        raise Error("invalid_ref")
+    target = row.get("object")
+    seen = set()
+    while isinstance(target, dict):
+        sha, kind = target.get("sha"), target.get("type")
+        if not _pinned_commit_ref(sha) or sha != sha.lower():
+            raise Error("invalid_ref")
+        if kind == "commit":
+            return {"tag": tag, "sha": sha}
+        if kind != "tag" or sha in seen or len(seen) >= 8:
+            raise Error("invalid_tag_chain")
+        seen.add(sha)
+        row = request("GET", f"repos/{r}/git/tags/{sha}", **options)
+        if not isinstance(row, dict) or row.get("sha") != sha:
+            raise Error("invalid_tag_chain")
+        target = row.get("object")
+    raise Error("invalid_ref")
+
+
 def _repo_health(r,o,stale_days,transport="auto",timeout=30):
  """Is this repository alive? archived/disabled, last push, newest release, CI on the default branch head."""
  pushed=_days_since(o.get("pushed_at"))
@@ -3582,6 +3628,82 @@ def _commit_root_tree(root, commit):
     return _git_object_oid(root, commit + "^{tree}")
 
 
+def overlay_checkout(source, destination, prefix, *, committed=True, write=False):
+    """Stage a tracked checkout under a disposable repository's direct child.
+
+    Committed mode archives one exact commit and proves the staged subtree
+    equals its root tree. Worktree mode copies tracked regular files only;
+    its receipt never claims committed-tree equivalence. No commit or push.
+    Explicit write permission is required. Use an isolated test checkout:
+    an error after placement can leave its worktree/index modified.
+    """
+    import tarfile
+    if write is not True:
+        raise ValueError("overlay requires write=True")
+    if type(committed) is not bool:
+        raise ValueError("committed must be bool")
+    if not isinstance(prefix, str) or not re.fullmatch(r"[A-Za-z0-9_][A-Za-z0-9_.-]*", prefix):
+        raise ValueError("overlay prefix must be one plain directory name")
+    source, destination = Path(source).resolve(), Path(destination).resolve()
+    if source == destination:
+        raise ValueError("source and destination must differ")
+    def git(root, *args, max_bytes=8 * 1024 * 1024):
+        raw, truncated, _ = _git_run(root, list(args), max_bytes=max_bytes, timeout=120)
+        if truncated:
+            raise GitInspectionError("overlay git output exceeded limit")
+        return raw
+    for root in (source, destination):
+        top = Path(os.fsdecode(git(root, "rev-parse", "--show-toplevel").rstrip(b"\r\n"))).resolve()
+        if top != root:
+            raise ValueError("overlay requires repository roots")
+    target = destination / prefix
+    if target.is_symlink() or (target.exists() and not target.is_dir()):
+        raise ValueError("overlay target must be a real directory")
+    if source == target or source.is_relative_to(target):
+        raise ValueError("overlay target must not contain the source")
+    sha = checkout_sha(source, timeout=120)
+    tree = _commit_root_tree(source, sha)
+    if tree is None:
+        raise GitInspectionError("overlay source tree unavailable")
+    with tempfile.TemporaryDirectory(prefix=".overlay-", dir=destination) as directory:
+        stage = Path(directory) / "tree"
+        stage.mkdir()
+        if committed:
+            archive = Path(directory) / "head.tar"
+            git(source, "archive", "--format=tar", "--output", str(archive), sha)
+            with tarfile.open(archive, "r:") as stream:
+                stream.extractall(stage, filter="data")
+        else:
+            raw = git(source, "ls-files", "-z")
+            if raw and not raw.endswith(b"\0"):
+                raise GitInspectionError("incomplete tracked path inventory")
+            for encoded in dict.fromkeys(raw.split(b"\0")):
+                if not encoded:
+                    continue
+                name = os.fsdecode(encoded)
+                rel = PurePosixPath(name)
+                src = source / name
+                if (rel.is_absolute() or ".." in rel.parts or "\\" in name
+                        or not src.resolve().is_relative_to(source)
+                        or src.is_symlink() or not src.is_file()):
+                    raise GitInspectionError("overlay requires tracked regular files")
+                dst = stage / name
+                dst.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copy2(src, dst)
+        if target.exists():
+            shutil.rmtree(target)
+        stage.replace(target)
+    git(destination, "add", "-A", "--", prefix)
+    staged = _git_decode(git(destination, "write-tree", "--prefix=" + prefix + "/")).strip()
+    if not _is_sha(staged, oid=True):
+        raise GitInspectionError("overlay staged tree unavailable")
+    if committed and staged != tree:
+        raise GitInspectionError(f"overlaid {prefix}/ tree does not match HEAD^{{tree}}")
+    return {"source_sha": sha, "source_tree_sha": tree, "staged_tree_sha": staged,
+            "mode": "committed" if committed else "tracked-worktree",
+            "committed_tree_verified": committed}
+
+
 def _subtree_split_matches_prefix_tree(monorepo_root, source, prefix, split_sha, *, split_root=None):
     """True when `split_sha`'s root tree equals the tree at `source:<prefix>` in the monorepo."""
     if split_root is None:
@@ -6622,6 +6744,44 @@ def list_owner_repositories(owner, *, kind="auto", include_forks=False, include_
             "truncated_reason": None if complete else "max_pages", "repositories": rows}
 
 
+def verified_repo_ref(repository, ref, *, expected_id, expected_branch="main", transport="auto", timeout=30):
+    """Resolve only an exact branch or full commit of a verified public repository.
+
+    Validate the repository ID, public/non-archived status and default branch
+    before resolving a caller-selected ref. Reject tags, malformed refs,
+    missing branches and a commit response differing from the requested SHA.
+    """
+    if not isinstance(ref, str) or not re.fullmatch(r"[A-Za-z0-9_][A-Za-z0-9._/-]*", ref) or ".." in ref:
+        raise ValueError("expected a branch or full commit SHA")
+    full_commit = re.fullmatch(r"[0-9a-fA-F]{40}", ref) is not None
+    if full_commit:
+        label = ref.lower()
+    else:
+        if ref.startswith("refs/") and not ref.startswith("refs/heads/"):
+            raise ValueError("only branch refs and full commit SHAs are accepted")
+        branch = ref.removeprefix("refs/heads/")
+        if not branch or any(part in ("", ".", "..") for part in branch.split("/")):
+            raise ValueError("invalid branch")
+        label = "refs/heads/" + branch
+    options = {"transport": transport, "timeout": timeout}
+    identity = repo_identity(repository, expected_id=expected_id, expected_branch=expected_branch, **options)
+    if full_commit:
+        sha = resolve_ref(repository, label, **options)["sha"]
+        if sha != label:
+            raise Error("resolved_commit_mismatch")
+    elif branch == expected_branch:
+        sha = identity["head"]
+    else:
+        resolved = branch_ref(repository, branch, **options)
+        if resolved["exists"] is not True:
+            raise Error("branch_not_found")
+        sha = resolved["sha"]
+    if not _is_sha(sha):
+        raise Error("invalid_ref")
+    return {"schema": "gh-identity-verified-ref/1", "repository": identity["repository"],
+            "repository_id": identity["repository_id"], "ref": label, "sha": sha, "write": False}
+
+
 def pr_identity(repository, number, *, transport="auto", timeout=30):
     """PR identity: state, head/base SHAs and refs, merge_commit_sha, repository_id."""
     if type(number) is not int or number < 1:
@@ -6980,6 +7140,53 @@ def tool_versions(commands=(), *, include_python=False, timeout=5.0, stdout_only
         if match and len(match.group("v")) <= 32:
             observed[command] = match.group("v")
     return observed
+
+
+
+def observe_package_version(distribution):
+    """Return an installed distribution's short version without importing the package."""
+    from importlib import metadata
+
+    if not isinstance(distribution, str) or not _RM_TOOL_NAME.fullmatch(distribution):
+        raise ValueError("expected a distribution name")
+    try:
+        value = metadata.version(distribution)
+    except metadata.PackageNotFoundError:
+        return None
+    if not isinstance(value, str):
+        return None
+    match = _RM_TOOL_PATTERNS["python"].fullmatch(value.strip())
+    if not match or len(match.group("v")) > 32:
+        return None
+    return match.group("v")
+
+
+def tooling_observations(commands=(), *, include_python=False, distributions=()):
+    """Advisory versions from declared tools and installed distributions, separate from Git identity."""
+    if isinstance(commands, (str, bytes)) or isinstance(distributions, (str, bytes)):
+        raise TypeError("commands and distributions must be sequences")
+    commands, distributions = tuple(commands), tuple(distributions)
+    if any(not isinstance(name, str) or name not in _RM_TOOL_ARGS for name in commands):
+        raise ValueError("unsupported tooling command")
+    if any(not isinstance(name, str) or not _RM_TOOL_NAME.fullmatch(name) for name in distributions):
+        raise ValueError("expected a distribution name")
+    runtime = ("python",) if include_python else ()
+    # Validate ownership before looking at the machine, even when tools are absent.
+    owners = (*runtime, *commands, *distributions)
+    if len(owners) != len(set(owners)):
+        raise ValueError("tooling keys must have exactly one canonical source")
+    observed = tool_versions(commands, include_python=include_python)
+    packages = {}
+    for name in distributions:
+        version = observe_package_version(name)
+        if version is not None:
+            packages[name] = version
+    return {
+        "generated_at_utc": datetime.now(timezone.utc).isoformat(),
+        "runtime": {name: observed[name] for name in runtime if name in observed},
+        "commands": {name: observed[name] for name in commands if name in observed},
+        "packages": packages,
+    }
 
 
 def validate_repository_metadata_v1(record):
@@ -7717,12 +7924,16 @@ def _cli_parser():
  x=s.add_parser("enrollment-progress",help="per public consumer: provider file in vendor lock, pin, stale, first-parent (read-only)");x.add_argument("--owner",required=True,help="GitHub user or organization");x.add_argument("--provider",default="myon-bioinformatics/gh_identity",help="repository that provides the file (default: %(default)s)");x.add_argument("--source",default="gh_identity.py",help="file path in --provider (default: %(default)s)");x.add_argument("--repos",help="comma-separated repository names (default: all public ones)");x.add_argument("--heads",help="child-heads/1 JSON whose pins are read instead of default branches");x.add_argument("--include-forks",action="store_true",help="include forked repositories")
  x=s.add_parser("duplicate-files",help="same basename across an owner's repositories, with vendor-lock provenance (read-only)");x.add_argument("--owner",required=True,help="GitHub user or organization");x.add_argument("--repos",help="comma-separated names (default: public, non-archived, non-fork repos owned by --owner)");x.add_argument("--ignore",action="append",default=[],metavar="GLOB",help="additional basename/path patterns to ignore");x.add_argument("--no-default-ignore",action="store_true",help="do not skip the usual shared files (LICENSE, README …)");x.add_argument("--include-forks",action="store_true",help="include forked repositories");x.add_argument("--min-repos",type=int,default=2,help="report a basename found in at least this many repositories (default: %(default)s)");x.add_argument("--heads",help="child-heads.json: scan the recorded commits");x.add_argument("--markdown",action="store_true",help="Markdown summary (for GITHUB_STEP_SUMMARY) instead of JSON");x.add_argument("--top",type=int,default=30,help="groups shown with --markdown")
  x=s.add_parser("pin-audit",help="audit commit pins (workflows, vendor locks, parent-pr.ref.json; optional markdown) with plain git (read-only, no token)");x.add_argument("--root",default=".",help="local clone (default: .)");x.add_argument("--json",action="append",dest="json_globs",metavar="GLOB",help="JSON glob to scan for pins (repeatable; default: the built-in globs)");x.add_argument("--only",action="append",metavar="OWNER",help="audit pins to repositories of this owner only (repeatable)");x.add_argument("--repo",action="append",default=None,metavar="OWNER/REPO",help="only pins of these repositories (repeatable; blank is unset)");x.add_argument("--require-merge-commit",action="store_true",help="first-parent pin must be a merge; unknown parent count is unknown_parents");x.add_argument("--include-markdown",action="store_true",help="also read README.md and docs/**/*.md for SHAs tied to OWNER/REPO");x.add_argument("--remote-base",default="https://github.com/",help="URL prefix that OWNER/REPO is appended to for git (default: %(default)s)");x.add_argument("--git-timeout",type=float,default=300,help="seconds allowed for git (default: %(default)s)");x.add_argument("--text",action="store_true",help="one line per pinned commit")
- x=s.add_parser("repo-identity",help="public repository id, visibility, default branch, head SHA (read-only)");x.add_argument("repository",help="OWNER/REPO");x.add_argument("--expected-id",type=positive);x.add_argument("--expected-branch");x.add_argument("--head-only",action="store_true",help="emit only the strictly verified branch SHA")
+ x=s.add_parser("repo-identity",help="public repository id, visibility, default branch, head SHA (read-only)");x.add_argument("repository",help="OWNER/REPO");x.add_argument("--expected-id",type=positive);x.add_argument("--expected-branch");x.add_argument("--head-only",action="store_true",help="emit only the strictly verified branch SHA");x.add_argument("--github-output",help="append KEY=HEAD to a GitHub Actions output file");x.add_argument("--github-output-key",default="sha",help="output key name for --github-output (default: %(default)s)")
  x=s.add_parser("owner-repositories",help="public repositories of a user or org (read-only; no hard-coded names)");x.add_argument("owner",help="GitHub user or organization");x.add_argument("--kind",choices=("auto","user","org"),default="auto",help="owner type; auto asks the API (default: %(default)s)");x.add_argument("--include-forks",action="store_true",help="include forked repositories");x.add_argument("--include-archived",action="store_true",help="include archived repositories")
  x=s.add_parser("pr-identity",help="PR state, head/base SHAs, merge_commit_sha, repository_id (read-only)");x.add_argument("repository",help="OWNER/REPO");x.add_argument("number",type=int,help="PR number")
  x=s.add_parser("commit-pulls",help="pull requests associated with a commit (read-only)");x.add_argument("repository",help="OWNER/REPO");x.add_argument("sha",help="commit SHA")
  x=s.add_parser("first-parent",help="is commit on the default-branch first-parent history (API or exact git)");x.add_argument("repository",help="OWNER/REPO");x.add_argument("commit",help="commit SHA");x.add_argument("--branch",help="branch to walk (default: the default branch)");x.add_argument("--exact",action="store_true",help="blob-less bare fetch (True/False only)");x.add_argument("--remote-base",default="https://github.com/",help="URL prefix that OWNER/REPO is appended to for git (default: %(default)s)");x.add_argument("--git-timeout",type=float,default=300,help="seconds allowed for git (default: %(default)s)")
  x=s.add_parser("commit-classify",help="classify a commit: first-parent, parent count, associated pulls (read-only)");x.add_argument("repository",help="OWNER/REPO");x.add_argument("sha",help="commit SHA");x.add_argument("--branch",help="default branch when omitted or blank");x.add_argument("--exact",action="store_true",help="blob-less bare fetch for first-parent and parent count");x.add_argument("--remote-base",default="https://github.com/",help="URL prefix that OWNER/REPO is appended to for git (default: %(default)s)");x.add_argument("--git-timeout",type=float,default=300,help="seconds allowed for git (default: %(default)s)");x.add_argument("--text",action="store_true",help="human-readable lines instead of JSON")
+ x=s.add_parser("tooling",help="observe only declared local tool and distribution versions; no GitHub requests")
+ x.add_argument("--tool",action="append",default=[],choices=("python",*sorted(_RM_TOOL_ARGS)),help="repeat for each requested runtime or command")
+ x.add_argument("--distribution",action="append",default=[],help="repeat for each installed distribution to observe")
+ x.add_argument("--output",type=Path,help="write JSON to this file instead of stdout")
  x=s.add_parser("repo-metadata",help="checkout repository metadata (v2 minimal, or v1 compatibility)");x.add_argument("--root",default=".",help="local clone (default: .)");x.add_argument("--repository",default=os.environ.get("GITHUB_REPOSITORY"),help="OWNER/REPO (default: $GITHUB_REPOSITORY)");x.add_argument("--format",choices=("v2","v1"),default="v2",help="record schema (default: %(default)s)");x.add_argument("--source-sha",help="commit the change came from, e.g. a PR head; reported beside HEAD");x.add_argument("--expected-sha",help="fail unless the checkout HEAD is this SHA");x.add_argument("--generated-at",help="timestamp to record (default: now, UTC)");x.add_argument("--tool",action="append",default=[],metavar="NAME",help="v1 only: observe an allowlisted tool version (python, git, gh, node, npm, npx)");x.add_argument("--output-dir",help="also write the record as JSON into this directory")
  x=s.add_parser("repo",help="one repository: licence (SPDX), stars, forks, topics, language, dates; --include adds health, fork-diff, languages, contributors, community, releases");x.add_argument("repo",help="OWNER/REPO");x.add_argument("--include",action="append",default=[],choices=("all",)+REPO_INCLUDES,metavar="SECTION",help="repeatable; extra sections (extra requests): all "+" ".join(REPO_INCLUDES));x.add_argument("--stale-days",type=int,default=365,help="health: days without a push before status is stale");x.add_argument("--text",action="store_true",help="human-readable lines instead of JSON")
  x=s.add_parser("releases",help="newest releases (with assets) and tags of one repository (read-only)");x.add_argument("repo",help="OWNER/REPO");x.add_argument("--limit",type=int,default=10,help="most releases returned (default: %(default)s)");x.add_argument("--text",action="store_true",help="human-readable lines instead of JSON")
@@ -7826,7 +8037,12 @@ def _main(argv=None):
    o=duplicate_files(ns.owner,[x.strip() for x in ns.repos.split(",") if x.strip()] if ns.repos else None,ignore=() if ns.no_default_ignore else DUPLICATE_IGNORE,extra_ignore=ns.ignore,min_repos=ns.min_repos,include_forks=ns.include_forks,heads=load_child_heads(ns.heads) if ns.heads else None,transport=transport)
   elif ns.cmd=="repo-identity":
    if ns.head_only and (ns.expected_id is None or ns.expected_branch is None):raise ValueError("head-only requires expected id and branch")
+   if ns.github_output is not None and not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*",ns.github_output_key):
+    raise ValueError("invalid --github-output-key")
    o=repo_identity(ns.repository,expected_id=ns.expected_id,expected_branch=ns.expected_branch,transport=transport)
+   if ns.github_output:
+    with Path(ns.github_output).open("a",encoding="utf-8") as _out:
+     _out.write(f"{ns.github_output_key}={o['head']}\n")
   elif ns.cmd=="owner-repositories":o=list_owner_repositories(ns.owner,kind=ns.kind,include_forks=ns.include_forks,include_archived=ns.include_archived,transport=transport)
   elif ns.cmd=="pr-identity":o=pr_identity(ns.repository,ns.number,transport=transport)
   elif ns.cmd=="commit-pulls":o=commit_pulls(ns.repository,ns.sha,transport=transport)
@@ -7840,6 +8056,12 @@ def _main(argv=None):
   elif ns.cmd=="enrollment-progress":o=enrollment_progress(ns.owner,provider=ns.provider,source=ns.source,repos=[x.strip() for x in ns.repos.split(",") if x.strip()] if ns.repos else None,heads=load_child_heads(ns.heads) if ns.heads else None,include_forks=ns.include_forks,transport=transport)
   elif ns.cmd=="subtree-sync":o=subtree_sync(ns.root,ns.prefix,ns.remote,ns.branch,direction=ns.direction,squash=ns.squash,write=ns.write,message=ns.message,timeout=ns.git_timeout,remote_compare_ref=ns.remote_compare_ref)
   elif ns.cmd=="subtree-split":o=git_subtree_split(ns.root,ns.prefix,ns.revision,timeout=ns.timeout)
+  elif ns.cmd=="tooling":
+   if len(ns.tool)!=len(set(ns.tool)):raise ValueError("tooling keys must have exactly one canonical source")
+   o=tooling_observations([name for name in ns.tool if name!="python"],include_python="python" in ns.tool,distributions=ns.distribution)
+   if ns.output:
+    ns.output.write_text(json.dumps(o,ensure_ascii=False,indent=2)+"\n",encoding="utf-8")
+    return 0
   elif ns.cmd=="repo-metadata":
    if not ns.repository:raise ValueError("--repository or GITHUB_REPOSITORY required")
    if ns.format=="v1":
@@ -8013,11 +8235,11 @@ def main(argv=None):
   return 2
 
 # One outer deadline/budget is shared across nested calls and gh fallback.
-for _name in ("_gh","_url","request","pages","repository","repositories","repository_inventory","rate_limit","releases","compare_refs","pr","pr_files","comments","reviews","inline_comments","review_threads","review_observations",
+for _name in ("_gh","_url","request","pages","repository","repositories","repository_inventory","rate_limit","releases","latest_release_commit","compare_refs","pr","pr_files","comments","reviews","inline_comments","review_threads","review_observations",
               "issue","content","content_from_hit","issues","search","pull_requests","run_history","workflow_run_discovery","runs","variable","set_variable","post_comment",
               "resolve_ref","tree","source_identity","remote_file","get","checks_for_sha","observe_pr","workflow","workflows","run","jobs","job_log","failed_job_logs","artifacts","artifact_archive","artifact_file",
               "pages_bounded","item_status","vendor_lock_verify_remote","vendor_matrix","owner_repositories","verify_parent_ref",
-               "enrollment_progress","repo_identity","merge_preview","merge_readiness","fleet_checks","fleet_pr","list_owner_repositories","pr_identity","commit_pulls","first_parent_check","commit_classify","repo_name_files"):
+               "enrollment_progress","repo_identity","verified_repo_ref","merge_preview","merge_readiness","fleet_checks","fleet_pr","list_owner_repositories","pr_identity","commit_pulls","first_parent_check","commit_classify","repo_name_files"):
  globals()[_name]=_bounded(globals()[_name])
 # Capture the final bounded function, so injected request replacements are respected.
 _DEFAULT_REQUEST = request

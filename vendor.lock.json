@@ -4,16 +4,16 @@
     {
       "repository": "myon-bioinformatics/ascii_artist",
       "ref": "main",
-      "commit": "f92a2794714ab8f8cf25c3c3ae2f7192c9c402e9",
+      "commit": "bea75bb77994a18a727180890e3262b2c14e3989",
       "source": "ascii_artist.py",
       "destination": "vendor/ascii_artist.py",
-      "blob_sha": "fb06fdd26b75ceb5501b6c4c79d482eeb9bba9d9",
-      "sha256": "650cfba1236e853de4160605725af9ae437a5b1566aef2987e82d22b37ac980d"
+      "blob_sha": "c4640d17e7365f69f1bb685d4b7a3fbd6f680d63",
+      "sha256": "0d8a0f4ba64534cdf16036e6804f4c946e389562c75b27043418b85e50966ad3"
     },
     {
       "repository": "myon-bioinformatics/myon-bioinformatics",
       "ref": "main",
-      "commit": "a449d116ce24b321e23ed0f27a36e032278c6d1d",
+      "commit": "217a8053b14740e708d31b9fed07e9a1bc9da566",
       "source": "gh_ops.py",
       "destination": "vendor/gh_ops.py",
       "blob_sha": "7334b0cc40b86179c8ef6459ededd5e174f90676",
@@ -22,25 +22,25 @@
     {
       "repository": "myon-bioinformatics/myon-bioinformatics",
       "ref": "main",
-      "commit": "a449d116ce24b321e23ed0f27a36e032278c6d1d",
+      "commit": "217a8053b14740e708d31b9fed07e9a1bc9da566",
       "source": "vendor_fleet_plan.py",
       "destination": "vendor/vendor_fleet_plan.py",
-      "blob_sha": "35d1e989887a122063bd01c0397cc898d75052f2",
-      "sha256": "57ca11215faa0d3d275d521b2ea9ab96d7210b588024aaadcb99dbc91246882b"
+      "blob_sha": "f67fd8687f57c0fe01db2aaf5f399374a062f417",
+      "sha256": "5dcc2af390e1a6f53bdeb34a6162aae4da0825433898d18e40d2ba789cf9b73b"
     },
     {
       "repository": "myon-bioinformatics/markdown",
       "ref": "main",
-      "commit": "bdbfc9e4debb9ff25832317cc558f8d3bf94c115",
+      "commit": "9e70864ff40d94e40580fc1c836ecfe8dad47b33",
       "source": "markdown.py",
       "destination": "vendor/markdown.py",
-      "blob_sha": "d12170f471328409f59947971d111a35b2227d9e",
-      "sha256": "74f0bd66714d1886e2fdf51f8b72e6323276118a601b5bede8d5a6f485c460f8"
+      "blob_sha": "6a74a9989d4f1c7aacbc025439b6f31fe7dd45ba",
+      "sha256": "d04db5fb851d6b1c8eeddaee9016fb642bc9b764a084ca09d4a143f946b9fbfa"
     },
     {
       "repository": "myon-bioinformatics/ascii_artist",
       "ref": "main",
-      "commit": "f92a2794714ab8f8cf25c3c3ae2f7192c9c402e9",
+      "commit": "bea75bb77994a18a727180890e3262b2c14e3989",
       "source": "LICENSE",
       "destination": "vendor/ascii_artist-LICENSE",
       "blob_sha": "4ec4989b801bf1a3df6184d21f79e6e7ed5931f6",
@@ -49,7 +49,7 @@
     {
       "repository": "myon-bioinformatics/markdown",
       "ref": "main",
-      "commit": "bdbfc9e4debb9ff25832317cc558f8d3bf94c115",
+      "commit": "9e70864ff40d94e40580fc1c836ecfe8dad47b33",
       "source": "LICENSE",
       "destination": "vendor/markdown-LICENSE",
       "blob_sha": "4ec4989b801bf1a3df6184d21f79e6e7ed5931f6",
@@ -58,7 +58,7 @@
     {
       "repository": "myon-bioinformatics/myon-bioinformatics",
       "ref": "main",
-      "commit": "a449d116ce24b321e23ed0f27a36e032278c6d1d",
+      "commit": "217a8053b14740e708d31b9fed07e9a1bc9da566",
       "source": "LICENSE",
       "destination": "vendor/myon-bioinformatics-LICENSE",
       "blob_sha": "4ec4989b801bf1a3df6184d21f79e6e7ed5931f6",
@@ -67,16 +67,16 @@
     {
       "repository": "myon-bioinformatics/gh_identity",
       "ref": "main",
-      "commit": "2f238471c3b8bb1d60fdd74c8877ee095dc28d06",
+      "commit": "bdbe0d5188054b7433d0c6276e88db214a267e8f",
       "source": "gh_identity.py",
       "destination": "vendor/gh_identity.py",
-      "blob_sha": "803a496f9c432e2862952d900ae1d1668c9089d6",
-      "sha256": "1c6d592c7cdbbb5c29cc011ca07d521e916451970f55f655175a2e93f7385845"
+      "blob_sha": "23070ff6b49a6cf90e76d5b55a84e1ebef5b394d",
+      "sha256": "82ddbc21fbcca90ac770558fe70e1bcc38d7cfc14e268814345ad1a0f9701772"
     },
     {
       "repository": "myon-bioinformatics/gh_identity",
       "ref": "main",
-      "commit": "2f238471c3b8bb1d60fdd74c8877ee095dc28d06",
+      "commit": "bdbe0d5188054b7433d0c6276e88db214a267e8f",
       "source": "LICENSE",
       "destination": "vendor/gh_identity-LICENSE",
       "blob_sha": "4ec4989b801bf1a3df6184d21f79e6e7ed5931f6",
@@ -85,7 +85,7 @@
     {
       "repository": "myon-bioinformatics/myon-bioinformatics",
       "ref": "main",
-      "commit": "a449d116ce24b321e23ed0f27a36e032278c6d1d",
+      "commit": "217a8053b14740e708d31b9fed07e9a1bc9da566",
       "source": "njs_launch.py",
       "destination": "vendor/njs_launch.py",
       "blob_sha": "79521fdd4d77f4a0ae91ca4a1791f4ad46a0d574",
@@ -94,25 +94,25 @@
     {
       "repository": "myon-bioinformatics/myon-bioinformatics",
       "ref": "main",
-      "commit": "a449d116ce24b321e23ed0f27a36e032278c6d1d",
+      "commit": "217a8053b14740e708d31b9fed07e9a1bc9da566",
       "source": "fleet_check.py",
       "destination": "vendor/fleet_check.py",
-      "blob_sha": "6360d4ac31eae2409f2187b4901da19b7af41964",
-      "sha256": "51068bfa8b738cd8a5749c6bc1aea673fa102ee0587e5f54fd0a405e2f76e065"
+      "blob_sha": "522aac0d80974581d677138e816c54632155c43b",
+      "sha256": "ebd6f9af0076a9cdd568a9bbb3cfcd641f3e854352909d9b2ab412967afc876e"
     },
     {
       "repository": "myon-bioinformatics/cli_args",
       "ref": "main",
-      "commit": "dcf92b0bc82cab0b595251edbfe7870526e314ef",
+      "commit": "06bcc86fbcb10f877547d748c1ab49828ef033b0",
       "source": "cli_args.py",
       "destination": "vendor/cli_args.py",
-      "blob_sha": "6e58f4d2ac2d626c5988ea59eae3f31fe02b7398",
-      "sha256": "a47d5bed3b17bf8b3b57f7538dfe49ff45bf9800808c459c37b9b0bf3ed2e616"
+      "blob_sha": "e34ecad8730bd812fa4653fbd96d734db61d27e0",
+      "sha256": "fa08e730ec9d7c6566dfafb6798aa6fb9edb8ef70f910d37b36fddebbc488172"
     },
     {
       "repository": "myon-bioinformatics/cli_args",
       "ref": "main",
-      "commit": "dcf92b0bc82cab0b595251edbfe7870526e314ef",
+      "commit": "06bcc86fbcb10f877547d748c1ab49828ef033b0",
       "source": "LICENSE",
       "destination": "vendor/cli_args-LICENSE",
       "blob_sha": "4ec4989b801bf1a3df6184d21f79e6e7ed5931f6",
@@ -120,7 +120,7 @@
     },
     {
       "repository": "myon-bioinformatics/TalkCompress",
-      "ref": "bb4a83390a0dfe0d27ea603b92e65839ec180d0e",
+      "ref": "main",
       "commit": "bb4a83390a0dfe0d27ea603b92e65839ec180d0e",
       "source": "shared/llama_tokenizer.py",
       "destination": "src/mcp_toolcall_lab/_llama_tokenizer.py",
@@ -129,7 +129,7 @@
     },
     {
       "repository": "myon-bioinformatics/TalkCompress",
-      "ref": "bb4a83390a0dfe0d27ea603b92e65839ec180d0e",
+      "ref": "main",
       "commit": "bb4a83390a0dfe0d27ea603b92e65839ec180d0e",
       "source": "LICENSE",
       "destination": "src/mcp_toolcall_lab/_llama_tokenizer-LICENSE",
