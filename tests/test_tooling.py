@@ -446,7 +446,7 @@ def test_python_junit_workflow_keeps_failed_producer_visible():
     assert "path: reports/pytest.xml" in producer
     assert "if-no-files-found: error" in producer
     assert "needs: [changes, vendor-locked, test, public-resolver-compat, python-result-parity, actionlint]" in collector
-    assert "if: ${{ !cancelled() && github.event_name != 'schedule' && (needs.changes.outputs.product_changed == 'true' || contains(needs.*.result, 'failure')) }}" in collector
+    assert "if: ${{ !cancelled() && ((github.event_name != 'schedule' && needs.changes.outputs.product_changed == 'true') || contains(needs.*.result, 'failure')) }}" in collector
     assert "producer-failed: ${{ contains(needs.*.result, 'failure') }}" in collector
     assert yaml.safe_load(workflow)["jobs"]["failure-identity"]["permissions"] == {"contents": "read", "actions": "read"}
     assert "reusable-junit-identity.yml@main" in collector
@@ -488,13 +488,50 @@ def test_jsonl_archive_portability_uses_locked_uv():
     verify_python = [step for step in steps if step.get("name") == "Verify exact Python version"]
     assert len(verify_python) == 1
     assert verify_python[0]["run"] == (
-        'uv run --no-project python -c "import sys; '
-        "assert '.'.join(map(str, sys.version_info[:3])) == '${{ matrix.python }}', "
-        'sys.version; print(sys.version)"'
+        'uv run --no-project python -S scripts/ci_checks.py check-python-exact --expected "${{ matrix.python }}"'
     )
     assert "run: uv run --no-project python -S src/mcp_toolcall_lab/jsonl_log_archive.py --help" in workflow
     assert "pip install pytest" not in workflow
     assert "python -m pytest" not in workflow
+
+
+
+def test_ci_exact_python_command_accepts_only_actual_version():
+    actual = ".".join(map(str, sys.version_info[:3]))
+    command = [sys.executable, "-S", str(ROOT / "scripts/ci_checks.py"),
+               "check-python-exact", "--expected"]
+    assert subprocess.run([*command, actual], capture_output=True).returncode == 0
+    assert subprocess.run([*command, "0.0.0"], capture_output=True).returncode != 0
+
+
+def test_component_runtime_trust_cli_preserves_matrix_flags(monkeypatch):
+    import importlib.util
+    import shlex
+
+    spec = importlib.util.spec_from_file_location("ci_checks_runtime_test", ROOT / "scripts/ci_checks.py")
+    assert spec is not None and spec.loader is not None
+    checks = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(checks)
+    calls = []
+    monkeypatch.setattr(checks, "_run", lambda command, **kwargs: calls.append(command))
+
+    workflow = yaml.safe_load((ROOT / ".github/workflows/component-runtime.yml").read_text(encoding="utf-8"))
+    runtime = workflow["jobs"]["runtime"]
+    step = next(step for step in runtime["steps"]
+                if step.get("name") == "Verify actual container trust and installed component versions")
+    expected = {"librechat-mcp": True, "openwebui-mcp": True,
+                "openai-mock": False, "stub-cpu": False, "stub-front": False}
+    assert {entry["name"] for entry in runtime["strategy"]["matrix"]["include"]} == set(expected)
+    for entry in runtime["strategy"]["matrix"]["include"]:
+        command = step["run"].replace("${{ matrix.name }}", entry["name"]).replace(
+            "${{ matrix.trust_args }}", entry["trust_args"])
+        args = shlex.split(command)
+        assert args[:3] == ["python", "-S", "scripts/ci_checks.py"]
+        assert checks.main(args[3:]) == 0
+        assert calls[-1][:3] == ["docker", "run", "--rm"]
+        assert f"mcp-lab-{entry['name']}" in calls[-1]
+        assert ("--require-fastmcp" in calls[-1]) is expected[entry["name"]]
+        assert calls[-1][-2:] == ["--output", "/evidence/runtime-trust.json"]
 
 
 # ═══ · junit failure matrix ══════════════════════════════════════════════════════════════════════════════

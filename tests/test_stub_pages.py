@@ -301,8 +301,10 @@ def test_stub_pages_compose_uses_service_dns() -> None:
     workflow = (ROOT / ".github" / "workflows" / "stub-pages.yml").read_text(encoding="utf-8")
     assert "actions/deploy-pages" not in workflow
     assert "stub-pages-smoke.py" in workflow or "stub_pages_smoke.py" in workflow
-    assert "mcp_toolcall_lab.docker_logs" in workflow
-    assert "test-results/docker-logs" in workflow
+    assert "scripts/ci_checks.py docker-logs" in workflow
+    ci_checks = (ROOT / "scripts" / "ci_checks.py").read_text(encoding="utf-8")
+    assert "mcp_toolcall_lab.docker_logs" in ci_checks
+    assert "test-results/docker-logs" in ci_checks
     assert "_site/mcp-toolcalls.jsonl" not in workflow
     assert "_site/antipatterns.jsonl" not in workflow
     assert "2e8040ceae7815abe0dcb3540b9995eaa1fa0d2ca9e797d0a635ae4433c68c2d" in workflow
@@ -1430,7 +1432,8 @@ def test_librechat_smoke_workflow_tracks_the_librechat_named_mock() -> None:
         encoding="utf-8"
     )
     assert "librechat_mcp_mock.py" in workflow
-    assert "mcp_toolcall_lab.docker_logs" in workflow
+    assert "scripts/ci_checks.py docker-logs" in workflow
+    assert "mcp_toolcall_lab.docker_logs" in (ROOT / "scripts" / "ci_checks.py").read_text(encoding="utf-8")
     assert "pytest -q" in workflow
 
 

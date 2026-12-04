@@ -50,15 +50,21 @@ jobs:
           enable-cache: true
           save-cache: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
           prune-cache: true
-      - name: Build the pages the portfolio publishes (🔎 tools/mcp/ and 🧮 tools/mcp/execution/)
+      - name: Build static stub pages the portfolio publishes (tools/mcp/)
         env:
           PYTHONPATH: src:vendor
         # 📦 the pages group: the pinned PySaiyanWeBoo alone (pyproject.toml), not the whole lab.
-        run: |
-          uv run --locked --only-group pages python -m mcp_toolcall_lab.stub_front pages --out site/tools
-          uv run --locked --only-group pages python -m mcp_toolcall_lab.mcp_toolcall_lab_repository_diagnostics site/tools
-          python3 -S scripts/build_portable_pages.py --source-sha "$GITHUB_SHA" --out site/lab
-          test -s site/tools/index.html && test -s site/tools/repository-diagnostics.json && test -s site/lab/execution/index.html
+        run: uv run --locked --only-group pages python -m mcp_toolcall_lab.stub_front pages --out site/tools
+      - name: Generate repository diagnostics (tools/mcp/)
+        env:
+          PYTHONPATH: src:vendor
+        run: uv run --locked --only-group pages python -m mcp_toolcall_lab.mcp_toolcall_lab_repository_diagnostics site/tools
+      - name: Build portable execution pages (tools/mcp/execution/)
+        env:
+          PYTHONPATH: src:vendor
+        run: python3 -S scripts/build_portable_pages.py --source-sha "${{ github.sha }}" --out site/lab
+      - name: Verify generated pages outputs
+        run: python3 -S scripts/ci_checks.py verify-pages-outputs
   guide:
     permissions:
       contents: read

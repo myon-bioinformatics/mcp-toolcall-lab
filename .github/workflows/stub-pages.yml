@@ -117,10 +117,7 @@ jobs:
         with:
           node-version: "26.13.1"
       - name: Sync the locked test extra (pins PySaiyanWeBoo for the shared diagnostics page)
-        shell: bash
-        run: |
-          uv sync --locked --extra test --python "$(python -c 'import sys; print(sys.executable)')"
-          python -c "import os; from pathlib import Path; print(Path('.venv').resolve() / ('Scripts' if os.name == 'nt' else 'bin'))" >> "$GITHUB_PATH"
+        run: uv sync --locked --extra test --python 3.12.15
 
       - name: Fetch a real tiny GGUF (opt-in)
         if: github.event.inputs.use_real_gguf == 'true'
@@ -130,26 +127,10 @@ jobs:
         run: python3 scripts/fetch_tiny_cpu_gguf.py docker/stub-pages/models/model.gguf
 
       - name: Start stub + MCP + CPU-class model
-        env:
-          COMPOSE_GGUF_OVERLAY: ${{ github.event.inputs.use_real_gguf == 'true' && '-f docker/stub-pages/docker-compose.gguf.yml' || '' }}
-        run: |
-          mkdir -p test-results
-          rm -f test-results/*.png test-results/evidence.json test-results/live-evidence.json
-          compose_args=()
-          if [[ -n "$COMPOSE_GGUF_OVERLAY" ]]; then
-            read -r -a compose_args <<< "$COMPOSE_GGUF_OVERLAY"
-          fi
-          docker compose -f docker/stub-pages/docker-compose.yml "${compose_args[@]}" up --build -d
+        run: python -S scripts/ci_checks.py docker-smoke-up --compose docker/stub-pages/docker-compose.yml --build-mode up-build --clean-stub --overlay "${{ github.event.inputs.use_real_gguf == 'true' && '-f docker/stub-pages/docker-compose.gguf.yml' || '' }}"
 
       - name: Wait for stub and cpu-llm
-        run: |
-          for _ in {1..60}; do
-            curl -sf http://127.0.0.1:8765/health >/dev/null && \
-              curl -sf http://127.0.0.1:8080/health >/dev/null && break
-            sleep 2
-          done
-          curl -sf http://127.0.0.1:8765/health
-          curl -sf http://127.0.0.1:8080/health
+        run: python -S scripts/ci_checks.py wait-health --url http://127.0.0.1:8765/health --url http://127.0.0.1:8080/health --attempts 60 --sleep 2
 
       - name: Smoke turn and append anti-patterns
         env:
@@ -160,65 +141,21 @@ jobs:
           STUB_LAST_RUN: ${{ github.workspace }}/test-results/last-run.json
           ANTIPATTERN_LOG: ${{ github.workspace }}/test-results/antipatterns.jsonl
           MCP_TOOLCALL_LOG: ${{ github.workspace }}/test-results/mcp-toolcalls.jsonl
-        run: python scripts/stub_pages_smoke.py
+        run: uv run --no-sync python scripts/stub_pages_smoke.py
 
       - name: Capture Docker logs (time, level, content)
         if: always()
-        env:
-          PYTHONPATH: src
-        run: |
-          python -m mcp_toolcall_lab.docker_logs capture \
-            --compose docker/stub-pages/docker-compose.yml \
-            --out test-results/docker-logs
-          python -m mcp_toolcall_lab.docker_logs timeline \
-            --dir test-results \
-            --out test-results/timeline.jsonl
+        run: python -S scripts/ci_checks.py docker-logs --compose docker/stub-pages/docker-compose.yml
 
       - name: Build static Pages tree
         env:
           STUB_LAST_RUN: ${{ github.workspace }}/test-results/last-run.json
-          PYTHONPATH: src
           MCP_TOOLCALL_LAB_PAGES_MCP_URL: ${{ vars.MCP_TOOLCALL_LAB_PAGES_MCP_URL }}
-        run: |
-          # No endpoint means direct browser → MediaWiki. A configured public
-          # MCP endpoint must use HTTPS; never silently ignore bad settings.
-          if [[ -n "$MCP_TOOLCALL_LAB_PAGES_MCP_URL" && "$MCP_TOOLCALL_LAB_PAGES_MCP_URL" != https://* ]]; then
-            echo "::error title=Invalid Wikipedia MCP endpoint::Optional MCP_TOOLCALL_LAB_PAGES_MCP_URL must be HTTPS; leave it empty for direct Wikipedia access"
-            exit 1
-          fi
-          python -m mcp_toolcall_lab.stub_front pages --out _site \
-            --last-run test-results/last-run.json \
-            --observations test-results/antipatterns.jsonl
-          python -m mcp_toolcall_lab.mcp_toolcall_lab_repository_diagnostics _site
+        run: python -S scripts/ci_checks.py stub-build-pages
 
       - name: Capture Pages screenshots with Playwright CLI
         id: capture_static
-        run: |
-          python -m http.server 4173 --directory _site >test-results/pages-http.log 2>&1 &
-          SERVER_PID=$!
-          trap 'kill $SERVER_PID 2>/dev/null || true' EXIT
-          for _ in {1..20}; do
-            curl -sf http://127.0.0.1:4173/ >/dev/null && break
-            sleep 1
-          done
-          npx --yes playwright@1.64.1 install --with-deps --only-shell chromium webkit
-          npx --yes playwright@1.64.1 screenshot --browser=chromium --device="Desktop Chrome" --full-page \
-            "http://127.0.0.1:4173/#pixiv" test-results/pixiv-pages-desktop.png
-          npx --yes playwright@1.64.1 screenshot --browser=chromium --device="Desktop Chrome" --full-page \
-            "http://127.0.0.1:4173/#diagnostics" test-results/repository-diagnostics-desktop.png
-          # Playwright WebKit can report a non-zero shutdown after writing the PNG;
-          # validate the artifact itself, including its PNG signature.
-          set +e
-          npx --yes playwright@1.64.1 screenshot --browser=webkit --device="iPhone 13" --full-page \
-            "http://127.0.0.1:4173/#pixiv" test-results/pixiv-pages-mobile.png \
-            >test-results/pixiv-pages-webkit.log 2>&1
-          WEBKIT_STATUS=$?
-          set -e
-          cat test-results/pixiv-pages-webkit.log
-          echo "static WebKit exit status: $WEBKIT_STATUS"
-          ls -l test-results/pixiv-pages-mobile.png || true
-          test -s test-results/pixiv-pages-mobile.png
-          test "$(od -An -tx1 -N8 test-results/pixiv-pages-mobile.png | tr -d ' \\n')" = "89504e470d0a1a0a"
+        run: python -S scripts/ci_checks.py stub-capture-static
 
       - name: Seal static-chromium-webkit capture receipt
         if: always()
@@ -231,101 +168,12 @@ jobs:
 
       - name: Live Pixiv fetch (stub-front -> dic.pixiv.net)
         id: pixiv_live
-        run: |
-          PIXIV_URL="http://127.0.0.1:8765/pixiv?title=NARUTO"
-          header_value() {
-            grep -i "^$1:" test-results/pixiv-live.headers 2>/dev/null | tail -n1 | cut -d: -f2- | tr -d '\r ' || true
-          }
-          classify() {
-            if [ "$CURL_STATUS" -ne 0 ]; then echo "stub-unreachable"; return; fi
-            if [ "$HTTP_STATUS" = "200" ]; then echo "ok"; return; fi
-            if [ "$HTTP_STATUS" = "503" ]; then echo "upstream-rate-limited-${UPSTREAM:-unknown}"; return; fi
-            if [ "$HTTP_STATUS" = "502" ] && [ "$STAGE" = "upstream_http" ]; then echo "upstream-http-${UPSTREAM:-unknown}"; return; fi
-            if [ "$HTTP_STATUS" = "502" ]; then echo "upstream-network"; return; fi
-            if [ "$HTTP_STATUS" = "500" ]; then echo "stub-internal-${STAGE:-internal}"; return; fi
-            if [ "$HTTP_STATUS" = "400" ]; then echo "bad-request"; return; fi
-            echo "unexpected-http-${HTTP_STATUS:-none}"
-          }
-          fail_live() {
-            echo "::error title=Pixiv live: $1::$2"
-            {
-              echo "### Pixiv live: failed"
-              echo "- classification: $1"
-              echo "- curl: $CURL_STATUS"
-              echo "- HTTP: ${HTTP_STATUS:-none}"
-              echo "- stage: ${STAGE:-none}"
-              echo "- upstream: ${UPSTREAM:-none}"
-            } >> "$GITHUB_STEP_SUMMARY"
-            docker compose -f docker/stub-pages/docker-compose.yml logs --tail=200 stub-front || true
-            exit 1
-          }
-          sleep 3
-          CLASSIFICATION=""
-          for i in 1 2 3; do
-            echo "Pixiv live fetch attempt $i/3: $PIXIV_URL"
-            CURL_STATUS=0
-            HTTP_STATUS=$(curl --silent --show-error --max-time 30 \
-              --dump-header test-results/pixiv-live.headers \
-              --output test-results/pixiv-live.html \
-              --write-out '%{http_code}' "$PIXIV_URL") || CURL_STATUS=$?
-            STAGE=$(header_value X-Pixiv-Stage)
-            UPSTREAM=$(header_value X-Pixiv-Upstream-Status)
-            CACHE=$(header_value X-Pixiv-Cache)
-            CLASSIFICATION=$(classify)
-            echo "curl exit status: $CURL_STATUS; HTTP status: $HTTP_STATUS; stage: ${STAGE:-none}; upstream: ${UPSTREAM:-none}"
-            echo "classification: $CLASSIFICATION"
-            docker compose -f docker/stub-pages/docker-compose.yml logs --tail=200 stub-front 2>/dev/null | grep 'pixiv request' | tail -n3 || true
-            grep -o '<p[^>]*data-testid="pixiv-error"[^>]*>[^<]*</p>' test-results/pixiv-live.html || true
-            if [ "$CLASSIFICATION" = "ok" ]; then break; fi
-            if [ "$CLASSIFICATION" = "upstream-http-403" ]; then break; fi
-            if [ "$CLASSIFICATION" = "stub-unreachable" ] || [ "$CLASSIFICATION" = "upstream-network" ] || [[ "$CLASSIFICATION" = upstream-rate-limited-* ]]; then
-              [ "$i" -lt 3 ] && sleep $((i * 3))
-              continue
-            fi
-            break
-          done
-          echo "--- pixiv-live.html (first 120 lines) ---"
-          sed -n '1,120p' test-results/pixiv-live.html || true
-          echo
-          if [ "$CLASSIFICATION" = "upstream-http-403" ] || [ "$CLASSIFICATION" = "upstream-rate-limited-429" ]; then
-            DETAIL="curl=$CURL_STATUS HTTP=${HTTP_STATUS:-none} stage=${STAGE:-none} upstream=${UPSTREAM:-none}"
-            echo "::warning title=Pixiv live skipped: $CLASSIFICATION::$DETAIL"
-            {
-              echo "### Pixiv live: skipped"
-              echo "- classification: $CLASSIFICATION"
-              echo "- $DETAIL"
-            } >> "$GITHUB_STEP_SUMMARY"
-            echo "live=skipped" >> "$GITHUB_OUTPUT"
-            exit 0
-          fi
-          [ "$CLASSIFICATION" = "ok" ] || fail_live "$CLASSIFICATION" "live Pixiv fetch did not succeed"
-          grep -q 'data-testid="pixiv-result"' test-results/pixiv-live.html || fail_live "result-marker-missing" "missing pixiv-result marker"
-          grep -q 'https://dic.pixiv.net/a/NARUTO' test-results/pixiv-live.html || fail_live "source-url-missing" "missing expected Pixiv source URL"
-          {
-            echo "### Pixiv live: ok"
-            echo "- classification: ok"
-            echo "- cache: ${CACHE:-unknown}"
-          } >> "$GITHUB_STEP_SUMMARY"
-          echo "live=ok" >> "$GITHUB_OUTPUT"
+        run: python -S scripts/ci_checks.py stub-pixiv-live
 
       - name: Capture live Pixiv screenshots
         id: capture_live
         if: steps.pixiv_live.outputs.live == 'ok'
-        run: |
-          PIXIV_URL="http://127.0.0.1:8765/pixiv?title=NARUTO"
-          npx --yes playwright@1.64.1 screenshot --browser=chromium --device="Desktop Chrome" --full-page \
-            "$PIXIV_URL" test-results/pixiv-live-desktop.png
-          set +e
-          npx --yes playwright@1.64.1 screenshot --browser=webkit --device="iPhone 13" --full-page \
-            "$PIXIV_URL" test-results/pixiv-live-mobile.png \
-            >test-results/pixiv-live-webkit.log 2>&1
-          LIVE_WEBKIT_STATUS=$?
-          set -e
-          cat test-results/pixiv-live-webkit.log
-          echo "live WebKit exit status: $LIVE_WEBKIT_STATUS"
-          ls -l test-results/pixiv-live-mobile.png || true
-          test -s test-results/pixiv-live-mobile.png
-          test "$(od -An -tx1 -N8 test-results/pixiv-live-mobile.png | tr -d ' \n')" = "89504e470d0a1a0a"
+        run: python -S scripts/ci_checks.py stub-capture-live
 
       - name: Seal live-chromium-webkit capture receipt
         if: always()
@@ -350,11 +198,4 @@ jobs:
 
       - name: Tear down
         if: always()
-        env:
-          COMPOSE_GGUF_OVERLAY: ${{ github.event.inputs.use_real_gguf == 'true' && '-f docker/stub-pages/docker-compose.gguf.yml' || '' }}
-        run: |
-          compose_args=()
-          if [[ -n "$COMPOSE_GGUF_OVERLAY" ]]; then
-            read -r -a compose_args <<< "$COMPOSE_GGUF_OVERLAY"
-          fi
-          docker compose -f docker/stub-pages/docker-compose.yml "${compose_args[@]}" down -v
+        run: python -S scripts/ci_checks.py docker-smoke-down --compose docker/stub-pages/docker-compose.yml --overlay "${{ github.event.inputs.use_real_gguf == 'true' && '-f docker/stub-pages/docker-compose.gguf.yml' || '' }}"
