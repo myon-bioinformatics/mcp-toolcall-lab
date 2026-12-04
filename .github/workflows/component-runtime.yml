@@ -9,6 +9,7 @@ on:
       - 'pyproject.toml'
       - 'uv.lock'
       - 'scripts/check_runtime_trust.py'
+      - 'scripts/ci_checks.py'
       - 'tests/test_runtime_trust.py'
       - 'tests/test_browser_fetch_protocol.py'
       - 'tests/test_stub_demo_browser.py'
@@ -26,7 +27,7 @@ jobs:
     with:
       suite_paths: >-
         {"browser":["tests/test_browser_fetch_protocol.py","tests/test_stub_demo_browser.py"],
-         "runtime":["scripts/check_runtime_trust.py","tests/test_runtime_trust.py"]}
+         "runtime":["scripts/check_runtime_trust.py","scripts/ci_checks.py","tests/test_runtime_trust.py"]}
 
   runtime:
     needs: changes
@@ -75,7 +76,7 @@ jobs:
       - name: Rebuild pinned runtime with no layer cache
         run: python -S scripts/ci_checks.py runtime-build --name "${{ matrix.name }}" --dockerfile "${{ matrix.dockerfile }}" --target "${{ matrix.target }}" --source-sha "${{ github.event.pull_request.head.sha || github.sha }}"
       - name: Verify actual container trust and installed component versions
-        run: python -S scripts/ci_checks.py runtime-trust --name "${{ matrix.name }}" --trust-args "${{ matrix.trust_args }}"
+        run: python -S scripts/ci_checks.py runtime-trust --name "${{ matrix.name }}" --trust-args="${{ matrix.trust_args }}"
       - name: Preserve runtime receipts even on failure
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
