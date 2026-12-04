@@ -9,8 +9,7 @@ on:
     branches: [main]
     paths:
       - "docs/guide.page.json"
-      - "openwebui_mcp_mock.py"
-      - "librechat_mcp_mock.py"
+      - "mcp_mock.py"
       - "src/mcp_toolcall_lab/**"
       - "vendor/**"
       - "scripts/build_portable_pages.py"
@@ -75,4 +74,4 @@ jobs:
       artifact_path: _site
       guide_page: docs/guide.page.json
       guide_brand: mcp-toolcall-lab
-      guide_features: openwebui_mcp_mock.py librechat_mcp_mock.py
+      guide_features: mcp_mock.py

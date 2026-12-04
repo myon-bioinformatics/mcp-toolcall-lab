@@ -1390,8 +1390,7 @@ def test_librechat_example_yaml_exists_and_targets_streamable_http() -> None:
     # stdio-only knobs must not sneak into the HTTP example
     assert "command:" not in text
     assert "args:" not in text
-    assert "librechat_mcp_mock.py" in text
-    assert "openwebui_mcp_mock.py" not in text
+    assert "mcp_mock.py" in text
 
 
 def test_librechat_smoke_compose_uses_shared_docker_network() -> None:
@@ -1406,8 +1405,7 @@ def test_librechat_smoke_compose_uses_shared_docker_network() -> None:
     assert 'baseURL: "http://openai-mock:8090/v1"' in yaml
     assert "host.docker.internal" not in yaml
     dockerfile = (ROOT / "docker" / "librechat-smoke" / "Dockerfile.mcp").read_text(encoding="utf-8")
-    assert "librechat_mcp_mock.py" in dockerfile
-    assert "openwebui_mcp_mock.py" not in dockerfile
+    assert "mcp_mock.py" in dockerfile
     openai_df = (ROOT / "docker" / "librechat-smoke" / "Dockerfile.openai").read_text(
         encoding="utf-8"
     )
@@ -1418,7 +1416,7 @@ def test_librechat_smoke_compose_uses_shared_docker_network() -> None:
 
 def test_librechat_docs_and_prompt_are_present() -> None:
     notes = (ROOT / "docs" / "librechat-mcp-notes.md").read_text(encoding="utf-8")
-    assert "librechat_mcp_mock.py" in notes
+    assert "mcp_mock.py" in notes
     assert "http://mcp-mock:8000/mcp" in notes
     prompt = (ROOT / "system_prompts" / "strict_tool_selection_librechat.md").read_text(
         encoding="utf-8"
@@ -1427,11 +1425,11 @@ def test_librechat_docs_and_prompt_are_present() -> None:
     assert "tools/list" in prompt
 
 
-def test_librechat_smoke_workflow_tracks_the_librechat_named_mock() -> None:
+def test_librechat_smoke_workflow_tracks_the_shared_mock() -> None:
     workflow = (ROOT / ".github" / "workflows" / "librechat-docker-smoke.yml").read_text(
         encoding="utf-8"
     )
-    assert "librechat_mcp_mock.py" in workflow
+    assert "mcp_mock.py" in workflow
     assert "scripts/ci_checks.py docker-logs" in workflow
     assert "mcp_toolcall_lab.docker_logs" in (ROOT / "scripts" / "ci_checks.py").read_text(encoding="utf-8")
     assert "pytest -q" in workflow

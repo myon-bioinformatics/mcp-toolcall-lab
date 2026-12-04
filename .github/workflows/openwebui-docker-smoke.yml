@@ -1,7 +1,7 @@
 name: OpenWebUI Docker smoke
 
 # Real Open WebUI + MCP mock + OpenAI mock on one Docker network, then Playwright.
-# MCP: openwebui_mcp_mock.py. OpenAI: demos/openai_toolcall_mock.py.
+# MCP: mcp_mock.py. OpenAI: demos/openai_toolcall_mock.py.
 # Default `test` workflow stays `pytest -q` only (this module skips without
 # OPEN_WEBUI_BASE_URL). Docker/Playwright live on this dedicated lane.
 on:
@@ -19,7 +19,7 @@ on:
       - "uv.lock"
       - "docker/openwebui-smoke/**"
       - "docker/librechat-smoke/Dockerfile.openai"
-      - "openwebui_mcp_mock.py"
+      - "mcp_mock.py"
       - "demos/openai_toolcall_mock.py"
       - "src/mcp_toolcall_lab/chat_ui.py"
       - "src/mcp_toolcall_lab/frontends.py"

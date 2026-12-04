@@ -12,8 +12,8 @@ UI/API/raw URLs with GitHub Pages and records direct HTTP observations.
 
 This is its own MCP endpoint, not a tool added to the existing
 mock server in `server.py`/`catalog.py`. It is also not part of
-`mcp_toolcall_lab.export`'s `openwebui_mcp_mock.py` / `librechat_mcp_mock.py`
-generation: those two files are one product (the mock catalog), copied twice
+`mcp_toolcall_lab.export`'s `mcp_mock.py`
+generation: this file is the shared mock catalog
 under product-matched names, and inlining an unrelated GitHub client into
 them would defeat that "exact same server, byte for byte" contract. If a
 copyable standalone GitHub-ops file is ever needed, it should be its own

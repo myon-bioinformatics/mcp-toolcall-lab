@@ -27,8 +27,8 @@ def _repo_root() -> Path:
     """``src/mcp_toolcall_lab/markdown_lib.py`` -> repo root, two levels up.
 
     This module is also concatenated into the standalone
-    ``openwebui_mcp_mock.py`` / ``librechat_mcp_mock.py`` (see
-    ``export.py``'s ``INLINE_MODULES``), which run from a flat ``/app/``
+    ``mcp_mock.py`` (see
+    ``export.py``'s ``INLINE_MODULES``), which runs from a flat ``/app/``
     with no such ancestry -- ``.parents[2]`` would raise ``IndexError``
     there. Fall back to the file's own directory; ``markdown_py_path()``
     already has an explicit ``/app/vendor/markdown.py`` candidate for

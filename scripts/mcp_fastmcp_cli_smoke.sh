@@ -11,7 +11,7 @@
 # nothing to wire up by hand.
 #
 # Usage:
-#   python openwebui_mcp_mock.py &                  # start the mock (default :8000)
+#   python mcp_mock.py &                  # start the mock (default :8000)
 #   scripts/mcp_fastmcp_cli_smoke.sh                 # defaults to http://127.0.0.1:8000/mcp
 #   scripts/mcp_fastmcp_cli_smoke.sh http://host:port/mcp
 #

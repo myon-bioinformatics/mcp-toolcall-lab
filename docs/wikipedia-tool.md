@@ -135,11 +135,11 @@ in-process):
 - cache hit/miss, TTL expiry, the size cap, and that lock/load split
   are unit-tested in `tests/test_wikipedia_tool.py`
 
-The copy-paste MCP mocks (`openwebui_mcp_mock.py`, `librechat_mcp_mock.py`)
-inline this module (and the rest of the FastMCP server, including #19's
+The copy-paste MCP mock (`mcp_mock.py`)
+inlines this module (and the rest of the FastMCP server, including #19's
 protocol-event JSONL and UI `message_id` harvest). After changing the
-package, regenerate both with `python -m mcp_toolcall_lab.export` rather
-than editing the copies by hand.
+package, regenerate it with `python -m mcp_toolcall_lab.export` rather
+than editing the generated file by hand.
 
 ## Stdlib stub UI (`GET /wiki`)
 
