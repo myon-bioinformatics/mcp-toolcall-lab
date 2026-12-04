@@ -42,19 +42,16 @@ no upstream engine is initialized, downloaded or executed. `runtime_bounds` are
 stored declarations, not enforced resource limits. Core imports need only Python's
 standard library, with no MCP or external inference engine.
 
-### Execution contract 2.0 / migration from implicit fallback
+### Exact observation execution contract 2.0
 
-Cache JSON remains schema `1.0`; `EngineSpec` / `DistilledAdapter` fields and the
-two positional execution arguments are preserved. Known observation selectors
-still return `status="ok"` and the original `evaluation`. Legacy result keys remain,
-with these intentional corrections identified by `result_contract_version="2.0"`:
+Cache JSON uses schema `1.0`. Exact observation selectors return
+`status="ok"` and the stored `evaluation`; missing keys return no evaluation.
+Receipts use `result_contract_version="2.0"`:
 
 | Case | `status` | `execution_mode` | `cache_hit` |
 |---|---|---|---|
 | Stored query/position key (including falsy stored values) | `ok` | `cached_observation` | `true` |
-| Unknown key, default policy | `cache_miss` | `unsupported` | `false` |
-| Unknown key, explicit `on_miss="stored_default"`, stored default available | `ok` | `approximation` | `false` |
-| Unknown key, opt-in but no stored default | `cache_miss` | `unsupported` | `false` |
+| Unknown key, regardless of stored default | `cache_miss` | `unsupported` | `false` |
 | Invalid/unsupported selector | `unsupported` | `unsupported` | `false` |
 | Expired snapshot with caller-specified TTL | `cache_miss` | `unsupported` | `false` |
 
@@ -80,31 +77,14 @@ known = execute_via_adapter(adapter, {"position": "startpos"})
 missing = execute_via_adapter(adapter, {"position": "unseen"})
 assert missing["status"] == "cache_miss"  # evaluation is None; inspect error.code
 
-# Explicit migration if the old default behavior is appropriate for the consumer:
-approx = execute_via_adapter(
-    adapter, {"position": "unseen"}, on_miss="stored_default",
-)
-# Check execution_mode before treating any evaluation as an exact observation.
 ```
 
-The deterministic approximation `stored_default_constant_v1` returns the supplied
-`default` unchanged for **every** unknown selector. It does not estimate similarity
-or generate a score, best move or confidence. Its reference is
-`evaluation_features.default`, reported in `result_source` and `matched_key`;
-`cache_hit=false` refers to the requested selector. The receipt explicitly lists
-these limitations and sets measured accuracy/error bounds to unknown (`None`),
-with `calibrated=false`. Any nested confidence is caller-supplied data, not a
-validated probability. No claim of agreement with a model, accuracy or speedup is
-made. A missing default never generates the former synthetic `0.0/0.5` pair.
-
 Consumers must check `status` before reading `evaluation`; errors keep evaluation
-`None` with `error.code`. Opt-in is required to retain the old default substitution.
-There is no compatibility switch restoring fabricated values or a false device.
-Invalid policy arguments raise `ValueError`.
+`None` with `error.code`. The stored default is an exact observation only when
+explicitly selected, never a substitute for an unknown input.
 
 Pass `max_age_seconds=60` to reject snapshots at or beyond that age. TTL is opt-in
-(no expiry by default for existing caches) and applies to known keys **and**
-approximations. Age is measured from timezone-aware `created_at`, the artifact's
+(no expiry by default for existing caches) and applies to the entire snapshot. Age is measured from timezone-aware `created_at`, the artifact's
 creation time, not the original observation time. A malformed, naive or future
 timestamp fails closed when TTL is requested. Re-export does not refresh creation
 time. TTL cannot detect observations already stale when the artifact was created;
@@ -115,9 +95,9 @@ Returned evaluations are copied so editing a receipt cannot change the cache.
 
 | Existing asset | Decision | Added scope / verification |
 |---|---|---|
-| EngineSpec / DistilledAdapter schema 1.0 | Reuse unchanged | Add versioned execution receipts, explicit miss policy and optional age check |
+| EngineSpec / DistilledAdapter schema 1.0 | Reuse unchanged | Versioned exact lookup receipts and optional age check |
 | Whole-artifact checksum / provenance | Reuse | Existing tamper tests plus malformed JSON/shape and stale snapshot tests |
-| Stored default observation | Reuse with explicit opt-in | Constant approximation; deterministic evaluations tested separately from timing |
+| Stored default observation | Reuse only as an exact selector | Unknown keys always miss |
 | CLI/MCP, xprobe, LittleBit, min.py/min.js | Leave as-is in P0 | No duplicate discovery, facade, estimator or bundler; direct Python stdlib path tested with `python -S` |
 | Real GGUF/ONNX engines | Defer to P1 | No model execution/device/benchmark claim in P0 |
 
@@ -130,7 +110,7 @@ PYTHONPATH=src python -S -c 'from mcp_toolcall_lab.adapters.engine_adapter impor
 Focused validation: `PYTHONPATH=src uv run pytest tests/test_engine_adapter*.py`.
 No new dependencies, workflows, cache format or transport are introduced.
 
-### Cache checksum contract and compatibility
+### Cache checksum contract
 
 The SHA-256 covers the **complete JSON cache object except its top-level `sha256`
 field**, including schema version, identity, source specification, evaluation
@@ -145,7 +125,7 @@ change after construction), without mutating the supplied frozen adapter.
 Non-finite numbers are rejected by canonical serialization.
 
 `DistilledAdapter` fields and schema `1.0` JSON shape are unchanged. Execution
-adds keyword-only policy options and the versioned receipt described above. The earlier PR implementation hashed only source and features:
+accepts the keyword-only age limit and emits the versioned receipt described above. The earlier PR implementation hashed only source and features:
 those legacy digests are rejected with a checksum mismatch. Rebuild the
 adapter from trusted inputs; loading always verifies the complete payload.
 
