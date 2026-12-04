@@ -127,7 +127,7 @@ def test_export_and_load_adapter_cache(tmp_path: Path) -> None:
     exported_path = export_adapter_cache(adapter, cache_file)
     assert exported_path.is_file()
 
-    loaded = load_adapter_cache(cache_file, verify_checksum=True)
+    loaded = load_adapter_cache(cache_file)
     assert loaded.adapter_id == adapter.adapter_id
     assert loaded.sha256 == adapter.sha256
     assert loaded.evaluation_features == obs
@@ -151,7 +151,7 @@ def test_load_adapter_cache_checksum_mismatch(tmp_path: Path) -> None:
     cache_file.write_text(json.dumps(data), encoding="utf-8")
 
     with pytest.raises(ValueError, match="Adapter checksum mismatch"):
-        load_adapter_cache(cache_file, verify_checksum=True)
+        load_adapter_cache(cache_file)
 
 
 def test_execute_via_adapter() -> None:
@@ -335,13 +335,14 @@ def test_corrupt_or_non_object_cache_rejected(tmp_path, content):
 
 @pytest.mark.parametrize("field,value", [("evaluation_features", []), ("source_spec", None),
     ("runtime_bounds", 0), ("provenance", []), ("created_at", None), ("adapter_id", "")])
-def test_malformed_trusted_migration_rejected(tmp_path, adapter, field, value):
+def test_malformed_cache_rejected_even_with_valid_digest(tmp_path, adapter, field, value):
     path = export_adapter_cache(adapter, tmp_path / "cache.json")
     payload = json.loads(path.read_text())
     payload[field] = value
+    payload["sha256"] = _digest(payload)
     path.write_text(json.dumps(payload))
     with pytest.raises(ValueError, match=field):
-        load_adapter_cache(path, verify_checksum=False)
+        load_adapter_cache(path)
 
 
 def test_direct_python_path_works_without_site_packages():
@@ -427,7 +428,7 @@ def test_complete_raw_payload_is_protected(tmp_path, adapter_engine_adapter_inte
         data["source_spec"]["files"].reverse()
     path.write_text(json.dumps(data), encoding="utf-8")
     with pytest.raises(ValueError, match="checksum mismatch|Unsupported schema_version"):
-        load_adapter_cache(path, verify_checksum=True)
+        load_adapter_cache(path)
 
 
 def test_digest_matches_whole_exported_payload(tmp_path, adapter_engine_adapter_integrity):
@@ -436,7 +437,7 @@ def test_digest_matches_whole_exported_payload(tmp_path, adapter_engine_adapter_
     assert adapter_engine_adapter_integrity.sha256 == data["sha256"] == _digest(data)
     assert data["schema_version"] == "1.0"
     assert set(data) == set(asdict(adapter_engine_adapter_integrity))
-    loaded = load_adapter_cache(str(path), verify_checksum=True)
+    loaded = load_adapter_cache(str(path))
     assert asdict(loaded) == data
     result = execute_via_adapter(loaded, {})
     assert result["adapter_id"] == adapter_engine_adapter_integrity.adapter_id
@@ -469,7 +470,7 @@ def test_export_recomputes_digest_for_current_snapshot(tmp_path, adapter_engine_
     assert loaded.runtime_bounds["max_memory_mb"] == 1024
 
 
-def test_legacy_partial_checksum_requires_explicit_trusted_migration(tmp_path, adapter_engine_adapter_integrity):
+def test_legacy_partial_checksum_is_rejected(tmp_path, adapter_engine_adapter_integrity):
     data = asdict(adapter_engine_adapter_integrity)
     legacy_payload = {"spec": data["source_spec"], "features": data["evaluation_features"]}
     data["sha256"] = hashlib.sha256(json.dumps(
@@ -479,14 +480,6 @@ def test_legacy_partial_checksum_requires_explicit_trusted_migration(tmp_path, a
     path.write_text(json.dumps(data), encoding="utf-8")
     with pytest.raises(ValueError, match="Adapter checksum mismatch"):
         load_adapter_cache(path)
-    legacy = load_adapter_cache(path, verify_checksum=False)
-    assert asdict(legacy) == _read(path)
-    migrated = export_adapter_cache(legacy, tmp_path / "migrated.json")
-    loaded = load_adapter_cache(migrated)
-    assert loaded.sha256 != data["sha256"]
-    assert {k: v for k, v in asdict(loaded).items() if k != "sha256"} == {
-        k: v for k, v in _read(path).items() if k != "sha256"
-    }
 
 
 def test_missing_file_still_raises_file_not_found(tmp_path: Path):

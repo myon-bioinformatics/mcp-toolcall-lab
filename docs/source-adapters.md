@@ -146,14 +146,8 @@ Non-finite numbers are rejected by canonical serialization.
 
 `DistilledAdapter` fields and schema `1.0` JSON shape are unchanged. Execution
 adds keyword-only policy options and the versioned receipt described above. The earlier PR implementation hashed only source and features:
-those legacy digests are deliberately rejected by default with a checksum
-mismatch, rather than silently accepting unprotected metadata. Prefer rebuilding
-the adapter from trusted inputs. To migrate a legacy cache **only when its entire
-contents have been independently trusted**, explicitly load it with
-`load_adapter_cache(old_path, verify_checksum=False)`, then call
-`export_adapter_cache(adapter, new_path)` and verify the new file normally.
-Disabling verification provides no integrity check; re-exporting cannot establish
-the trustworthiness of the old contents.
+those legacy digests are rejected with a checksum mismatch. Rebuild the
+adapter from trusted inputs; loading always verifies the complete payload.
 
 An embedded SHA-256 detects inconsistency with the stored digest, **not producer
 authenticity**. An attacker able to edit the payload and recompute its digest can

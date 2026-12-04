@@ -169,12 +169,8 @@ def export_adapter_cache(adapter: DistilledAdapter, file_path: Path | str) -> Pa
     return path
 
 
-def load_adapter_cache(file_path: Path | str, *, verify_checksum: bool = True) -> DistilledAdapter:
-    """Load a cache; SHA-256 checks integrity, not producer authenticity.
-
-    Legacy partial-checksum caches fail verification. Only explicitly trusted
-    legacy inputs may be migrated using verify_checksum=False and re-exported.
-    """
+def load_adapter_cache(file_path: Path | str) -> DistilledAdapter:
+    """Load a cache with mandatory whole-cache integrity verification."""
     path = Path(file_path)
     if not path.is_file():
         raise FileNotFoundError(f"Adapter cache file not found: {path}")
@@ -187,13 +183,12 @@ def load_adapter_cache(file_path: Path | str, *, verify_checksum: bool = True) -
     if data.get("schema_version") != SCHEMA_VERSION:
         raise ValueError(f"Unsupported schema_version {data.get('schema_version')!r}, expected {SCHEMA_VERSION!r}")
 
-    if verify_checksum:
-        expected_checksum = data.get("sha256")
-        actual_checksum = _compute_checksum(data)
-        if expected_checksum != actual_checksum:
-            raise ValueError(
-                f"Adapter checksum mismatch: expected {expected_checksum}, got {actual_checksum}"
-            )
+    expected_checksum = data.get("sha256")
+    actual_checksum = _compute_checksum(data)
+    if expected_checksum != actual_checksum:
+        raise ValueError(
+            f"Adapter checksum mismatch: expected {expected_checksum}, got {actual_checksum}"
+        )
 
     for field in ("source_spec", "evaluation_features", "runtime_bounds", "provenance"):
         if not isinstance(data.get(field), dict):
