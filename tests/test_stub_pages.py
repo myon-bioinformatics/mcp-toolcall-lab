@@ -322,7 +322,10 @@ def test_stub_pages_compose_uses_service_dns() -> None:
     assert "test-results/docker-logs" in ci_checks
     assert "_site/mcp-toolcalls.jsonl" not in workflow
     assert "_site/antipatterns.jsonl" not in workflow
-    assert "2e8040ceae7815abe0dcb3540b9995eaa1fa0d2ca9e797d0a635ae4433c68c2d" in workflow
+    # The tiny GGUF pin lives once, in the local opt-in fetch script; CI never fetches it.
+    assert "2e8040ceae7815abe0dcb3540b9995eaa1fa0d2ca9e797d0a635ae4433c68c2d" not in workflow
+    assert 'DEFAULT_SHA256 = "2e8040ceae7815abe0dcb3540b9995eaa1fa0d2ca9e797d0a635ae4433c68c2d"' in (
+        ROOT / "scripts" / "fetch_tiny_cpu_gguf.py").read_text(encoding="utf-8")
     assert "build: !reset" in (
         ROOT / "docker" / "stub-pages" / "docker-compose.gguf.yml"
     ).read_text(encoding="utf-8")

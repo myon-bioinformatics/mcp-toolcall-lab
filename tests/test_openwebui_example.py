@@ -48,7 +48,7 @@ def test_openwebui_docs_and_workflow_track_the_shared_mock() -> None:
     notes = (ROOT / "docs" / "openwebui-mcp-notes.md").read_text(encoding="utf-8")
     assert "python -m mcp_toolcall_lab" in notes
     assert "http://mcp-mock:8000/mcp" in notes
-    assert "workflow_dispatch" in notes
+    assert "workflow_dispatch" not in notes
     workflow = (ROOT / ".github" / "workflows" / "openwebui-docker-smoke.yml").read_text(
         encoding="utf-8"
     )
@@ -62,7 +62,7 @@ def test_openwebui_docs_and_workflow_track_the_shared_mock() -> None:
     assert "tests/real_chat_ui/conftest.py" in workflow
     assert "docker/Dockerfile.mcp" in workflow
     assert "demos/openai_toolcall_mock.py" in workflow
-    assert "workflow_dispatch:" in workflow
+    assert "workflow_dispatch:" not in workflow
     assert "tests/real_chat_ui/test_openwebui_docker.py" in workflow
     assert "mcp_toolcall_lab.docker_logs" in workflow
     assert "scripts/ci_checks.py docker-logs" in workflow

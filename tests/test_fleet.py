@@ -237,12 +237,10 @@ def test_all_screenshot_commands_use_the_same_exact_group():
     assert setup[0]['with'].get('profile', 'shell') == 'shell'
     assert commands == [
         prefix + 'python scripts/wikipedia_article_screenshot.py --out test-results/wiki-screenshots',
-        prefix + 'python scripts/wikipedia_article_screenshot.py --live --out test-results/wiki-screenshots',
     ]
-    assert "github.event_name != 'workflow_dispatch' || inputs.live_wikipedia != true" in workflow
-    assert "github.event_name == 'workflow_dispatch' && inputs.live_wikipedia == true" in workflow
+    assert "workflow_dispatch" not in workflow and "--live" not in workflow
     assert 'MCP_TOOLCALL_LAB_WIKIPEDIA_FIXTURE: ${{ github.workspace }}/fixtures/wikipedia/exampleville_extract.json' in workflow
-    assert 'MCP_TOOLCALL_LAB_LIVE_WIKIPEDIA: "1"' in workflow
+    assert 'MCP_TOOLCALL_LAB_LIVE_WIKIPEDIA' not in workflow
     assert 'if: always()' in workflow
     assert 'if-no-files-found: error' in workflow
     for path in ['pyproject.toml', 'uv.lock', 'tests/test_fleet.py']:

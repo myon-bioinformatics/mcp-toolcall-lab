@@ -176,7 +176,7 @@ and `huggingface.co`). Default `pytest -q` never depends on Wikipedia:
 
 Playwright CLI screenshots are **not** part of `pytest -q`. They live in
 the dedicated workflow `.github/workflows/wikipedia-article-screenshot.yml`
-(`workflow_dispatch` + path-filtered pull_request) and the local script:
+(path-filtered pull_request; fixture only) and the local script:
 
 ```bash
 pip install -e '.[browser-test]'

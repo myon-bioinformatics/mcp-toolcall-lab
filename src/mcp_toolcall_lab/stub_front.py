@@ -715,7 +715,7 @@ def _pages_home_markdown(md: Any, summary_text: str) -> str:
             md.bullet_list(
                 [
                     "Local: `docker compose -f docker/stub-pages/docker-compose.yml up --build`",
-                    "Actions: workflow `stub-pages` (`workflow_dispatch`)",
+                    "Actions: workflow `stub-pages`",
                     "MCP: `http://mcp-mock:8000/mcp` · CPU model: `http://cpu-llm:8080/v1`",
                 ]
             ),

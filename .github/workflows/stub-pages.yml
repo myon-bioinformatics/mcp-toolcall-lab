@@ -5,25 +5,6 @@ name: Stub pages
 # No workflow publishes Pages (the manual-only pages.yml was removed on 2026-11-13); MCP/Docker smoke stays here.
 # Default `test` workflow stays `pytest -q` (no Docker).
 on:
-  workflow_dispatch:
-    inputs:
-      message:
-        description: "Prompt to send through the stub /api/turn"
-        required: false
-        default: "Find municipalities named Exampleville"
-      use_real_gguf:
-        description: "Swap the lite cpu-llm stand-in for a real tiny GGUF (llama.cpp). Needs internet to huggingface.co."
-        type: boolean
-        required: false
-        default: false
-      cpu_llm_gguf_repo:
-        description: "HF repo to auto-discover a small .gguf in (only used when use_real_gguf is true)"
-        required: false
-        default: "bartowski/SmolLM2-135M-Instruct-GGUF"
-      cpu_llm_gguf_sha256:
-        description: "Expected sha256 of the fetched .gguf. Default is the digest from Actions run 35433174462. Clear it only when bootstrapping a different file."
-        required: false
-        default: "2e8040ceae7815abe0dcb3540b9995eaa1fa0d2ca9e797d0a635ae4433c68c2d"
   push:
     branches: [main]
     paths:
@@ -119,15 +100,8 @@ jobs:
       - name: Sync the locked test extra (pins PySaiyanWeBoo for the shared diagnostics page)
         run: uv sync --locked --extra test --python 3.12.15
 
-      - name: Fetch a real tiny GGUF (opt-in)
-        if: github.event.inputs.use_real_gguf == 'true'
-        env:
-          CPU_LLM_GGUF_REPO: ${{ github.event.inputs.cpu_llm_gguf_repo }}
-          CPU_LLM_GGUF_SHA256: ${{ github.event.inputs.cpu_llm_gguf_sha256 }}
-        run: python3 scripts/fetch_tiny_cpu_gguf.py docker/stub-pages/models/model.gguf
-
       - name: Start stub + MCP + CPU-class model
-        run: python -S scripts/ci_checks.py docker-smoke-up --compose docker/stub-pages/docker-compose.yml --build-mode up-build --clean-stub --overlay "${{ github.event.inputs.use_real_gguf == 'true' && '-f docker/stub-pages/docker-compose.gguf.yml' || '' }}"
+        run: python -S scripts/ci_checks.py docker-smoke-up --compose docker/stub-pages/docker-compose.yml --build-mode up-build --clean-stub
 
       - name: Wait for stub and cpu-llm
         run: python -S scripts/ci_checks.py wait-health --url http://127.0.0.1:8765/health --url http://127.0.0.1:8080/health --attempts 60 --sleep 2
@@ -136,8 +110,8 @@ jobs:
         env:
           STUB_BASE_URL: http://127.0.0.1:8765
           CPU_LLM_BASE_URL: http://127.0.0.1:8080
-          CPU_LLM_BACKEND: ${{ github.event.inputs.use_real_gguf == 'true' && 'real-gguf' || 'lite-stub' }}
-          STUB_CHAT_MESSAGE: ${{ github.event.inputs.message || 'Find municipalities named Exampleville' }}
+          CPU_LLM_BACKEND: lite-stub
+          STUB_CHAT_MESSAGE: Find municipalities named Exampleville
           STUB_LAST_RUN: ${{ github.workspace }}/test-results/last-run.json
           ANTIPATTERN_LOG: ${{ github.workspace }}/test-results/antipatterns.jsonl
           MCP_TOOLCALL_LOG: ${{ github.workspace }}/test-results/mcp-toolcalls.jsonl
@@ -198,4 +172,4 @@ jobs:
 
       - name: Tear down
         if: always()
-        run: python -S scripts/ci_checks.py docker-smoke-down --compose docker/stub-pages/docker-compose.yml --overlay "${{ github.event.inputs.use_real_gguf == 'true' && '-f docker/stub-pages/docker-compose.gguf.yml' || '' }}"
+        run: python -S scripts/ci_checks.py docker-smoke-down --compose docker/stub-pages/docker-compose.yml

@@ -128,8 +128,8 @@ LIBRECHAT_BASE_URL=http://127.0.0.1:3080 \
   uv run pytest tests/real_chat_ui/test_librechat_docker.py -v
 ```
 
-GitHub Actions: `.github/workflows/librechat-docker-smoke.yml` (`workflow_dispatch`
-and `pull_request`; default `pytest -q` stays lean and skips this module).
+GitHub Actions: `.github/workflows/librechat-docker-smoke.yml` (`push` and
+`pull_request`; default `pytest -q` stays lean and skips this module).
 
 `librechat.yaml` for this smoke uses service names. The copy-paste fragment in
 `examples/librechat.mcp.example.yaml` still documents `127.0.0.1` /

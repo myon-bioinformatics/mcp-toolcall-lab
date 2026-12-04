@@ -12,7 +12,7 @@
 #   stub-front:8765
 #
 # A real tiny GGUF behind the same cpu-llm DNS is an opt-in overlay
-# (stub-pages.yml's `use_real_gguf` workflow_dispatch input):
+# (local opt-in):
 #   python3 scripts/fetch_tiny_cpu_gguf.py
 #   docker compose -f docker-compose.yml -f docker-compose.gguf.yml up --build
 networks:

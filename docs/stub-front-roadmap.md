@@ -25,8 +25,8 @@ split. It is not a product clone and not a CommonMark engine.
   including Markdown ↔ HTML/CSS/Kramdown, structured conversions, py:percent,
   structural diagram generators, and API/CLI/package reference generation.
   The stub calls the helpers it needs; it does not reimplement them.
-- Real tiny GGUF overlay (`docker-compose.gguf.yml`, opt-in via
-  `stub-pages.yml`'s `use_real_gguf` input): auto-discovered + checksummed
+- Real tiny GGUF overlay (`docker-compose.gguf.yml`, local opt-in via
+  `scripts/fetch_tiny_cpu_gguf.py`): auto-discovered + checksummed
   fetch script, `/v1/chat/completions` smoke check distinct from `/health`,
   `cpu_llm_backend` in the published summary
 - GitHub Pages report: generation identity (`build_meta.json` / Commit)

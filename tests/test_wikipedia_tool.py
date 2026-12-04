@@ -763,9 +763,9 @@ def test_screenshot_script_invokes_playwright_cli() -> None:
     )
     assert "wikipedia_article_screenshot.py" in workflow
     assert "exampleville_extract.json" in workflow
-    assert "workflow_dispatch" in workflow
+    assert "workflow_dispatch" not in workflow
     assert "pytest -q" in workflow
-    assert "live_wikipedia" in workflow
+    assert "live_wikipedia" not in workflow
 
 
 # ═══ · catalog ═══════════════════════════════════════════════════════════════════════════════════════════

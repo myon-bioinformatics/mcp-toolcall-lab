@@ -49,7 +49,7 @@ python scripts/stub_pages_smoke.py
 python -m mcp_toolcall_lab.stub_front pages --out _site --last-run test-results/last-run.json
 ```
 
-Actions: workflow `stub-pages` (`workflow_dispatch`). Default `pytest -q`
+Actions: workflow `stub-pages` (push / pull_request). Default `pytest -q`
 does not start this stack.
 
 Ledger: `test-results/antipatterns.jsonl` (dictionary:
@@ -67,8 +67,7 @@ job; they are artifacts, not Pages content.
 `llama.cpp.image.provenance.json`) serving a real model instead of
 `demos/cpu_llm_lite.py`. Healthcheck is the image's own `curl -f /health`
 (no `bash` / `/dev/tcp`).
-Off by default (never on a plain push); turn it on via the `stub-pages`
-workflow's `use_real_gguf` dispatch input, or locally:
+Off by default (never on a plain push); turn it on locally:
 
 ```bash
 python3 scripts/fetch_tiny_cpu_gguf.py docker/stub-pages/models/model.gguf
@@ -88,8 +87,7 @@ a pin mismatch is a hard failure. Overlay `build: !reset` drops the lite
 Dockerfile so `up --build` pulls the digest-pinned llama.cpp image
 instead of trying to tag a built stand-in as `image@sha256:...`.
 Pages deploy runs only from `main` (`github.ref == 'refs/heads/main'`).
-A feature-branch `workflow_dispatch` (including `use_real_gguf=true`)
-must not enter the `github-pages` environment.
+A feature-branch run must not enter the `github-pages` environment.
 
 `scripts/stub_pages_smoke.py` also calls `/v1/chat/completions` for real
 (not just `/health`) — a process can be "up" while inference itself is
