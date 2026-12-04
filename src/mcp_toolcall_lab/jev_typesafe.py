@@ -1,9 +1,8 @@
 """Request/response modeling for TypeSafe's real ``POST /v1/systemone`` API.
 
 jev_shim.py judges *recorded* completions against this wire shape offline.
-jev_answerer.py (a separate, deliberately generic experiment) prompts an
-arbitrary OpenAI-compatible chat backend into imitating a similar shape.
-This module is neither of those: it builds the actual request body and
+jev_openai_compat.py prompts an OpenAI-compatible chat backend into the same
+shape. This module is neither of those: it builds the actual request body and
 parses the actual response body of TypeSafe's own "System One" endpoint,
 as confirmed by reading three real open-source clients and the official
 ``typesafe-sdk`` PyPI package's OpenAPI-generated schema (``docs.typesafe.ai``

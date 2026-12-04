@@ -70,8 +70,8 @@ intentionally deferred to later, independently mergeable PRs:
 - the `jev_router` typed decision (`needs_tool` / `tool_family` /
   `confidence` / `prob_source`) from issue #39 — that consumes this
   backend-switch layer but lives in its own module and its own fixtures
-  directory, not here (see #39's review discussion on why `jev_answerer`
-  and `jev_shim` were deliberately decoupled — the same reasoning applies).
+  directory, not here (see #39's review discussion on keeping validators decoupled — the same
+  reasoning applies).
 - confusion matrix / calibration / correctness-regression-gate reporting —
   those are #39's benchmark step, once a router exists to benchmark.
 
