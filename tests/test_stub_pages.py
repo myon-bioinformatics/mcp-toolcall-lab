@@ -615,18 +615,13 @@ _PAGES_HASH_CONTRACT = """
 const pages = require(process.argv[1]);
 const assert = require("assert");
 
-assert.strictEqual(pages.viewFromLocation("", ""), "home");
-assert.strictEqual(pages.viewFromLocation("#", ""), "home");
-assert.strictEqual(pages.viewFromLocation("#home", ""), "home");
-assert.strictEqual(pages.viewFromLocation("#wiki", ""), "wiki");
-assert.strictEqual(pages.viewFromLocation("#pixiv", ""), "pixiv");
-assert.strictEqual(pages.viewFromLocation("#wiki?x=1", ""), "wiki");
-assert.strictEqual(pages.viewFromLocation("", "?view=wiki"), "wiki");
-assert.strictEqual(pages.viewFromLocation("#", "?view=wiki"), "wiki");
-assert.strictEqual(pages.viewFromLocation("", "?foo=1&view=wiki"), "wiki");
-assert.strictEqual(pages.viewFromLocation("", "?view=home"), "home");
-assert.strictEqual(pages.viewFromLocation("#other", ""), "home");
-assert.strictEqual(pages.viewFromLocation("#wiki", "?view=home"), "wiki");
+assert.strictEqual(pages.viewFromLocation(""), "home");
+assert.strictEqual(pages.viewFromLocation("#"), "home");
+assert.strictEqual(pages.viewFromLocation("#home"), "home");
+assert.strictEqual(pages.viewFromLocation("#wiki"), "wiki");
+assert.strictEqual(pages.viewFromLocation("#pixiv"), "pixiv");
+assert.strictEqual(pages.viewFromLocation("#wiki?x=1"), "wiki");
+assert.strictEqual(pages.viewFromLocation("#other"), "home");
 
 function el(attr, value) {
   const attrs = {};
@@ -669,28 +664,22 @@ assert.strictEqual(wiki.hasAttribute("hidden"), true);
 assert.strictEqual(navHome.getAttribute("aria-current"), "page");
 assert.strictEqual(navWiki.hasAttribute("aria-current"), false);
 
-let replaced = "";
 const win = {
-  location: {
-    href: "https://example.test/mcp-toolcall-lab/?view=wiki",
-    hash: "",
-    search: "?view=wiki",
-    pathname: "/mcp-toolcall-lab/",
-  },
-  history: {
-    replaceState(_state, _title, url) {
-      replaced = url;
-    },
-  },
+  location: {hash: "", search: "?view=wiki"},
+  history: {replaceState() { throw new Error("hash router must not rewrite the URL"); }},
   document: doc,
 };
+assert.strictEqual(pages.syncFromLocation(win), "home");
+assert.strictEqual(home.hasAttribute("hidden"), false);
+win.location.hash = "#pixiv";
+assert.strictEqual(pages.syncFromLocation(win), "pixiv");
+win.location.hash = "#wiki?title=A%26B";
 assert.strictEqual(pages.syncFromLocation(win), "wiki");
-assert.ok(replaced.includes("#wiki"));
-assert.ok(!replaced.includes("view=wiki"));
-assert.strictEqual(pages.viewFromLocation("#pokemon", ""), "pokemon");
-assert.strictEqual(pages.viewFromLocation("#pokemon?x=1", "?view=pokemon"), "pokemon");
-assert.strictEqual(pages.viewFromLocation("#diagnostics", ""), "diagnostics");
-assert.strictEqual(pages.viewFromLocation("#protocol", ""), "protocol");
+assert.strictEqual(wiki.hasAttribute("hidden"), false);
+assert.strictEqual(pages.viewFromLocation("#pokemon"), "pokemon");
+assert.strictEqual(pages.viewFromLocation("#pokemon?x=1"), "pokemon");
+assert.strictEqual(pages.viewFromLocation("#diagnostics"), "diagnostics");
+assert.strictEqual(pages.viewFromLocation("#protocol"), "protocol");
 console.log("ok");
 """
 
@@ -1027,7 +1016,7 @@ def test_default_backend_is_lite_stub() -> None:
 # ═══ · portfolio redirect ════════════════════════════════════════════════════════════
 # The export's root redirect (build_portable_pages.py) keeps the routes; stub-pages.yml stays a non-publisher.
 
-def test_legacy_redirect_preserves_routes_and_public_export_is_still_retained():
+def test_portfolio_redirect_preserves_hash_routes_and_public_export():
     script = ROOT / 'scripts/write_portfolio_redirect.py'
     import tempfile
 
@@ -1045,9 +1034,10 @@ def test_legacy_redirect_preserves_routes_and_public_export_is_still_retained():
         for search, fragment, expected in (
             ('', '', 'mcp'),
             ('', '#unknown', 'mcp'),
-            ('?view=wiki', '', 'wiki'),
+            ('?view=wiki', '', 'mcp'),
             ('', '#wiki?title=A%26B&lang=en', 'wiki?title=A%26B&lang=en'),
             ('?view=wiki', '#pixiv', 'pixiv'),
+            ('', '#niconico', 'niconico'),
             ('', '#pokemon', 'pokemon'),
             ('', '#diagnostics', 'diagnostics'),
             ('', '#protocol', 'protocol'),

@@ -1,4 +1,4 @@
-"""Build the legacy Pages entry point after portfolio publication lands."""
+"""Build the portable export entry point pointing to the portfolio."""
 from pathlib import Path
 import argparse
 import json
@@ -21,8 +21,7 @@ def write_redirect(out: Path) -> None:
         f'const target = new URL({TARGET!r});'
         'const fragment = location.hash.slice(1);'
         'const view = fragment.split("?")[0];'
-        'const legacyWiki = new URLSearchParams(location.search).get("view") === "wiki";'
-        f'target.hash = {json.dumps(VIEWS)}.includes(view) ? fragment : legacyWiki ? "wiki" : "mcp";'
+        f'target.hash = {json.dumps(VIEWS)}.includes(view) ? fragment : "mcp";'
         'location.replace(target.href);'
         '</script>'
         '</body></html>\n', encoding='utf-8')

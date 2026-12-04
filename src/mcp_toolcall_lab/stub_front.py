@@ -860,8 +860,8 @@ def write_pages(
     ``corpus`` is accepted so ``pages --corpus`` still parses; mock headings are
     not listed on the published index (they read as a Wiki TOC).
 
-    The published ``index.html`` stays on one origin/endpoint. ``#wiki`` (and
-    optional ``?view=wiki``) is an in-page view switch, not a github.io
+    The published ``index.html`` stays on one origin/endpoint. ``#wiki``
+    is an in-page view switch, not a github.io
     ``/wiki`` path (that URL stays 404). The ``#wiki`` panel fetches MediaWiki directly unless an optional MCP
     endpoint is configured (`initialize` → tools/call). Local Docker
     ``GET /wiki`` is unchanged.

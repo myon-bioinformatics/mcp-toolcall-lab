@@ -37,32 +37,7 @@
     return raw.split("?")[0];
   }
 
-  function queryHasWikiView(search) {
-    var raw = String(search || "");
-    if (!raw) {
-      return false;
-    }
-    if (typeof URLSearchParams === "function") {
-      var params = new URLSearchParams(raw.charAt(0) === "?" ? raw.slice(1) : raw);
-      return params.get("view") === WIKI;
-    }
-    var q = raw.charAt(0) === "?" ? raw.slice(1) : raw;
-    var parts = q.split("&");
-    for (var i = 0; i < parts.length; i++) {
-      var pair = parts[i].split("=");
-      var key = decodeURIComponent(pair[0] || "").replace(/\+/g, " ");
-      var value = decodeURIComponent((pair[1] || "").replace(/\+/g, " "));
-      if (key === "view" && value === WIKI) {
-        return true;
-      }
-    }
-    return false;
-  }
-
-  function viewFromLocation(hash, search) {
-    if (queryHasWikiView(search)) {
-      return WIKI;
-    }
+  function viewFromLocation(hash) {
     var name = fragmentName(hash);
     return PANELS.indexOf(name) >= 0 ? name : HOME;
   }
@@ -93,30 +68,10 @@
     return view;
   }
 
-  function normalizeWikiHash(win, view) {
-    if (view !== WIKI || !win || !win.location || !win.history || !win.history.replaceState) {
-      return;
-    }
-    if (fragmentName(win.location.hash) === WIKI) {
-      return;
-    }
-    try {
-      var url = new URL(win.location.href);
-      url.hash = WIKI;
-      if (url.searchParams.get("view") === WIKI) {
-        url.searchParams.delete("view");
-      }
-      win.history.replaceState(null, "", url.pathname + url.search + url.hash);
-    } catch (err) {
-      return;
-    }
-  }
-
   function syncFromLocation(win) {
-    var loc = win && win.location ? win.location : { hash: "", search: "" };
-    var view = viewFromLocation(loc.hash, loc.search);
+    var loc = win && win.location ? win.location : { hash: "" };
+    var view = viewFromLocation(loc.hash);
     applyView(win && win.document, view);
-    normalizeWikiHash(win, view);
     return view;
   }
 

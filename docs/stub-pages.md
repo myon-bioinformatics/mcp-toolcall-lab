@@ -24,7 +24,7 @@ https://myon-bioinformatics.github.io/tools/#mcp and the Execution Lab at
 https://myon-bioinformatics.github.io/tools/#mcp-execution.
 
 The portfolio opens the direct Wikipedia / optional MCP form at `/tools/#wiki`.
-The standalone build also supports the `#wiki` hash and `?view=wiki`.
+The standalone build uses the same `#wiki` hash.
 The `/wiki` path belongs to the local stub.
 Default view (`#` / empty hash) is generation identity (Commit /
 optional Version, plus `_site/build_meta.json`), a short pointer, and a
