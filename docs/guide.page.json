@@ -28,11 +28,11 @@
        "blocks": [
         {
          "type": "text",
-         "text": "モックは 1 ファイルずつ。置いて動かします（▶️ 実行）。"
+         "text": "モックは共通の 1 ファイル。置いて動かします（▶️ 実行）。"
         },
         {
          "type": "output",
-         "text": "curl -fsSLO https://raw.githubusercontent.com/myon-bioinformatics/mcp-toolcall-lab/main/openwebui_mcp_mock.py\ncurl -fsSLO https://raw.githubusercontent.com/myon-bioinformatics/mcp-toolcall-lab/main/librechat_mcp_mock.py"
+         "text": "curl -fsSLO https://raw.githubusercontent.com/myon-bioinformatics/mcp-toolcall-lab/main/mcp_mock.py"
         }
        ]
       },
@@ -42,23 +42,12 @@
        "blocks": [
         {
          "type": "card",
-         "title": "🟦 Open WebUI 用",
+         "title": "Open WebUI・LibreChat 共通",
          "text": "ファイルを 1 つコピーして動かします。API キーもプロジェクト内の import も要りません。 下のアドレスは手元のモックの接続先です。サーバーが起動したら、次はクライアントから接続してツール一覧を確認します。起動メッセージだけでは、クライアント側の接続はまだ確認できません。",
          "blocks": [
           {
            "type": "output",
-           "text": "$ pip install \"fastmcp>=4.1.3\"\n$ python openwebui_mcp_mock.py\n# 🔌 http://127.0.0.1:8000/mcp（Streamable HTTP）"
-          }
-         ]
-        },
-        {
-         "type": "card",
-         "title": "🟪 LibreChat 用",
-         "text": "同じ src/mcp_toolcall_lab/ から生成した、LibreChat 向けの 1 ファイル。",
-         "blocks": [
-          {
-           "type": "output",
-           "text": "$ pip install \"fastmcp>=4.1.3\"\n$ python librechat_mcp_mock.py"
+           "text": "$ pip install \"fastmcp>=4.1.3\"\n$ python mcp_mock.py\n# 🔌 http://127.0.0.1:8000/mcp（Streamable HTTP）"
           }
          ]
         },
@@ -69,7 +58,7 @@
          "blocks": [
           {
            "type": "output",
-           "text": "$ MCP_HOST=0.0.0.0 python openwebui_mcp_mock.py"
+           "text": "$ MCP_HOST=0.0.0.0 python mcp_mock.py"
           }
          ]
         },
@@ -165,12 +154,8 @@
        "href": "https://github.com/myon-bioinformatics/mcp-toolcall-lab"
       },
       {
-       "label": "📄 openwebui_mcp_mock.py",
-       "href": "https://github.com/myon-bioinformatics/mcp-toolcall-lab/blob/main/openwebui_mcp_mock.py"
-      },
-      {
-       "label": "📄 librechat_mcp_mock.py",
-       "href": "https://github.com/myon-bioinformatics/mcp-toolcall-lab/blob/main/librechat_mcp_mock.py"
+       "label": "📄 mcp_mock.py",
+       "href": "https://github.com/myon-bioinformatics/mcp-toolcall-lab/blob/main/mcp_mock.py"
       },
       {
        "label": "🧭 ポートフォリオ",

@@ -31,8 +31,7 @@ def test_openwebui_smoke_compose_uses_shared_docker_network() -> None:
     assert "ENABLE_FOLLOW_UP_GENERATION=False" in env
     assert "host.docker.internal" not in env
     assert "http://openai-mock:8090/v1" in compose
-    assert "openwebui_mcp_mock.py" in dockerfile
-    assert "librechat_mcp_mock.py" not in dockerfile
+    assert "mcp_mock.py" in dockerfile
     openai_df = (ROOT / "docker" / "librechat-smoke" / "Dockerfile.openai").read_text(
         encoding="utf-8"
     )
@@ -46,7 +45,7 @@ def test_openwebui_smoke_compose_uses_shared_docker_network() -> None:
 
 def test_openwebui_docs_and_workflow_track_the_owui_named_mock() -> None:
     notes = (ROOT / "docs" / "openwebui-mcp-notes.md").read_text(encoding="utf-8")
-    assert "openwebui_mcp_mock.py" in notes
+    assert "mcp_mock.py" in notes
     assert "http://mcp-mock:8000/mcp" in notes
     assert "workflow_dispatch" in notes
     workflow = (ROOT / ".github" / "workflows" / "openwebui-docker-smoke.yml").read_text(
@@ -60,7 +59,7 @@ def test_openwebui_docs_and_workflow_track_the_owui_named_mock() -> None:
     assert "src/mcp_toolcall_lab/antipatterns.py" in workflow
     assert "src/mcp_toolcall_lab/trace_probe.py" in workflow
     assert "tests/real_chat_ui/conftest.py" in workflow
-    assert "openwebui_mcp_mock.py" in workflow
+    assert "mcp_mock.py" in workflow
     assert "demos/openai_toolcall_mock.py" in workflow
     assert "workflow_dispatch:" in workflow
     assert "tests/real_chat_ui/test_openwebui_docker.py" in workflow

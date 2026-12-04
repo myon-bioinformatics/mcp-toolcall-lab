@@ -21,20 +21,14 @@ Fetched / cross-checked 2026-09-18.
 
 Keep one mock process; point both UIs at it. That is the experiment.
 
-## `librechat_mcp_mock.py`
+## `mcp_mock.py`
 
-`python -m mcp_toolcall_lab.export` now writes two standalone files,
-[`openwebui_mcp_mock.py`](../openwebui_mcp_mock.py) and
-[`librechat_mcp_mock.py`](../librechat_mcp_mock.py), both generated from the exact same
-`src/mcp_toolcall_lab/` source. They differ only in their own header docstring (which file
-to copy, what to run) -- there is still one mock implementation, not two; regenerating one
-regenerates both, and `tests/test_schema.py` asserts everything past that header is
-byte-identical between them. Run whichever one matches the product you're pointing at, for
-the same reason a README is easier to follow when the file it tells you to run is named
-after the thing you're actually using:
+`python -m mcp_toolcall_lab.export` generates one shared standalone server,
+[`mcp_mock.py`](../mcp_mock.py), from `src/mcp_toolcall_lab/`. Both chat
+clients connect to this same Streamable HTTP endpoint.
 
 ```bash
-python librechat_mcp_mock.py
+python mcp_mock.py
 ```
 
 ## Minimal `librechat.yaml` fragment
@@ -88,7 +82,7 @@ Auth: none unless you add a token yourself (then mirror it in `headers:`).
 `docker/librechat-smoke/` runs **real LibreChat** (published image) on the same
 compose network (`mcp-toolcall-lab`) as:
 
-1. `mcp-mock` — this repo's Streamable HTTP MCP server (`librechat_mcp_mock.py`)
+1. `mcp-mock` — this repo's Streamable HTTP MCP server (`mcp_mock.py`)
 2. `openai-mock` — `demos/openai_toolcall_mock.py`, a stdlib OpenAI-compatible
    server that emits `tool_calls` for Exampleville / municipalities (LibreChat
    prefixes MCP tools as `find_municipalities_mcp_<server>`)
@@ -144,7 +138,7 @@ and `pull_request`; default `pytest -q` stays lean and skips this module).
 ## What this lab does / does not do
 
 **Does:** document LibreChat as a second client, ship a copy-paste YAML example, add a
-strict prompt twin, a same-purpose `librechat_mcp_mock.py` standalone file (generated, not
+strict prompt twin, a same-purpose `mcp_mock.py` standalone file (generated, not
 forked), an optional real-LibreChat Docker + Playwright smoke that finishes chat
 input/Send and records MCP misses as anti-patterns, and pytest guards for the
 example shape plus standalone byte-for-byte parity.

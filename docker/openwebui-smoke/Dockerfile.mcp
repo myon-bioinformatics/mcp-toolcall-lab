@@ -14,8 +14,8 @@ COPY docker/runtime-requirements.txt /tmp/runtime-requirements.txt
 RUN python -m pip install --no-cache-dir --require-hashes --no-deps --no-build-isolation -r /tmp/runtime-requirements.txt \
     && python -m pip check \
     && rm /tmp/runtime-requirements.txt
-COPY openwebui_mcp_mock.py /app/openwebui_mcp_mock.py
+COPY mcp_mock.py /app/mcp_mock.py
 ENV MCP_HOST=0.0.0.0
 ENV MCP_PORT=8000
 EXPOSE 8000
-CMD ["python", "openwebui_mcp_mock.py"]
+CMD ["python", "mcp_mock.py"]

@@ -39,7 +39,7 @@ class RunningServer:
 @contextmanager
 def running_mcp_server(
     *,
-    server_args: tuple[str, ...] = ("openwebui_mcp_mock.py",),
+    server_args: tuple[str, ...] = ("mcp_mock.py",),
     **extra_env: str,
 ) -> Iterator[RunningServer]:
     port = _free_port()
@@ -120,19 +120,6 @@ async def test_package_module_advertises_the_same_tool_specs_over_http():
         async for session in _session(server.url):
             tools = await session.list_tools()
             assert advertised_specs_from_list_tools(tools.tools) == EXPECTED_TOOL_SPECS
-
-
-@pytest.mark.integration
-async def test_librechat_standalone_file_advertises_the_same_tool_specs_over_http():
-    """librechat_mcp_mock.py is the same server as openwebui_mcp_mock.py, run directly."""
-    with running_mcp_server(server_args=("librechat_mcp_mock.py",)) as server:
-        async for session in _session(server.url):
-            tools = await session.list_tools()
-            assert advertised_specs_from_list_tools(tools.tools) == EXPECTED_TOOL_SPECS
-
-            result = await session.call_tool("find_municipalities", {"query": "Exampleville"})
-            assert not result.is_error
-            assert "Exampleville" in result.content[0].text
 
 
 @pytest.mark.integration
