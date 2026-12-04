@@ -114,6 +114,8 @@ jobs:
       - name: Deno test
         if: ${{ !cancelled() && steps.deno.outcome == 'success' && matrix.python-version == '3.12.15' }}
         run: deno test --allow-env --allow-read deploy/wikipedia-mcp
+      - name: Verify standalone public resolver without site packages
+        run: python -S scripts/ci_checks.py public-resolver-smoke
       - name: Test
         run: uv run --locked --extra test pytest -q --junitxml=reports/pytest.xml
       # pytest above already includes the Python chat contract. Reuse this Deno
@@ -143,7 +145,7 @@ jobs:
       enforce-rfp: true
 
   failure-identity:
-    needs: [changes, vendor-locked, test, public-resolver-compat, python-result-parity, actionlint, follow-main]
+    needs: [changes, vendor-locked, test, python-result-parity, actionlint, follow-main]
     if: ${{ !cancelled() && ((github.event_name != 'schedule' && needs.changes.outputs.product_changed == 'true') || contains(needs.*.result, 'failure')) }}
     permissions:
       contents: read
@@ -156,28 +158,6 @@ jobs:
       log-only: ${{ github.event_name == 'schedule' }}
       expected-reports: ${{ github.event_name == 'schedule' && '[]' || '["junit-python-3.12.15-node-26.13.1/pytest.xml", "junit-python-3.15-node-26.13.1/pytest.xml"]' }}
       output-artifact: python-failure-identity
-
-  public-resolver-compat:
-    timeout-minutes: 30
-    needs: changes
-    if: needs.changes.outputs.product_changed == 'true'
-    runs-on: ubuntu-latest
-    strategy:
-      matrix:
-        python-version: ["3.9", "3.10"]
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: astral-sh/setup-uv@2a39bcff78b189a5800d31cfcf0205c7a3e8381e # v10.4.1
-        with:
-          version: "latest"
-          python-version: "${{ matrix.python-version }}"
-          activate-environment: true
-          enable-cache: true
-          # Pull requests restore the cache and never write it; only main saves it.
-          save-cache: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
-          prune-cache: true
-      - name: Compile, import, and execute vendorable public resolver
-        run: python -S scripts/ci_checks.py public-resolver-compat
 
   follow-main:
     if: github.event_name == 'schedule'

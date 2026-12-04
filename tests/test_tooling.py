@@ -434,7 +434,7 @@ def test_pytest_junit_preserves_outcome(tmp_path, failing):
 def test_python_junit_workflow_keeps_failed_producer_visible():
     workflow = (Path(__file__).parents[1] / ".github/workflows/ci.yml").read_text(encoding="utf-8")
     producer = workflow.split("  test:\n", 1)[1].split("  failure-identity:\n", 1)[0]
-    collector = workflow.split("  failure-identity:\n", 1)[1].split("  public-resolver-compat:", 1)[0]
+    collector = workflow.split("  failure-identity:\n", 1)[1].split("  follow-main:", 1)[0]
     assert "astral-sh/setup-uv@2a39bcff78b189a5800d31cfcf0205c7a3e8381e # v10.4.1" in producer
     assert "actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0" in producer
     assert "node-version: ${{ matrix.node-version }}" in producer
@@ -445,7 +445,7 @@ def test_python_junit_workflow_keeps_failed_producer_visible():
     assert "name: junit-python-${{ matrix.python-version }}-node-${{ matrix.node-version }}" in producer
     assert "path: reports/pytest.xml" in producer
     assert "if-no-files-found: error" in producer
-    assert "needs: [changes, vendor-locked, test, public-resolver-compat, python-result-parity, actionlint, follow-main]" in collector
+    assert "needs: [changes, vendor-locked, test, python-result-parity, actionlint, follow-main]" in collector
     assert "if: ${{ !cancelled() && ((github.event_name != 'schedule' && needs.changes.outputs.product_changed == 'true') || contains(needs.*.result, 'failure')) }}" in collector
     assert "producer-failed: ${{ contains(needs.*.result, 'failure') }}" in collector
     assert yaml.safe_load(workflow)["jobs"]["failure-identity"]["permissions"] == {"contents": "read", "actions": "read"}
@@ -459,12 +459,13 @@ def test_python_junit_workflow_keeps_failed_producer_visible():
     assert "pages:" not in collector
 
 
-def test_public_resolver_compat_keeps_legacy_python_coverage():
+def test_public_resolver_smoke_reuses_supported_python_lanes():
     workflow = (Path(__file__).parents[1] / ".github/workflows/ci.yml").read_text(encoding="utf-8")
-    resolver = yaml.safe_load(workflow)["jobs"]["public-resolver-compat"]
-    # uv provides Python 3.9 on the current runner image.
-    assert resolver["runs-on"] == "ubuntu-latest"
-    assert resolver["strategy"]["matrix"]["python-version"] == ["3.9", "3.10"]
+    jobs = yaml.safe_load(workflow)["jobs"]
+    assert "public-resolver-compat" not in jobs
+    assert [row["python-version"] for row in jobs["test"]["strategy"]["matrix"]["include"]] == ["3.12.15", "3.15"]
+    assert sum(step.get("run") == "python -S scripts/ci_checks.py public-resolver-smoke"
+               for step in jobs["test"]["steps"]) == 1
 
 
 def test_jsonl_archive_portability_uses_locked_uv():
