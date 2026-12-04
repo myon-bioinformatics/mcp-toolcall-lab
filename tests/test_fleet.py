@@ -124,17 +124,14 @@ def test_ci_verifies_vendor_lock_without_auto_update_jobs():
         for step in job["steps"]
         if step.get("with", {}).get("repository") == "myon-bioinformatics/myon-bioinformatics"
     ]
-    assert pins == [VENDOR_SYNC_PIN, VENDOR_SYNC_PIN]
+    assert pins == [VENDOR_SYNC_PIN]
 
     vendor_commands = [step.get("run", "") for step in vendor_job["steps"]]
     assert not any("vendor_sync.py check" in command for command in vendor_commands)
     assert [command for command in vendor_commands if "vendor_sync.py recreate" in command] == [
         "python -S .vendor-sync-tools/vendor_sync.py recreate --manifest vendor.lock.json"
     ]
-    assert any(
-        step.get("run") == "python -S .vendor-sync-tools/vendor_sync.py check --manifest vendor.lock.json"
-        for step in test_job["steps"]
-    )
+    assert not any("vendor_sync.py" in step.get("run", "") for step in test_job["steps"])
     assert any(
         step.get("run") == "uv run --locked --extra test pytest -q --junitxml=reports/pytest.xml"
         for step in test_job["steps"]
@@ -197,7 +194,9 @@ def test_main_ci_reuses_the_chat_contract_without_a_separate_runner() -> None:
     test = workflow.split("\n  test:\n", 1)[1].split("\n  actionlint:\n", 1)[0]
     assert test.count("uses: denoland/setup-deno@") == 1
     assert "run: uv run --locked --extra test pytest -q --junitxml=reports/pytest.xml" in test
-    for command in ("deno check deploy/chat-stub/main.ts deploy/chat-stub/test_main.ts",
+    for command in ("deno check deploy/wikipedia-mcp/main.ts",
+                    "deno test --allow-env --allow-read deploy/wikipedia-mcp",
+                    "deno check deploy/chat-stub/main.ts deploy/chat-stub/test_main.ts",
                     "deno test --allow-read deploy/chat-stub/test_main.ts"):
         assert test.count(
             "if: ${{ !cancelled() && steps.deno.outcome == 'success' && matrix.python-version == '3.12.15' }}\n"

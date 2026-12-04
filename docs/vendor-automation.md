@@ -5,9 +5,12 @@ using the shared stdlib tool from
 [`myon-bioinformatics/myon-bioinformatics`](https://github.com/myon-bioinformatics/myon-bioinformatics)
 at commit `1eda992aa6fa31a902e2c06428e53ab17e8fe3c1` (parent `vendor_sync.py`).
 
-The `vendor-locked` job checks the lock, deletes every locked destination, materializes
-the exact upstream commits, and checks again. The primary `test` job repeats
-`vendor_sync.py check` on the checked-in tree before running the Python and Deno suites.
+The `vendor-locked` job uses `vendor_sync.py recreate` to verify the checked-in
+bytes, recreate the exact upstream snapshot in an empty staging directory, and
+check the resulting bytes. Both Python test lanes depend on that gate and
+check out the same event revision; they do not repeat the shared vendor command.
+The existing Python fleet tests still check the local lock bytes in both lanes.
+Deno unit and type checks run once; both Python lanes retain Deno for integration tests.
 There is no scheduled or dispatch-driven `promote` / `update` automation in this
 repository; lock changes land through normal commits.
 
