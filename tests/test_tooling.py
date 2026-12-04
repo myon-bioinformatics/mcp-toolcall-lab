@@ -516,7 +516,7 @@ def test_component_runtime_trust_cli_preserves_matrix_flags(monkeypatch):
     checks = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(checks)
     calls = []
-    monkeypatch.setattr(checks, "_run_checked", lambda command, **kwargs: calls.append(command))
+    monkeypatch.setattr(checks._cli_args, "run_command", lambda command, **kwargs: calls.append((list(command.argv), kwargs)))
 
     workflow = yaml.safe_load((ROOT / ".github/workflows/component-runtime.yml").read_text(encoding="utf-8"))
     runtime = workflow["jobs"]["runtime"]
@@ -531,10 +531,12 @@ def test_component_runtime_trust_cli_preserves_matrix_flags(monkeypatch):
         args = shlex.split(command)
         assert args[:3] == ["python", "-S", "scripts/ci_checks.py"]
         assert checks.main(args[3:]) == 0
-        assert calls[-1][:3] == ["docker", "run", "--rm"]
-        assert f"mcp-lab-{entry['name']}" in calls[-1]
-        assert ("--require-fastmcp" in calls[-1]) is expected[entry["name"]]
-        assert calls[-1][-2:] == ["--output", "/evidence/runtime-trust.json"]
+        argv, policy = calls[-1]
+        assert argv[:3] == ["docker", "run", "--rm"]
+        assert f"mcp-lab-{entry['name']}" in argv
+        assert ("--require-fastmcp" in argv) is expected[entry["name"]]
+        assert argv[-2:] == ["--output", "/evidence/runtime-trust.json"]
+        assert policy == {"check": True, "capture": False, "cwd": ROOT}
 
 
 # ═══ · junit failure matrix ══════════════════════════════════════════════════════════════════════════════
@@ -763,15 +765,18 @@ def test_ci_command_uses_locked_cli_args_and_preserves_failure_status():
     from runpy import run_path
 
     checks = run_path(str(ROOT / "scripts/ci_checks.py"))
-    run = checks["_run_checked"]
-    result = run([sys.executable, "-c", "import os; print(os.environ['LAB_CI_TEST'])"],
-                 cwd=ROOT, env={"LAB_CI_TEST": "canonical"}, capture=True)
-    assert result.stdout.strip() == "canonical"
     from scripts.mcp_lab_support import load_cli_args
-    assert checks["_cli_args"] is load_cli_args()
-    assert type(result) is load_cli_args().CommandResult
-    cmd = [sys.executable, "-c", "raise SystemExit(7)"]
-    assert run(cmd, check=False, capture=True).returncode == 7
+    shared = load_cli_args()
+    assert checks["_cli_args"] is shared
+    assert "_run_checked" not in checks
+    result = shared.run_command(
+        shared.Command([sys.executable, "-c", "import os; print(os.environ['LAB_CI_TEST'])"]),
+        cwd=ROOT, env=shared.build_env({"LAB_CI_TEST": "canonical"}), check=True,
+    )
+    assert result.stdout.strip() == "canonical"
+    assert type(result) is shared.CommandResult
+    cmd = shared.Command([sys.executable, "-c", "raise SystemExit(7)"])
+    assert shared.run_command(cmd, check=False).returncode == 7
     with pytest.raises(subprocess.CalledProcessError) as failure:
-        run(cmd, capture=True)
+        shared.run_command(cmd, check=True)
     assert failure.value.returncode == 7
