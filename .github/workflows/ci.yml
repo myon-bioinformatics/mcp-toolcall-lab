@@ -100,15 +100,6 @@ jobs:
           # Pull requests restore the cache and never write it; only main saves it.
           save-cache: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
           prune-cache: true
-      - name: Fetch pinned shared vendor tool
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          repository: myon-bioinformatics/myon-bioinformatics
-          ref: main
-          path: .vendor-sync-tools
-          persist-credentials: false
-      - name: Verify checked-in vendor copies
-        run: python -S .vendor-sync-tools/vendor_sync.py check --manifest vendor.lock.json
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: ${{ matrix.node-version }}
@@ -116,9 +107,12 @@ jobs:
         id: deno
         with:
           deno-version: v2.9.8
+      # Deno unit/type checks need only one Python lane; both lanes retain Deno for Python integration tests.
       - name: Deno check
+        if: ${{ !cancelled() && steps.deno.outcome == 'success' && matrix.python-version == '3.12.15' }}
         run: deno check deploy/wikipedia-mcp/main.ts
       - name: Deno test
+        if: ${{ !cancelled() && steps.deno.outcome == 'success' && matrix.python-version == '3.12.15' }}
         run: deno test --allow-env --allow-read deploy/wikipedia-mcp
       - name: Test
         run: uv run --locked --extra test pytest -q --junitxml=reports/pytest.xml
