@@ -89,6 +89,8 @@ def test_vendor_lock_lists_expected_sources():
         (fleet.PARENT, "fleet_check.py", "vendor/fleet_check.py"),
         ("myon-bioinformatics/cli_args", "cli_args.py", "vendor/cli_args.py"),
         ("myon-bioinformatics/cli_args", "LICENSE", "vendor/cli_args-LICENSE"),
+        ("myon-bioinformatics/TalkCompress", "shared/llama_tokenizer.py", "src/mcp_toolcall_lab/_llama_tokenizer.py"),
+        ("myon-bioinformatics/TalkCompress", "LICENSE", "src/mcp_toolcall_lab/_llama_tokenizer-LICENSE"),
     }
     actual = {(e["repository"], e["source"], e["destination"]) for e in lock["files"]}
     assert actual == expected

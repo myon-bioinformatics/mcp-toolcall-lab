@@ -57,7 +57,7 @@ def main(argv=None):
     cases = json.loads(raw)
     base = args.base_url.rstrip('/')
     def count(text):
-        return len(new._post(base + '/tokenize', {'content': text, 'add_special': False, 'parse_special': False})['tokens'])
+        return new.count_payload_tokens(base, text)
     rows = []
     for case in cases:
         row = {'case_id': case['id']}

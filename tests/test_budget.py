@@ -189,6 +189,27 @@ def test_cli_offline_counts_all_infeasible_trials(tmp_path):
     assert r['summary']['task_success_rate_all_trials'] == 0
 
 
+def test_tokenizer_provider_counts_unicode_without_special_tokens(monkeypatch):
+    calls = []
+    def post(url, body):
+        calls.append((url, body))
+        return {"tokens": [0, 5] if body["content"] else []}
+    monkeypatch.setattr(bc, "_post", post)
+    assert bc.count_payload_tokens("http://localhost:8080/", "日本語<|im_start|>") == 2
+    assert bc.count_payload_tokens("http://localhost:8080", "") == 0
+    assert calls == [("http://localhost:8080/tokenize",
+                      {"content": text, "add_special": False, "parse_special": False,
+                       "with_pieces": False}) for text in ("日本語<|im_start|>", "")]
+
+
+@pytest.mark.parametrize("payload", [None, [], {}, {"tokens": "x"}, {"tokens": [True]},
+                                      {"tokens": [-1]}, {"tokens": [1.5]}])
+def test_tokenizer_provider_rejects_invalid_response(monkeypatch, payload):
+    monkeypatch.setattr(bc, "_post", lambda *args: payload)
+    with pytest.raises(ValueError, match="tokenizer"):
+        bc.count_payload_tokens("http://localhost:8080", "x")
+
+
 def test_tokenizer_failure_and_invalid_count_are_not_model_errors():
     def fail(_): raise RuntimeError('counter unavailable')
     for counter in [fail, lambda _: -1, lambda _: True]:

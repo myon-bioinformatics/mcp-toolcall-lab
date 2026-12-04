@@ -117,6 +117,24 @@
       "destination": "vendor/cli_args-LICENSE",
       "blob_sha": "4ec4989b801bf1a3df6184d21f79e6e7ed5931f6",
       "sha256": "15f66204c4a6a1ce0c94f0ed4319ff9400f872e85fd32c95f21695c2f231af59"
+    },
+    {
+      "repository": "myon-bioinformatics/TalkCompress",
+      "ref": "bb4a83390a0dfe0d27ea603b92e65839ec180d0e",
+      "commit": "bb4a83390a0dfe0d27ea603b92e65839ec180d0e",
+      "source": "shared/llama_tokenizer.py",
+      "destination": "src/mcp_toolcall_lab/_llama_tokenizer.py",
+      "blob_sha": "7e45e44c412d2ac466cba688c5eeb176240edb38",
+      "sha256": "2fe8942cacd80f73f615d8c0c0accfe9f4984058afe021dce35d519a501f3bd3"
+    },
+    {
+      "repository": "myon-bioinformatics/TalkCompress",
+      "ref": "bb4a83390a0dfe0d27ea603b92e65839ec180d0e",
+      "commit": "bb4a83390a0dfe0d27ea603b92e65839ec180d0e",
+      "source": "LICENSE",
+      "destination": "src/mcp_toolcall_lab/_llama_tokenizer-LICENSE",
+      "blob_sha": "4ec4989b801bf1a3df6184d21f79e6e7ed5931f6",
+      "sha256": "15f66204c4a6a1ce0c94f0ed4319ff9400f872e85fd32c95f21695c2f231af59"
     }
   ]
 }

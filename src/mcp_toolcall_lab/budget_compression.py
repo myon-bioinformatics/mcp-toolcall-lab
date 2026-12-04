@@ -10,6 +10,7 @@ import argparse, hashlib, json, urllib.request
 from pathlib import Path; from typing import Any, Callable
 
 from .char_compress import compress
+from ._llama_tokenizer import token_ids
 
 
 class MeasurementError(ValueError):
@@ -140,6 +141,11 @@ def _post(url: str, body: dict[str, Any]) -> dict[str, Any]:
         return json.load(response)
 
 
+def count_payload_tokens(base_url: str, text: str) -> int:
+    """Use the locked TalkCompress tokenizer protocol for real payload counts."""
+    return len(token_ids(text, lambda body: _post(base_url.rstrip("/") + "/tokenize", body)))
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--cases", type=Path, required=True)
@@ -156,7 +162,7 @@ def main(argv: list[str] | None = None) -> int:
     raw = args.cases.read_bytes(); cases = json.loads(raw)
     base = args.base_url.rstrip("/") if args.base_url else None
     def count(text: str) -> int:
-        return len(_post(base + "/tokenize", {"content": text, "add_special": False, "parse_special": False})["tokens"])
+        return count_payload_tokens(base, text)
     def answer(text: str) -> str:
         response = _post(base + "/v1/chat/completions", {"messages": [{"role": "user", "content": text}], "temperature": 0,
                          "seed": 42, "max_tokens": 128, "stream": False})

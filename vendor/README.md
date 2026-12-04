@@ -68,3 +68,8 @@ Pinned snapshot of the parent's shared child contract checks (stdlib-only). `tes
 `check_lock` and `parent_refs` from it instead of keeping local copies.
 
 Pins and hashes: `vendor.lock.json` entry `vendor/fleet_check.py`.
+
+# Vendored TalkCompress payload tokenizer
+
+The strict stdlib-only `shared/llama_tokenizer.py` from [TalkCompress](https://github.com/myon-bioinformatics/TalkCompress/blob/bb4a83390a0dfe0d27ea603b92e65839ec180d0e/shared/llama_tokenizer.py)
+is locked at `src/mcp_toolcall_lab/_llama_tokenizer.py`, beside its MIT license. This destination is inside the installed package so source checkouts and wheels import the same locked bytes without a runtime loader or additional dependency. The budget CLI and paired comparison share the same payload counter; invalid token IDs never become successful counts. Previously recorded experiments are unchanged.
