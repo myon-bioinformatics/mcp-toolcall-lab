@@ -10,16 +10,8 @@ merged as `dce1533`) — as MCP tools. Most tools are thin wrappers around
 stdlib-only anonymous resolver owned by this lab because it combines GitHub
 UI/API/raw URLs with GitHub Pages and records direct HTTP observations.
 
-This is its own MCP endpoint, not a tool added to the existing
-mock server in `server.py`/`catalog.py`. It is also not part of
-`mcp_toolcall_lab.export`'s `mcp_mock.py`
-generation: this file is the shared mock catalog
-under product-matched names, and inlining an unrelated GitHub client into
-them would defeat that "exact same server, byte for byte" contract. If a
-copyable standalone GitHub-ops file is ever needed, it should be its own
-generator (mirroring `wikipedia_mcp_catalog.py`'s narrower export, not
-`export.py`'s), not a branch added to the existing one. `mcp.add_middleware`
-still reuses `server.ObservabilityMiddleware` as-is, so `tools/call` rows
+This endpoint runs separately from the mock catalog in
+`server.py` and `catalog.py`. It reuses `server.ObservabilityMiddleware`, so `tools/call` rows
 land in the same `MCP_TOOLCALL_LOG` JSONL as every other server here when
 that variable is set — best-effort: a middleware-API mismatch is swallowed,
 never a reason the GitHub tools stop working.

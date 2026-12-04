@@ -38,12 +38,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - name: librechat-mcp
-            dockerfile: docker/librechat-smoke/Dockerfile.mcp
-            target: ''
-            trust_args: --require-fastmcp
-          - name: openwebui-mcp
-            dockerfile: docker/openwebui-smoke/Dockerfile.mcp
+          - name: mcp-server
+            dockerfile: docker/Dockerfile.mcp
             target: ''
             trust_args: --require-fastmcp
           - name: openai-mock

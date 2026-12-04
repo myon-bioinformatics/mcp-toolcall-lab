@@ -32,7 +32,7 @@ tracks that boundary and the acceptance criteria.
 
 | Lane | Implemented now | Important boundary |
 | --- | --- | --- |
-| MCP protocol and tool calls | FastMCP Streamable HTTP, generated standalone server, curl/httpx/SDK tests, LibreChat/Open WebUI integration, correlated JSONL traces | Three tools are deterministic mocks; Wikipedia and pixiv tools perform real public HTTP access when called. |
+| MCP protocol and tool calls | FastMCP Streamable HTTP, one package server, curl/httpx/SDK tests, LibreChat/Open WebUI integration, correlated JSONL traces | Three tools are deterministic mocks; Wikipedia and pixiv tools perform real public HTTP access when called. |
 | Avoiding a selector-LLM call | Typed Jev routing decisions and an assisted executor with confidence/policy fallback; direct GitHub (`McpClient`) calls and injected Wikipedia/mock calls | Skipping the downstream selector is not “zero inference”: the decision backend may itself run a model. It is not a general execution planner. |
 | Fetch once, inspect locally | HTML snapshots, hash-checked extraction, constrained selectors, offline CSS inspection; Wikipedia/pixiv article reuse | Source retrieval and cached extraction are not model inference. A snapshot is not a browser DOM or proof of source authenticity. |
 | Reusing engine observations | `EngineSpec`, `DistilledAdapter`, caller-supplied observations, JSON export/load with a canonical SHA-256 checksum, keyed lookup | Despite the API name, this does not train/distill weights, quantize a model, launch Hugging Face/Docker engines, or execute their model weights. |
@@ -143,7 +143,7 @@ or a replacement for the full test environment.
 python -m venv .venv
 . .venv/bin/activate
 pip install -e '.[test]'
-python mcp_mock.py
+python -m mcp_toolcall_lab
 ```
 
 If activation is unavailable, use `.venv/bin/python` directly. The server exposes
@@ -164,19 +164,15 @@ The current shared catalog has seven tools:
 - Real public pixiv Encyclopedia HTTP: `fetch_pixiv_dictionary_section`,
   `fetch_pixiv_dictionary_article`.
 
-Calling a live-source tool can access the network; calling one of the three mock
-tools does not. Read [`catalog.py`](src/mcp_toolcall_lab/catalog.py) and the
-[source-specific docs](#documentation-and-next-steps) rather than treating the
-`mcp_mock.py` filename as an offline guarantee for every tool.
+The three mock tools run offline. The Wikipedia and pixiv Encyclopedia tools
+access their respective public sources when called. See
+[`catalog.py`](src/mcp_toolcall_lab/catalog.py) for the shared catalog.
 
-`mcp_mock.py` is the single generated standalone for both clients.
-Copy the complete file together with the locked `vendor/markdown.py` and
-`vendor/markdown-LICENSE`, retaining the `vendor/` directory. Markdown-dependent
-operations require that source; there is no alternate parser or renderer.
-After tool changes, regenerate it with `python -m mcp_toolcall_lab.export`. On a separate
-VM/container, the standalone server requires FastMCP (`pip install "fastmcp>=4.1.3"`).
+On another host, install the project from its checkout and start it with
+`python -m mcp_toolcall_lab`. The package includes the locked Markdown parser.
+The Docker stacks use the same package via [docker/Dockerfile.mcp](docker/Dockerfile.mcp).
 Set `MCP_HOST=0.0.0.0` only when a trusted client must reach it across network
-namespaces; this does not add authentication.
+namespaces. The lab server has no authentication by default.
 
 ## Offline replay and observation-cache reuse
 
@@ -244,7 +240,7 @@ In Open WebUI, add an **MCP (Streamable HTTP)** connection, not OpenAPI:
 
 Use the correct bind address/network route. The lab server has no authentication
 by default; do not expose it as a public service. For LibreChat, run
-`python mcp_mock.py` and use
+`python -m mcp_toolcall_lab` and use
 [`examples/librechat.mcp.example.yaml`](examples/librechat.mcp.example.yaml) against
 the same endpoint rather than starting a second independent mock.
 

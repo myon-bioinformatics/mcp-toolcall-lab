@@ -1,15 +1,14 @@
 name: Pages
 
 # 📚 Like Ironmate and DRAgoWing: the tools are built by the portfolio (🔌 MCP 実験室, tools/mcp/) from main at its
-# deploy time, so this repository's Pages is its usage guide (docs/guide.page.json, with 📚 機能全一覧 read from the two
-# standalone mocks). `build` runs the portfolio's commands here (python -S, src + vendor, Node 26) so a change that
+# deploy time, so this repository's Pages is its usage guide (docs/guide.page.json, with 📚 機能全一覧 read from the
+# package catalog). `build` runs the portfolio's commands here (python -S, src + vendor, Node 26) so a change that
 # would break them fails in this repository first; only `guide` deploys, and only from main.
 on:
   push:
     branches: [main]
     paths:
       - "docs/guide.page.json"
-      - "mcp_mock.py"
       - "src/mcp_toolcall_lab/**"
       - "vendor/**"
       - "scripts/build_portable_pages.py"
@@ -74,4 +73,4 @@ jobs:
       artifact_path: _site
       guide_page: docs/guide.page.json
       guide_brand: mcp-toolcall-lab
-      guide_features: mcp_mock.py
+      guide_features: src/mcp_toolcall_lab/catalog.py

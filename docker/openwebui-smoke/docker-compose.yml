@@ -1,7 +1,7 @@
 # Real Open WebUI + MCP mock + OpenAI tool-call mock on one Docker network.
 #
 # Service DNS (reproducible; no host.docker.internal):
-#   mcp-mock:8000/mcp     → mcp_mock.py
+#   mcp-mock:8000/mcp     → python -m mcp_toolcall_lab
 #   openai-mock:8090/v1   → demos/openai_toolcall_mock.py
 #   open-webui:8080       (published to the host as :3000 for Playwright)
 #   mcp-mock / openai-mock are not published on the host (avoids colliding
@@ -27,7 +27,7 @@ services:
   mcp-mock:
     build:
       context: ../..
-      dockerfile: docker/openwebui-smoke/Dockerfile.mcp
+      dockerfile: docker/Dockerfile.mcp
     environment:
       MCP_HOST: "0.0.0.0"
       MCP_PORT: "8000"

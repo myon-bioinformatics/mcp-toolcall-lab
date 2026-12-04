@@ -12,7 +12,7 @@ def test_openwebui_smoke_compose_uses_shared_docker_network() -> None:
         encoding="utf-8"
     )
     env = (ROOT / "docker" / "openwebui-smoke" / "env.smoke").read_text(encoding="utf-8")
-    dockerfile = (ROOT / "docker" / "openwebui-smoke" / "Dockerfile.mcp").read_text(
+    dockerfile = (ROOT / "docker" / "Dockerfile.mcp").read_text(
         encoding="utf-8"
     )
     assert "name: mcp-toolcall-lab-openwebui" in compose
@@ -31,7 +31,8 @@ def test_openwebui_smoke_compose_uses_shared_docker_network() -> None:
     assert "ENABLE_FOLLOW_UP_GENERATION=False" in env
     assert "host.docker.internal" not in env
     assert "http://openai-mock:8090/v1" in compose
-    assert "mcp_mock.py" in dockerfile
+    assert "dockerfile: docker/Dockerfile.mcp" in compose
+    assert 'CMD ["python", "-m", "mcp_toolcall_lab"]' in dockerfile
     openai_df = (ROOT / "docker" / "librechat-smoke" / "Dockerfile.openai").read_text(
         encoding="utf-8"
     )
@@ -43,9 +44,9 @@ def test_openwebui_smoke_compose_uses_shared_docker_network() -> None:
     assert "MCP-Protocol-Version" in compose
 
 
-def test_openwebui_docs_and_workflow_track_the_owui_named_mock() -> None:
+def test_openwebui_docs_and_workflow_track_the_shared_mock() -> None:
     notes = (ROOT / "docs" / "openwebui-mcp-notes.md").read_text(encoding="utf-8")
-    assert "mcp_mock.py" in notes
+    assert "python -m mcp_toolcall_lab" in notes
     assert "http://mcp-mock:8000/mcp" in notes
     assert "workflow_dispatch" in notes
     workflow = (ROOT / ".github" / "workflows" / "openwebui-docker-smoke.yml").read_text(
@@ -59,7 +60,7 @@ def test_openwebui_docs_and_workflow_track_the_owui_named_mock() -> None:
     assert "src/mcp_toolcall_lab/antipatterns.py" in workflow
     assert "src/mcp_toolcall_lab/trace_probe.py" in workflow
     assert "tests/real_chat_ui/conftest.py" in workflow
-    assert "mcp_mock.py" in workflow
+    assert "docker/Dockerfile.mcp" in workflow
     assert "demos/openai_toolcall_mock.py" in workflow
     assert "workflow_dispatch:" in workflow
     assert "tests/real_chat_ui/test_openwebui_docker.py" in workflow

@@ -21,14 +21,14 @@ Fetched / cross-checked 2026-09-18.
 
 Keep one mock process; point both UIs at it. That is the experiment.
 
-## `mcp_mock.py`
+## Start the shared MCP server
 
-`python -m mcp_toolcall_lab.export` generates one shared standalone server,
-[`mcp_mock.py`](../mcp_mock.py), from `src/mcp_toolcall_lab/`. Both chat
-clients connect to this same Streamable HTTP endpoint.
+From the repository checkout, install the package and run its Streamable HTTP
+server. The LibreChat and Open WebUI Docker stacks use the same
+[Dockerfile](../docker/Dockerfile.mcp).
 
 ```bash
-python mcp_mock.py
+uv run --locked python -m mcp_toolcall_lab
 ```
 
 ## Minimal `librechat.yaml` fragment
@@ -82,7 +82,7 @@ Auth: none unless you add a token yourself (then mirror it in `headers:`).
 `docker/librechat-smoke/` runs **real LibreChat** (published image) on the same
 compose network (`mcp-toolcall-lab`) as:
 
-1. `mcp-mock` — this repo's Streamable HTTP MCP server (`mcp_mock.py`)
+1. `mcp-mock` — this repo's Streamable HTTP MCP server (`python -m mcp_toolcall_lab`)
 2. `openai-mock` — `demos/openai_toolcall_mock.py`, a stdlib OpenAI-compatible
    server that emits `tool_calls` for Exampleville / municipalities (LibreChat
    prefixes MCP tools as `find_municipalities_mcp_<server>`)
@@ -138,10 +138,9 @@ and `pull_request`; default `pytest -q` stays lean and skips this module).
 ## What this lab does / does not do
 
 **Does:** document LibreChat as a second client, ship a copy-paste YAML example, add a
-strict prompt twin, a same-purpose `mcp_mock.py` standalone file (generated, not
-forked), an optional real-LibreChat Docker + Playwright smoke that finishes chat
-input/Send and records MCP misses as anti-patterns, and pytest guards for the
-example shape plus standalone byte-for-byte parity.
+strict prompt twin, and an optional real-LibreChat Docker + Playwright smoke
+that completes chat input/Send and records MCP misses as anti-patterns. Pytest
+checks the example configuration and the server's advertised tool schemas.
 
 **Does not:** vendor LibreChat's source, claim a full product mock of its DB /
 Agents marketplace, or gate every default `pytest` on a container pull. Protocol

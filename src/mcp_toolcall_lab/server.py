@@ -293,7 +293,3 @@ def run_server(mcp: FastMCP | None = None) -> None:
 
 
 mcp = create_mcp()
-
-
-if __name__ == "__main__":
-    run_server(mcp)

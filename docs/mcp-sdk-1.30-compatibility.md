@@ -42,7 +42,7 @@ Idle/capacity tests retain the real inherited session manager and override its
 limits only inside test fixtures. The tests assert the original defaults first.
 Existing protocol/trace tests additionally cover initialize, tools/list,
 tools/call, unknown tools, argument validation, empty results, timeout,
-and the Open WebUI/LibreChat standalone server entry points.
+and the shared Open WebUI/LibreChat package entry point.
 
 `chat_sim.send_via_chat()` and `send_direct()` initialize a new connection on
 every invocation. They neither cache expired sessions nor silently retry tool
