@@ -1,6 +1,6 @@
 name: Component runtime
 
-# Automatic CI tests the five non-model runtimes and browser protocol.
+# Automatic CI tests the non-model runtimes and browser protocol.
 # The portable build generates summaries with a real model, so no workflow runs it (docs/portable-execution.md). No deployment.
 on:
   pull_request:
