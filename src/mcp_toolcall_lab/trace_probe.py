@@ -302,13 +302,9 @@ def _dedupe(ids: Iterable[FoundId]) -> list[FoundId]:
     return out
 
 
-def _read_jsonl(path: Path) -> list[dict[str, Any]]:
-    return read_jsonl(path)
-
-
 def hops_from_mcp_log(path: Path) -> list[Hop]:
     hops: list[Hop] = []
-    for event in _read_jsonl(path):
+    for event in read_jsonl(path):
         ids = extract_ids_from_obj(event, source="mcp_log")
         hops.append(
             Hop(
@@ -323,7 +319,7 @@ def hops_from_mcp_log(path: Path) -> list[Hop]:
 
 def hops_from_openai_log(path: Path) -> list[Hop]:
     hops: list[Hop] = []
-    for event in _read_jsonl(path):
+    for event in read_jsonl(path):
         hops.append(
             Hop(
                 source="openai_log",
@@ -341,7 +337,7 @@ def hops_from_openai_log(path: Path) -> list[Hop]:
 
 def hops_from_observations(path: Path) -> list[Hop]:
     hops: list[Hop] = []
-    for event in _read_jsonl(path):
+    for event in read_jsonl(path):
         ids = extract_ids_from_obj(event, source="observe")
         page_url = event.get("page_url") or event.get("url")
         if isinstance(page_url, str):

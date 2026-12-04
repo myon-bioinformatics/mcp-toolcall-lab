@@ -1,7 +1,7 @@
-"""Parity between legacy subprocess Node bridge and vendored njs_launch."""
+"""Contract checks for the canonical vendored njs_launch Node bridge."""
 from __future__ import annotations
 
-import errno, importlib.util, os, shutil, subprocess, sys, tempfile, threading
+import errno, json, os, shutil, subprocess, sys, tempfile, threading
 from pathlib import Path; from typing import NamedTuple, Union
 
 import pytest
@@ -276,76 +276,7 @@ def _write_fake_node(
     return dest
 
 
-def _legacy_portable_node_run(
-    payload: bytes,
-    *,
-    node: str | Path | None = None,
-    timeout: float = pe.NODE_BRIDGE_TIMEOUT,
-    check: bool = True,
-) -> subprocess.CompletedProcess[bytes]:
-    if node is not None:
-        executable = os.fspath(node)
-    else:
-        executable = os.environ.get("NODE", "node")
-    command = [executable, str(CORE), "--native-only"]
-    spec = _FAKE_NODE_SPECS.get(_fake_node_key(executable))
-    if spec is not None:
-        proc = _complete_fake_run(command, input=payload, timeout=timeout)
-        if check and proc.returncode != 0:
-            raise subprocess.CalledProcessError(
-                proc.returncode, proc.args, proc.stdout, proc.stderr
-            )
-        return proc
-    return subprocess.run(
-        command,
-        input=payload,
-        stdout=subprocess.PIPE,
-        stderr=subprocess.PIPE,
-        timeout=timeout,
-        check=check,
-    )
-
-
-def _proc_bytes(proc: subprocess.CompletedProcess[bytes]) -> tuple[int, bytes, bytes]:
-    return proc.returncode, proc.stdout, proc.stderr
-
-
-def _assert_same_outcome(old_call, new_call):
-    try:
-        old_value = old_call()
-    except BaseException as old_exc:
-        try:
-            new_call()
-        except BaseException as new_exc:
-            assert type(old_exc) is type(new_exc), (old_exc, new_exc)
-            if isinstance(old_exc, subprocess.TimeoutExpired):
-                assert new_exc.timeout == old_exc.timeout
-                assert new_exc.cmd == old_exc.cmd
-                assert new_exc.output == old_exc.output
-                assert new_exc.stderr == old_exc.stderr
-            elif isinstance(old_exc, subprocess.CalledProcessError):
-                assert new_exc.returncode == old_exc.returncode
-                assert new_exc.stdout == old_exc.stdout
-                assert new_exc.stderr == old_exc.stderr
-            elif isinstance(old_exc, FileNotFoundError):
-                assert new_exc.errno == old_exc.errno
-            else:
-                assert str(old_exc) == str(new_exc), (old_exc, new_exc)
-            return
-        raise AssertionError(f"legacy raised {old_exc!r}, new succeeded")
-    new_value = new_call()
-    assert _proc_bytes(old_value) == _proc_bytes(new_value)
-
-
-def _legacy_execute_over_cap(request: dict, node: Path) -> dict:
-    encoded = pe.canonical_request(request).encode()
-    completed = _legacy_portable_node_run(encoded, node=node, check=True)
-    if len(completed.stdout) > pe.NODE_RECEIPT_MAX_BYTES:
-        return pe.failure("bridge_failed", "Node receipt exceeds 4 MiB.")
-    raise AssertionError("expected over-cap stdout")
-
-
-def test_receipt_over_cap_matches_legacy_execute_message(tmp_path, monkeypatch):
+def test_receipt_over_cap_reports_bridge_failure(tmp_path, monkeypatch):
     script = _write_fake_node(
         tmp_path,
         version="v26.0.0",
@@ -359,12 +290,10 @@ def test_receipt_over_cap_matches_legacy_execute_message(tmp_path, monkeypatch):
         "operation": "trace_summary",
         "input": {"jsonl": ""},
     }
-    legacy = _legacy_execute_over_cap(request, script)
-    assert legacy["error"]["message"] == "Node receipt exceeds 4 MiB."
-    assert pe.execute(request) == legacy
+    assert pe.execute(request) == pe.failure("bridge_failed", "Node receipt exceeds 4 MiB.")
 
 
-def test_normal_run_matches_legacy(tmp_path):
+def test_normal_run_returns_expected_bytes(tmp_path):
     script = _write_fake_node(
         tmp_path,
         version="v26.0.0",
@@ -372,13 +301,8 @@ def test_normal_run_matches_legacy(tmp_path):
     )
     payload = b'{"schema":"lab-execution/1","operation":"trace_summary","input":{"jsonl":""}}'
 
-    def old():
-        return _legacy_portable_node_run(payload, node=script, check=False)
-
-    def new():
-        return pe._portable_node_run(payload, node=script, check=False)
-
-    _assert_same_outcome(old, new)
+    result = pe._portable_node_run(payload, node=script, check=False)
+    assert (result.returncode, result.stdout, result.stderr) == (0, b"ok\n", b"")
 
 
 def test_explicit_missing_node_path_raises_file_not_found(tmp_path):
@@ -386,16 +310,8 @@ def test_explicit_missing_node_path_raises_file_not_found(tmp_path):
     assert not missing.exists()
     payload = b"x"
 
-    def old():
-        return _legacy_portable_node_run(payload, node=missing, check=False)
-
-    def new():
-        return pe._portable_node_run(payload, node=missing, check=False)
-
-    with pytest.raises(FileNotFoundError) as old_exc:
-        old()
     with pytest.raises(FileNotFoundError) as new_exc:
-        new()
+        pe._portable_node_run(payload, node=missing, check=False)
     assert new_exc.value.errno == errno.ENOENT
     assert str(missing) in (new_exc.value.filename or "")
 
@@ -406,21 +322,17 @@ def test_node_not_on_path_raises_runtime_error(monkeypatch):
     monkeypatch.setattr(shutil, "which", lambda name, **kw: None)
     pe._njs_launch_module().clear_probe_cache()
     payload = b"x"
-    with pytest.raises(FileNotFoundError):
-        _legacy_portable_node_run(payload, check=False)
     with pytest.raises(RuntimeError, match=r"Node 26\+.*not found on PATH"):
         pe._portable_node_run(payload, check=False)
 
 
-def test_node_v20_rejected_while_legacy_would_run(tmp_path):
+def test_node_v20_rejected(tmp_path):
     script = _write_fake_node(
         tmp_path,
         version="v20.0.0",
-        on_eval="import sys; sys.stdout.write('legacy\\n')",
+        on_eval="pass",
     )
     payload = b"x"
-    legacy = _legacy_portable_node_run(payload, node=script, check=False)
-    assert legacy.stdout == b"legacy\n"
     with pytest.raises(RuntimeError, match=r"Node 26\+.*found Node 20"):
         pe._portable_node_run(payload, node=script, check=False)
 
@@ -438,7 +350,7 @@ def test_node_v20_on_path_names_found_version(tmp_path, monkeypatch):
         pe._portable_node_run(b"x", check=False)
 
 
-def test_nonzero_exit_matches_legacy(tmp_path):
+def test_nonzero_exit_returns_diagnostic(tmp_path):
     script = _write_fake_node(
         tmp_path,
         version="v26.0.0",
@@ -446,13 +358,8 @@ def test_nonzero_exit_matches_legacy(tmp_path):
     )
     payload = b"x"
 
-    def old():
-        return _legacy_portable_node_run(payload, node=script, check=False)
-
-    def new():
-        return pe._portable_node_run(payload, node=script, check=False)
-
-    _assert_same_outcome(old, new)
+    result = pe._portable_node_run(payload, node=script, check=False)
+    assert (result.returncode, result.stdout, result.stderr) == (3, b"", b"diag\n")
 
 
 def test_nonzero_exit_with_check_raises_called_process_error(tmp_path):
@@ -463,13 +370,11 @@ def test_nonzero_exit_with_check_raises_called_process_error(tmp_path):
     )
     payload = b"x"
 
-    def old():
-        return _legacy_portable_node_run(payload, node=script, check=True)
-
-    def new():
-        return pe._portable_node_run(payload, node=script, check=True)
-
-    _assert_same_outcome(old, new)
+    with pytest.raises(subprocess.CalledProcessError) as exc:
+        pe._portable_node_run(payload, node=script, check=True)
+    assert exc.value.returncode == 3
+    assert exc.value.stdout == b""
+    assert exc.value.stderr == b"diag\n"
 
 
 def test_timeout_cmd_includes_resolved_node(tmp_path, monkeypatch):
@@ -491,7 +396,7 @@ def test_timeout_cmd_includes_resolved_node(tmp_path, monkeypatch):
     assert info.value.cmd == [str(script), str(CORE), "--native-only"]
 
 
-def test_timeout_matches_legacy(monkeypatch, tmp_path):
+def test_timeout_preserves_partial_output(monkeypatch, tmp_path):
     script = _write_fake_node(tmp_path, version="v26.0.0", on_eval="pass")
     cmd = [str(script), str(CORE), "--native-only"]
     timeout = 11.0
@@ -507,29 +412,20 @@ def test_timeout_matches_legacy(monkeypatch, tmp_path):
 
     monkeypatch.setattr(njs_launch, "run", launch_timeout)
 
-    def old():
-        raise subprocess.TimeoutExpired(cmd=cmd, timeout=timeout, output=b"out\r\nline\r", stderr=b"err\r\n")
+    with pytest.raises(subprocess.TimeoutExpired) as exc:
+        pe._portable_node_run(b"x", node=script, timeout=timeout, check=False)
+    assert exc.value.cmd == cmd
+    assert exc.value.timeout == timeout
+    assert exc.value.output == b"out\r\nline\r"
+    assert exc.value.stderr == b"err\r\n"
 
-    def new():
-        return pe._portable_node_run(b"x", node=script, timeout=timeout, check=False)
 
-    _assert_same_outcome(old, new)
-
-
-def test_stdin_closed_nonzero_matches_legacy(tmp_path):
+def test_stdin_closed_nonzero_reports_failure(tmp_path):
     script = _write_fake_node(tmp_path, version="v26.0.0", close_stdin_unread=True)
     payload = _STDIN_CLOSED_PAYLOAD
 
-    def old():
-        return _legacy_portable_node_run(payload, node=script, check=False)
-
-    def new():
-        return pe._portable_node_run(payload, node=script, check=False)
-
-    old_proc = old()
-    new_proc = new()
-    assert _proc_bytes(old_proc) == _proc_bytes(new_proc)
-    assert new_proc.stderr == b"boom\n"
+    result = pe._portable_node_run(payload, node=script, check=False)
+    assert (result.returncode, result.stdout, result.stderr) == (3, b"", b"boom\n")
 
 
 def test_stdin_closed_zero_exit_returns_stdout(tmp_path):
@@ -542,13 +438,8 @@ def test_stdin_closed_zero_exit_returns_stdout(tmp_path):
     )
     payload = _STDIN_CLOSED_PAYLOAD
 
-    def old():
-        return _legacy_portable_node_run(payload, node=script, check=False)
-
-    def new():
-        return pe._portable_node_run(payload, node=script, check=False)
-
-    _assert_same_outcome(old, new)
+    result = pe._portable_node_run(payload, node=script, check=False)
+    assert (result.returncode, result.stdout, result.stderr) == (0, b"done\n", b"")
 
 
 def test_stdin_closed_zero_exit_with_large_input(tmp_path):
@@ -606,9 +497,13 @@ def test_real_node_trace_summary_roundtrip():
         b'{"schema":"lab-execution/1","operation":"trace_summary","input":{"jsonl":'
         b'"{\\"event\\":\\"tools/call\\",\\"outcome\\":\\"success\\"}\\n"}}'
     )
-    legacy = _legacy_portable_node_run(payload, check=False)
-    new = pe._portable_node_run(payload, check=False)
-    assert _proc_bytes(legacy) == _proc_bytes(new)
+    result = pe._portable_node_run(payload, check=False)
+    assert result.returncode == 0
+    assert result.stderr == b""
+    assert json.loads(result.stdout)["metrics"] == {
+        "records": 1, "tool_calls": 1, "success": 1, "empty": 0,
+        "error": 0, "unknown_outcome": 0, "ignored_events": 0,
+    }
 
 
 def test_mutation_timeout_mapping_required(tmp_path, monkeypatch):
@@ -709,7 +604,7 @@ def _assert_mutation_subprocess_guard(
     assert _pytest_on_mutated_portable_execution(replacements, test_name) == 1
 
 
-def test_mutation_subprocess_broken_timeout_fails_parity_test():
+def test_mutation_subprocess_broken_timeout_fails_contract_test():
     _assert_mutation_subprocess_guard(
         [
             (
@@ -717,11 +612,11 @@ def test_mutation_subprocess_broken_timeout_fails_parity_test():
                 '    if False and exc.code == "ELAUNCHFAILURE" and "timed out" in str(exc):',
             )
         ],
-        "test_timeout_matches_legacy",
+        "test_timeout_preserves_partial_output",
     )
 
 
-def test_mutation_subprocess_broken_stdin_zero_fails_parity_test():
+def test_mutation_subprocess_broken_stdin_zero_fails_contract_test():
     _assert_mutation_subprocess_guard(
         [
             (
@@ -741,7 +636,7 @@ def test_mutation_subprocess_broken_over_cap_mapping_fails_execute_test():
                 '        if False and exc.code == "ERESPONSETOOLARGE":',
             )
         ],
-        "test_receipt_over_cap_matches_legacy_execute_message",
+        "test_receipt_over_cap_reports_bridge_failure",
     )
 
 
