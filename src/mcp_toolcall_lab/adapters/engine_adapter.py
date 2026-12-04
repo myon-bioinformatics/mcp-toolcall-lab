@@ -1,4 +1,4 @@
-"""Replay caller-supplied observations with explicit cache/approximation receipts.
+"""Replay caller-supplied observations with explicit exact-cache receipts.
 
 EngineSpec describes an upstream source; it does not initialize or run it.
 The historical DistilledAdapter API stores observations, not distilled weights.
@@ -214,24 +214,19 @@ def execute_via_adapter(
     adapter: DistilledAdapter,
     input_data: dict[str, Any],
     *,
-    on_miss: str = "unsupported",
     max_age_seconds: float | None = None,
 ) -> dict[str, Any]:
-    """Replay a keyed observation, or explicitly opt into a constant approximation.
+    """Replay an exact keyed observation or report a cache miss.
 
-    Result contract 2.0 keeps legacy result keys and cache schema 1.0. Unknown
-    keys no longer silently succeed. ``on_miss="stored_default"`` opts into the
-    historical default fallback, labeled approximation with unmeasured quality.
+    Result contract 2.0 and cache schema 1.0 retain measured lookup receipts.
     ``max_age_seconds`` optionally expires the entire observation snapshot from
-    its UTC/offset-aware created_at, including default approximations.
+    its UTC/offset-aware created_at. No result is substituted for an unknown key.
 
     Inputs are observation selectors, not arbitrary model requests: one nonempty
     string query/position, or {} to select the literal "default" observation.
     Additional fields and ambiguous selectors are unsupported; they must not be
     silently ignored as though they were part of an exact model-result cache.
     """
-    if on_miss not in ("unsupported", "stored_default"):
-        raise ValueError("on_miss must be 'unsupported' or 'stored_default'")
     if max_age_seconds is not None and (
         isinstance(max_age_seconds, bool)
         or not isinstance(max_age_seconds, (int, float))
@@ -290,19 +285,5 @@ def execute_via_adapter(
             status="ok", evaluation=deepcopy(features[key]),
             execution_mode="cached_observation", result_source="evaluation_features",
             cache_hit=True, matched_key=key,
-        )
-    if on_miss == "stored_default" and "default" in features:
-        return finish(
-            status="ok", evaluation=deepcopy(features["default"]),
-            execution_mode="approximation", result_source="evaluation_features.default",
-            matched_key="default",
-            approximation={
-                "method": "stored_default_constant_v1",
-                "limitations": [
-                    "Returns the caller-supplied default unchanged, independent of the input.",
-                    "No model execution, similarity search, or quality validation is performed.",
-                    "Any stored confidence is caller-supplied, not a calibrated probability.",
-                ],
-            },
         )
     return finish(status="cache_miss", error={"code": "cache_miss", "message": "No observation for this selector; no model backend is executed."})
