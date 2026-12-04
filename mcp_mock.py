@@ -127,6 +127,7 @@ class Section:
     title: str
     slug: str
     body: str
+    direct_body: str
     line: int
 
 
@@ -136,7 +137,7 @@ def slugify(title: str) -> str:
 
 
 def parse_sections(markdown: str) -> list[Section]:
-    """Inclusive nested heading bodies from the canonical Markdown splitter."""
+    """Inclusive and direct heading bodies from one canonical Markdown split."""
     md = load_markdown()
     if md is None:
         raise FileNotFoundError("vendor/markdown.py is required to parse sections")
@@ -160,39 +161,9 @@ def parse_sections(markdown: str) -> list[Section]:
             end += 1
         body_lines = "".join(raws[idx:end]).splitlines()
         body = "\n".join(body_lines[1:]).strip()
-        sections.append(Section(level, title, slugify(title), body, starts[idx]))
+        direct_body = "\n".join(raws[idx].splitlines()[1:]).strip()
+        sections.append(Section(level, title, slugify(title), body, direct_body, starts[idx]))
     return sections
-
-
-def own_body(markdown: str, section: Section) -> str:
-    """A heading's own prose, stopping at the next heading of any level.
-
-    ``Section.body`` (from ``parse_sections``) is inclusive of nested child
-    headings, so a caller that wants only the prose directly under one
-    heading -- e.g. an article's overview, sitting between its H1 and the
-    first H2 -- needs this narrower cut instead. Locates the heading by its
-    exact text in the raw Markdown rather than trusting ``section.line``, the
-    same approach ``pixiv_dictionary_tool.fetch_pixiv_dictionary_section``
-    already uses for a selected heading's body.
-    """
-    lines = markdown.splitlines()
-    target = section.title.casefold()
-    start = None
-    for index, line in enumerate(lines):
-        stripped = line.lstrip()
-        if stripped.startswith("#"):
-            title_text = stripped.lstrip("#").strip().rstrip("#").strip()
-            if title_text.casefold() == target:
-                start = index + 1
-                break
-    if start is None:
-        return section.body
-    own: list[str] = []
-    for line in lines[start:]:
-        if line.lstrip().startswith("#"):
-            break
-        own.append(line)
-    return "\n".join(own).strip()
 
 
 def lookup_heading(query: str, sections: list[Section], *, fuzzy: bool = True) -> Section | None:
@@ -1034,12 +1005,7 @@ def fetch_pixiv_dictionary_section(title: str, heading: str = "") -> list[dict[s
     section = lookup_heading(heading, sections, fuzzy=True)
     if section is None:
         return []
-    # parse_sections() may include nested descendants in a parent body. For a
-    # selected heading, own_body() recovers the exact heading from the
-    # normalized Markdown and returns only its own prose up to the next
-    # heading of any level.
-    body = own_body(article.markdown, section)
-    return [{"heading": section.title, "level": str(section.level), "body": body}]
+    return [{"heading": section.title, "level": str(section.level), "body": section.direct_body}]
 
 # --- catalog.py ---
 """Pure-Python mock data used by the FastMCP server and unit tests.

@@ -22,7 +22,7 @@ from mcp_toolcall_lab.catalog import AVAILABLE_TOOLS as AVAILABLE_TOOLS_frontend
 from mcp_toolcall_lab.chat_ui import describe, wait_for_assistant
 from mcp_toolcall_lab.frontends import FRONTENDS, LIBRECHAT, OPENWEBUI, PRODUCT_CLIENTS, REFERENCE_CLIENTS, STUB, catalog, get_frontend
 from mcp_toolcall_lab.markdown_lib import (
-    assert_markdown_provenance, load_markdown, markdown_py_path, own_body, parse_sections as parse_sections_markdown_lib,
+    assert_markdown_provenance, load_markdown, markdown_py_path, parse_sections as parse_sections_markdown_lib,
 )
 from mcp_toolcall_lab.pixiv_dictionary_tool import PixivDictionaryFetchError
 from mcp_toolcall_lab.stub_front import (
@@ -1534,8 +1534,8 @@ def test_parse_sections_sibling_h2_still_stops_at_next_h2() -> None:
     assert sections[1].body == "body b"
 
 
-def test_own_body_excludes_child_heading_prose_that_section_body_includes() -> None:
-    """``own_body`` is the narrower, non-inclusive counterpart to ``Section.body``.
+def test_direct_body_excludes_child_heading_prose_that_section_body_includes() -> None:
+    """``Section.direct_body`` is the narrower counterpart to ``Section.body``.
 
     Added for #60's Pixiv source-extraction "overview" field: a heading with
     no prose of its own before its first child heading -- e.g. ``あらすじ``,
@@ -1547,30 +1547,25 @@ def test_own_body_excludes_child_heading_prose_that_section_body_includes() -> N
 
     lead = by_title["あらすじ"]
     assert lead.body != ""
-    assert own_body(BLEACH_MARKDOWN, lead) == ""
+    assert lead.direct_body == ""
 
     people = by_title["登場人物"]
-    assert own_body(BLEACH_MARKDOWN, people) == "people body"
+    assert people.direct_body == "people body"
 
     root = by_title["BLEACH"]
-    assert own_body(BLEACH_MARKDOWN, root) == ""
+    assert root.direct_body == ""
 
 
-def test_own_body_stops_at_first_child_heading_when_direct_prose_exists() -> None:
+def test_direct_body_stops_at_first_child_heading_when_direct_prose_exists() -> None:
     text = "# Title\ndirect prose\n\n## Child\nchild body\n"
     sections = parse_sections_markdown_lib(text)
     root = next(s for s in sections if s.title == "Title")
-    assert own_body(text, root) == "direct prose"
+    assert root.direct_body == "direct prose"
 
 
-def test_own_body_falls_back_to_section_body_when_heading_line_not_found() -> None:
-    """An out-of-sync ``Section`` whose title has no matching ``#`` line in
-    the given Markdown gets ``section.body`` back, not an empty string or a
-    crash.
-    """
-    sections = parse_sections_markdown_lib(BLEACH_MARKDOWN)
-    lead = next(s for s in sections if s.title == "あらすじ")
-    assert own_body("no headings in this string at all", lead) == lead.body
+def test_direct_body_uses_the_exact_section_not_a_second_title_search() -> None:
+    sections = parse_sections_markdown_lib("# Same\nfirst\n\n# Same\nsecond\n#hashtag\n")
+    assert [s.direct_body for s in sections] == ["first", "second\n#hashtag"]
 
 
 # ═══ · markdown nul ══════════════════════════════════════════════════════════════════════════════════════

@@ -545,7 +545,8 @@ ALL_FIXTURES = [JA_READING_FIXTURE, ASCII_FLAT_FIXTURE, LABELS_FIXTURE]
 
 def test_extraction_reuses_markdown_lib_helpers_not_a_parallel_parser() -> None:
     source = (ROOT / "src" / "mcp_toolcall_lab" / "pixiv_source_extract.py").read_text(encoding="utf-8")
-    assert "from .markdown_lib import load_markdown, own_body, parse_sections" in source
+    assert "from .markdown_lib import load_markdown, parse_sections" in source
+    assert "title_section.direct_body" in source
     assert "html_to_markdown" in source
     assert "class HTMLParser" not in source
     assert "import html.parser" not in source

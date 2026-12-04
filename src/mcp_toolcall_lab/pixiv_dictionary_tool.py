@@ -9,7 +9,7 @@ from __future__ import annotations
 import os, time, urllib.parse, urllib.request
 from collections import OrderedDict; from dataclasses import dataclass; from pathlib import Path; from typing import Any; from urllib.error import HTTPError
 
-from .markdown_lib import Section, load_markdown, lookup_heading, own_body, parse_sections
+from .markdown_lib import Section, load_markdown, lookup_heading, parse_sections
 from .pixiv_markup_normalize import pixiv_to_markdown
 
 PIXIV_ARTICLE = "https://dic.pixiv.net/a/{title}"
@@ -150,9 +150,4 @@ def fetch_pixiv_dictionary_section(title: str, heading: str = "") -> list[dict[s
     section = lookup_heading(heading, sections, fuzzy=True)
     if section is None:
         return []
-    # parse_sections() may include nested descendants in a parent body. For a
-    # selected heading, own_body() recovers the exact heading from the
-    # normalized Markdown and returns only its own prose up to the next
-    # heading of any level.
-    body = own_body(article.markdown, section)
-    return [{"heading": section.title, "level": str(section.level), "body": body}]
+    return [{"heading": section.title, "level": str(section.level), "body": section.direct_body}]

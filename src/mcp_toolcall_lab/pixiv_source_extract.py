@@ -5,7 +5,7 @@ of a Pixiv Encyclopedia source (title, reading, overview, section headings,
 plus two best-effort labeled fields) into a stable structured extract, using
 the *same* vendored ``markdown.py`` heading/section model
 ``pixiv_dictionary_tool.py`` already relies on -- via ``markdown_lib``'s
-``load_markdown()`` / ``parse_sections()`` / ``own_body()`` -- rather than a
+``load_markdown()`` / ``parse_sections()`` and ``Section.direct_body`` -- rather than a
 second parser.
 
 ``parent_article`` and ``english_title`` are recognized only from an
@@ -27,7 +27,7 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass; from typing import Any
 
-from .markdown_lib import load_markdown, own_body, parse_sections
+from .markdown_lib import load_markdown, parse_sections
 
 _READING_RE = re.compile(r"^(.*?)[(（]([^()（）]+)[)）]\s*$")
 _ENGLISH_LABEL_RE = re.compile(r"^(?:english\s*title|english|英語表記)\s*[:：]\s*(.+)$", re.IGNORECASE)
@@ -99,7 +99,7 @@ def extract_pixiv_source(raw_html: str, *, requested_title: str = "") -> PixivSo
 
     if title_section is not None:
         title, reading = _split_reading(title_section.title)
-        overview = own_body(markdown, title_section)
+        overview = title_section.direct_body
     else:
         title, reading = requested_title.strip(), ""
         overview = ""
