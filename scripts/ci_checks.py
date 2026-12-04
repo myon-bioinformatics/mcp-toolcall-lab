@@ -57,10 +57,10 @@ def validate_pages_mcp_url(endpoint: str) -> None:
         raise SystemExit(1)
 
 
-def cmd_public_resolver_compat() -> int:
+def cmd_public_resolver_smoke() -> int:
     path = ROOT / "src" / "mcp_toolcall_lab" / "github_public_resolver.py"
     _run([sys.executable, "-m", "py_compile", str(path)], cwd=ROOT)
-    spec = importlib.util.spec_from_file_location("github_public_resolver_compat", path)
+    spec = importlib.util.spec_from_file_location("github_public_resolver_smoke", path)
     assert spec and spec.loader
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
@@ -422,7 +422,7 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     sub = parser.add_subparsers(dest="command", required=True)
 
-    sub.add_parser("public-resolver-compat", help="Verify github_public_resolver on minimum Python versions.")
+    sub.add_parser("public-resolver-smoke", help="Compile and exercise the standalone public resolver without dependencies.")
     sub.add_parser("check-runtime-requirements", help="Diff uv export output against docker/runtime-requirements.txt.")
 
     rb = sub.add_parser("runtime-build", help="Build pinned Docker runtime image and capture inspect output.")
@@ -473,8 +473,8 @@ def main(argv: list[str] | None = None) -> int:
     sub.add_parser("stub-capture-live", help="Capture live Pixiv screenshots in Chromium and WebKit.")
 
     args = parser.parse_args(argv)
-    if args.command == "public-resolver-compat":
-        return cmd_public_resolver_compat()
+    if args.command == "public-resolver-smoke":
+        return cmd_public_resolver_smoke()
     if args.command == "check-runtime-requirements":
         return cmd_check_runtime_requirements()
     if args.command == "runtime-build":

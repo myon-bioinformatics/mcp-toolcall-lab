@@ -15,7 +15,7 @@ portable runtime with Node **26+**.
   its download catalog; this is not a guarantee of the newest upstream patch.
 - Exact compatibility lanes are **Python 3.12.15 / Node 26.13.1** (minimum) and **Python 3.15 / Node 26.13.1** (latest);
   JSONL archive checks retain **3.12.15 / 3.13.17 / 3.14.9** on all three OSes.
-  The standalone public-resolver Python **3.9/3.10** checks are unchanged.
+  The standalone public resolver is checked with `python -S` in both supported Python test lanes; the former 3.9/3.10 jobs are retired.
 - This floating CI selection is distinct from the immutable image and dependency
   inventory below. All six Python Dockerfiles retain **3.15.1 + digest**.
   Upgrade those pins and run their corresponding checks together.
