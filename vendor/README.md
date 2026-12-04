@@ -45,18 +45,14 @@ actual bundle copies must reject image/hash/run/stage corruptions.
 The current capture lane measures desktop Chromium and mobile WebKit emulation;
 Firefox is not measured. Observations continue to upload under `if: always()`.
 
-# Vendored `pysaiyanweboo.py`
+# PySaiyanWeBoo package dependency
 
-Pinned snapshot of [`myon-bioinformatics/PySaiyanWeBoo`](https://github.com/myon-bioinformatics/PySaiyanWeBoo)'s
-single file `pysaiyanweboo.py` (formerly `web_ui.py`) and its LICENSE (stdlib-only). The Pages `#pokemon`
-panel is web-ui's shared **source panel**: `stub_front.load_pysaiyanweboo()` loads this file
-by path, `source_panel_html(spec)` writes the panel, and `source.js` / `source.css` come
-from the same module. This repo keeps only the JSON spec,
-[`fixtures/pokeapi/pokeapi.spec.json`](../fixtures/pokeapi/pokeapi.spec.json) — see
-[`docs/stub-pages.md`](../docs/stub-pages.md).
-
-Pins and hashes: `vendor.lock.json` entries `vendor/pysaiyanweboo.py` and `vendor/pysaiyanweboo-LICENSE`
-(registered in the parent's `vendor-consumers.json`).
+The Pages build and tests use the same `pysaiyanweboo` package declaration in
+`pyproject.toml`, resolved by `uv.lock`. The build imports the installed package
+through `stub_front.load_pysaiyanweboo()`; the stdlib server uses generated assets
+and does not require the package at runtime. The shared source panel consumes
+[`fixtures/pokeapi/pokeapi.spec.json`](../fixtures/pokeapi/pokeapi.spec.json).
+See [`docs/stub-pages.md`](../docs/stub-pages.md).
 
 # Vendored `vendor_fleet_plan.py`
 
