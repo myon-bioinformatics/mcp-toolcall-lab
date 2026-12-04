@@ -1,12 +1,10 @@
-"""Advertised tool surface must match between package and generated standalone file."""
+"""Check the MCP package's advertised tool schemas."""
 
 from __future__ import annotations
 
-import importlib.util, sys
 from pathlib import Path
 
 from mcp_toolcall_lab.catalog import AVAILABLE_TOOLS, TOOL_DESCRIPTIONS
-from mcp_toolcall_lab.export import render
 from mcp_toolcall_lab.server import create_mcp
 
 
@@ -123,49 +121,20 @@ async def _advertised_specs(mcp) -> list[dict]:
     return advertised_specs_from_list_tools(await mcp.list_tools())
 
 
-def _load_standalone(filename: str = "mcp_mock.py"):
-    path = ROOT / filename
-    module_name = filename.removesuffix(".py") + "_under_test"
-    spec = importlib.util.spec_from_file_location(module_name, path)
-    assert spec is not None and spec.loader is not None
-    module = importlib.util.module_from_spec(spec)
-    # Must be registered before exec_module(): the standalone file inlines
-    # markdown_lib.py's `Section` (a `@dataclass` under this file's own
-    # `from __future__ import annotations`), and dataclass's own ClassVar/
-    # InitVar detection resolves string annotations via
-    # sys.modules[cls.__module__] -- omitting this line makes that lookup
-    # find nothing and crash with "'NoneType' object has no attribute
-    # '__dict__'" the moment any dataclass in the loaded module is touched.
-    sys.modules[module_name] = module
-    spec.loader.exec_module(module)
-    return module
-
-
-def test_standalone_file_is_generated_from_package():
-    standalone = (ROOT / "mcp_mock.py").read_text(encoding="utf-8")
-    assert standalone == render()
-    assert "# --- mock/common.py ---" in standalone
-    assert "from .mock.common" not in standalone
-
-
 def test_product_named_copies_are_retired():
-    assert sorted(path.name for path in ROOT.glob("*mcp_mock.py")) == ["mcp_mock.py"]
+    assert not list(ROOT.glob("*mcp_mock.py"))
 
 
-async def test_package_and_standalone_advertise_the_same_tool_specs():
+async def test_package_advertises_the_expected_tool_specs():
     package_specs = await _advertised_specs(create_mcp())
-    standalone_specs = await _advertised_specs(_load_standalone().mcp)
     assert package_specs == EXPECTED_TOOL_SPECS
-    assert standalone_specs == EXPECTED_TOOL_SPECS
     assert tuple(spec["name"] for spec in package_specs) == tuple(sorted(AVAILABLE_TOOLS))
 
 
 def test_retired_ascii_html_document_adapter_is_absent_in_all_surfaces():
-    """No alternate ASCII->HTML document or fallback remains in MCP mocks."""
+    """Keep the canonical Markdown adapter as the package's document provider."""
     from mcp_toolcall_lab import markdown_lib
 
     for name in ("to_web_ui_v1_html", "load_ascii_artist", "ascii_artist_py_path"):
         assert not hasattr(markdown_lib, name)
-        source = (ROOT / "mcp_mock.py").read_text(encoding="utf-8")
-        assert "def " + name + "(" not in source
     assert callable(markdown_lib.load_markdown)

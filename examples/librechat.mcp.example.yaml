@@ -4,7 +4,7 @@
 # Docs: https://www.librechat.ai/docs/configuration/librechat_yaml/object_structure/mcp_servers
 #
 # Start the mock first (shared generated server):
-#   MCP_HOST=0.0.0.0 python mcp_mock.py
+#   MCP_HOST=0.0.0.0 python -m mcp_toolcall_lab
 #
 # Then point `url` at wherever LibreChat can reach that process (see docs/librechat-mcp-notes.md).
 

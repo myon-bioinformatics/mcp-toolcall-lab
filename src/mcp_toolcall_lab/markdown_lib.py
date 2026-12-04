@@ -13,7 +13,7 @@ def _repo_root() -> Path:
     here = Path(__file__).resolve()
     if here.parent.name == "mcp_toolcall_lab" and here.parent.parent.name == "src":
         return here.parents[2]
-    return here.parent  # generated standalone server beside its vendor directory
+    return here.parent  # installed wheel with packaged vendor files
 
 
 REPO_ROOT = _repo_root()

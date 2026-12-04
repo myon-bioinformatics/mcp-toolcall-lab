@@ -1,7 +1,7 @@
 name: OpenWebUI Docker smoke
 
 # Real Open WebUI + MCP mock + OpenAI mock on one Docker network, then Playwright.
-# MCP: mcp_mock.py. OpenAI: demos/openai_toolcall_mock.py.
+# MCP: python -m mcp_toolcall_lab. OpenAI: demos/openai_toolcall_mock.py.
 # Default `test` workflow stays `pytest -q` only (this module skips without
 # OPEN_WEBUI_BASE_URL). Docker/Playwright live on this dedicated lane.
 on:
@@ -19,17 +19,22 @@ on:
       - "uv.lock"
       - "docker/openwebui-smoke/**"
       - "docker/librechat-smoke/Dockerfile.openai"
-      - "mcp_mock.py"
+      - "docker/Dockerfile.mcp"
+      - "vendor/markdown.py"
+      - "vendor.lock.json"
       - "demos/openai_toolcall_mock.py"
       - "src/mcp_toolcall_lab/chat_ui.py"
       - "src/mcp_toolcall_lab/frontends.py"
       - "src/mcp_toolcall_lab/mcp_http.py"
+      - "src/mcp_toolcall_lab/__main__.py"
       - "src/mcp_toolcall_lab/server.py"
+      - "src/mcp_toolcall_lab/markdown_lib.py"
+      - "src/mcp_toolcall_lab/wikipedia_tool.py"
+      - "src/mcp_toolcall_lab/pixiv*.py"
       - "src/mcp_toolcall_lab/record.py"
       - "src/mcp_toolcall_lab/catalog.py"
       - "src/mcp_toolcall_lab/antipatterns.py"
       - "src/mcp_toolcall_lab/trace_probe.py"
-      - "src/mcp_toolcall_lab/export.py"
       - "src/mcp_toolcall_lab/mock/**"
       - "src/mcp_toolcall_lab/docker_logs.py"
       - "tests/real_chat_ui/test_openwebui_docker.py"

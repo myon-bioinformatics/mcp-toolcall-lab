@@ -1,4 +1,4 @@
-# Streamable HTTP MCP mock. Same compose network as LibreChat (service name: mcp-mock).
+# Shared Streamable HTTP MCP server. Compose service name: mcp-mock.
 FROM python:3.15.1-slim-trixie@sha256:08275f764e022331c6d3e3ca55d8cce01fa4684b02111adf0445d71806fe7941
 # Ordinary signed Debian security update; no custom CA trust overrides.
 RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates=20250419+deb13u1 \
@@ -14,9 +14,11 @@ COPY docker/runtime-requirements.txt /tmp/runtime-requirements.txt
 RUN python -m pip install --no-cache-dir --require-hashes --no-deps --no-build-isolation -r /tmp/runtime-requirements.txt \
     && python -m pip check \
     && rm /tmp/runtime-requirements.txt
-COPY mcp_mock.py /app/mcp_mock.py
+COPY src/mcp_toolcall_lab /app/src/mcp_toolcall_lab
+COPY vendor.lock.json /app/vendor.lock.json
 COPY vendor/markdown.py vendor/markdown-LICENSE /app/vendor/
+ENV PYTHONPATH=/app/src
 ENV MCP_HOST=0.0.0.0
 ENV MCP_PORT=8000
 EXPOSE 8000
-CMD ["python", "mcp_mock.py"]
+CMD ["python", "-m", "mcp_toolcall_lab"]

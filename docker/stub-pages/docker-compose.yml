@@ -24,7 +24,7 @@ services:
   mcp-mock:
     build:
       context: ../..
-      dockerfile: docker/librechat-smoke/Dockerfile.mcp
+      dockerfile: docker/Dockerfile.mcp
     environment:
       MCP_HOST: "0.0.0.0"
       MCP_PORT: "8000"

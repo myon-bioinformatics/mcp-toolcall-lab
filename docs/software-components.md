@@ -89,9 +89,7 @@ images, a live deployment or user host as remediated by this change.
 
 ## Verification and operational limits
 
-The following workflow policy is current as of **2026-10-31**.
-
-Automatic `component-runtime.yml` PR checks rebuild **five non-model images**
+Automatic `component-runtime.yml` PR checks rebuild the non-model images
 with `--pull --no-cache`, check the lock export, and record versions plus live
 TLS receipts from the actual containers. They test the Python system store,
 certifi, pip's vendored/mixed store and the installed MCP client's HTTPX2 factory
@@ -100,12 +98,9 @@ See [runtime-trust.md](runtime-trust.md) for exact pass/failure semantics.
 Timeouts, blocked probes and missing required clients are not evidence of
 distrust. A metadata-only receipt is not a security pass.
 
-The sixth, portable-build image generates real model output, so no workflow
-builds it: the manual-only `portable-live` job was removed on 2026-11-23. Build
-it locally as described in [portable-execution.md](portable-execution.md).
-No workflow publishes Pages: the manual-only `pages.yml` was removed on
-2026-11-13. Ordinary PRs and pushes do not regenerate or replace the published
-Pages content. Adopting floating CI versions does not itself authorize a model run.
+Build the model-backed portable image locally as described in
+[portable-execution.md](portable-execution.md). The Pages workflow builds the
+usage guide and verifies the static tools that the portfolio publishes.
 
 Core compatibility/latest tests, Galleria, the browser-protocol lane and existing
 LibreChat/Open WebUI/stub mock-backed smokes remain automatic. The October 24

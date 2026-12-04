@@ -522,7 +522,7 @@ def test_component_runtime_trust_cli_preserves_matrix_flags(monkeypatch):
     runtime = workflow["jobs"]["runtime"]
     step = next(step for step in runtime["steps"]
                 if step.get("name") == "Verify actual container trust and installed component versions")
-    expected = {"librechat-mcp": True, "openwebui-mcp": True,
+    expected = {"mcp-server": True,
                 "openai-mock": False, "stub-cpu": False, "stub-front": False}
     assert {entry["name"] for entry in runtime["strategy"]["matrix"]["include"]} == set(expected)
     for entry in runtime["strategy"]["matrix"]["include"]:

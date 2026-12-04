@@ -38,8 +38,6 @@ class RunningServer:
 
 @contextmanager
 def running_mcp_server(
-    *,
-    server_args: tuple[str, ...] = ("mcp_mock.py",),
     **extra_env: str,
 ) -> Iterator[RunningServer]:
     port = _free_port()
@@ -54,7 +52,7 @@ def running_mcp_server(
     python = env.get("MCP_SERVER_PYTHON", sys.executable)
     with stderr_path.open("w", encoding="utf-8") as stderr_file:
         process = subprocess.Popen(
-            [python, *server_args],
+            [python, "-m", "mcp_toolcall_lab"],
             cwd=ROOT,
             env=env,
             stdout=subprocess.DEVNULL,
@@ -112,14 +110,6 @@ async def test_initialize_list_and_call_via_streamable_http(mcp_url: str):
         result = await session.call_tool("find_municipalities", {"query": "Exampleville"})
         assert not result.is_error
         assert "Exampleville" in result.content[0].text
-
-
-@pytest.mark.integration
-async def test_package_module_advertises_the_same_tool_specs_over_http():
-    with running_mcp_server(server_args=("-m", "mcp_toolcall_lab")) as server:
-        async for session in _session(server.url):
-            tools = await session.list_tools()
-            assert advertised_specs_from_list_tools(tools.tools) == EXPECTED_TOOL_SPECS
 
 
 @pytest.mark.integration

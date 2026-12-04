@@ -14,14 +14,14 @@ and `open-webui/open-webui` (`utils/mcp/client.py` uses the MCP SDK
 GitHub Pages does **not** host this stack. Pages stays a static report.
 The live Open WebUI + mock network exists only while Docker / Actions runs.
 
-## `mcp_mock.py`
+## Start the shared MCP server
 
-`python -m mcp_toolcall_lab.export` generates one shared standalone server,
-[`mcp_mock.py`](../mcp_mock.py), from `src/mcp_toolcall_lab/`. Both chat
-clients connect to this same Streamable HTTP endpoint.
+From the repository checkout, install the package and run its Streamable HTTP
+server. The LibreChat and Open WebUI Docker stacks use the same
+[Dockerfile](../docker/Dockerfile.mcp).
 
 ```bash
-python mcp_mock.py
+uv run --locked python -m mcp_toolcall_lab
 ```
 
 Do not add a second MCP protocol, a custom envelope, or a decision-trace
@@ -35,7 +35,7 @@ are the source of truth.
 `docker/openwebui-smoke/` runs **real Open WebUI** (published image) on the
 same compose network (`mcp-toolcall-lab-openwebui`) as:
 
-1. `mcp-mock` — this repo's Streamable HTTP MCP server (`mcp_mock.py`)
+1. `mcp-mock` — this repo's Streamable HTTP MCP server (`python -m mcp_toolcall_lab`)
 2. `openai-mock` — `demos/openai_toolcall_mock.py`, a stdlib OpenAI-compatible
    server that emits `tool_calls` for Exampleville / municipalities (Open WebUI
    prefixes MCP tools as `{info.id}_{tool}` on the OpenAI wire, e.g.
