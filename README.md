@@ -60,13 +60,12 @@ package or reading a source specification is not evidence that a real model ran.
   `DistilledAdapter` is the current artifact/API name, not proof of learned-model
   distillation, a LoRA/PEFT adapter, or a portable replacement for an upstream model.
 
-The engine-cache API has limitations that matter when interpreting a result:
-`execute_via_adapter()` selects a stored key, then a `default`, then a fixed
-fallback evaluation. An unknown input can therefore return `status: "ok"`
-without real evaluation. `device_used` copies the specification's declared
-requirement; it does not measure an inference device. `runtime_bounds` are stored
-metadata, not enforced resource limits. SHA-256 checks consistency, not producer
-authenticity. Do not use those fields as a real-inference receipt.
+The engine-cache API performs only an exact stored-key lookup.
+`execute_via_adapter()` returns `cache_miss` for an unknown selector, even when
+a default observation exists. A literal default selector is itself an observation.
+`device_used` is unknown; `device_requirement` records the upstream declaration.
+`runtime_bounds` are metadata, not enforced limits. SHA-256 checks consistency,
+not producer authenticity. No inference is performed.
 
 The planned contract in [#147](https://github.com/myon-bioinformatics/mcp-toolcall-lab/issues/147)
 separates cached observations, actual model inference, and approximation/retrieval;
