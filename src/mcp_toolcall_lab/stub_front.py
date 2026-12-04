@@ -1356,7 +1356,7 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="python -m mcp_toolcall_lab.stub_front")
     sub = parser.add_subparsers(dest="cmd")
     turn = sub.add_parser("turn", help="one heading/MCP turn as JSON (no server)")
-    turn.add_argument("--heading", "--prompt", dest="prompt", default="", required=True)
+    turn.add_argument("--heading", dest="prompt", default="", required=True)
     turn.add_argument("--chat-id", default="")
     turn.add_argument("--corpus", default=str(DEFAULT_CORPUS))
     turn.add_argument("--mcp", default=os.environ.get("STUB_MCP_URL", ""))
