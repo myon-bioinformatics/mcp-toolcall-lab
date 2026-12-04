@@ -74,9 +74,6 @@ packages = ["src/mcp_toolcall_lab"]
 
 [tool.pytest.ini_options]
 asyncio_mode = "auto"
-filterwarnings = [
-    "ignore:Use `streamable_http_client` instead.:DeprecationWarning",
-]
 markers = [
     "integration: starts a local Streamable HTTP MCP server",
     "real_chat_ui: needs LibreChat or Open WebUI Docker + Playwright (skipped unless LIBRECHAT_BASE_URL or OPEN_WEBUI_BASE_URL is set)",
