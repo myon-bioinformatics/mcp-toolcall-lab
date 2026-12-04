@@ -31,7 +31,7 @@ from mcp_toolcall_lab.stub_front import (
     PAGES_HASH_JS_SOURCE, PAGES_PIXIV_JS_NAME, PAGES_PIXIV_JS_SOURCE, PAGES_SUMMARY_KEYS, PAGES_WIKI_BROWSER_NOTE, PAGES_WIKI_JS_NAME,
     PAGES_WIKI_JS_SOURCE, PAGES_WIKI_SERVE, PIXIV_LOCAL_SERVE, SOURCE_JS_NAME, STUB_DEMO_DATA_NAME, STUB_DEMO_JS_NAME, STUB_DEMO_JS_SOURCE,
     StubState, TERMINAL_CSS_NAME, TERMINAL_CSS_SOURCE, _assistant_html, classify_prompt, collect_revision, load_corpus,
-    load_pysaiyanweboo, lookup_heading, main, make_handler, pages_summary, parse_sections, pixiv_page_response, pokemon_spec, render_pixiv_page,
+    load_pysaiyanweboo, lookup_heading, main, make_handler, pages_summary, parse_sections, pixiv_page_response, pokemon_spec,
     render_rows, render_wiki_page, reply, write_pages, write_stub_demo_page,
 )
 
@@ -215,7 +215,8 @@ def test_single_css_contract_across_pages_wiki_and_pixiv(tmp_path: Path) -> None
     assert TERMINAL_CSS_SOURCE.is_file()
     pages_html = write_pages(tmp_path / "site", revision=_FAKE_REVISION).read_text(encoding="utf-8")
     wiki_html = render_wiki_page()
-    pixiv_html = render_pixiv_page()
+    status, pixiv_html, headers = pixiv_page_response()
+    assert status == 200 and headers['X-Pixiv-Cache'] == 'unknown'
     for html in (pages_html, wiki_html, pixiv_html):
         assert "cdn.jsdelivr.net" not in html and "<link" in html
         assert html.count('data-ui-theme="terminal"') == 1
@@ -452,24 +453,6 @@ def test_pixiv_pages_panel_never_regresses_to_localhost_dead_end(tmp_path: Path)
     )
 
 
-def test_render_pixiv_page_outputs_catalog_result(monkeypatch) -> None:
-    monkeypatch.setattr(
-        "mcp_toolcall_lab.stub_front.dispatch_tool",
-        lambda name, arguments: {
-            "canonical_title": arguments["title"],
-            "markdown": "# sample\\nbody",
-            "headings": ["sample"],
-            "source_url": "https://dic.pixiv.net/a/sample",
-        },
-    )
-    html = render_pixiv_page(title="sample")
-    assert 'data-testid="pixiv-result"' in html
-    assert 'class="ui-output"' in html
-    assert "canonical_title" in html
-    assert "# sample" in html
-    assert f'href="/{TERMINAL_CSS_NAME}"' in html
-
-
 def test_local_wiki_uses_terminal_stylesheet() -> None:
     html = render_wiki_page()
     assert f'href="/{TERMINAL_CSS_NAME}"' in html
@@ -481,8 +464,8 @@ def test_pixiv_page_response_success_reports_cache_status(monkeypatch) -> None:
         "mcp_toolcall_lab.stub_front.dispatch_tool",
         lambda name, arguments: {
             "canonical_title": arguments["title"],
-            "markdown": "# sample",
-            "headings": [],
+            "markdown": "# sample\nbody",
+            "headings": ["sample"],
             "source_url": "https://dic.pixiv.net/a/sample",
             "cache": "miss",
         },
@@ -492,6 +475,10 @@ def test_pixiv_page_response_success_reports_cache_status(monkeypatch) -> None:
     assert headers["X-Pixiv-Cache"] == "miss"
     assert "X-Pixiv-Stage" not in headers
     assert 'data-testid="pixiv-result"' in body
+    assert 'class="ui-output"' in body
+    assert "canonical_title" in body
+    assert "# sample" in body
+    assert f'href="/{TERMINAL_CSS_NAME}"' in body
 
 
 def test_pixiv_page_response_maps_upstream_http_403_to_bad_gateway(monkeypatch) -> None:

@@ -1040,10 +1040,8 @@ def _pixiv_page_html(*, title: str, error: str, stage: str, payload: str) -> str
 def pixiv_page_response(*, title: str = "") -> tuple[int, str, dict[str, str]]:
     """Server-rendered Pixiv Encyclopedia page plus the real fetch status/headers.
 
-    A caller that only wants the HTML (the pre-existing ``render_pixiv_page``
-    contract) can ignore the status/headers; ``/pixiv`` uses all three so a
-    blocked or rate-limited upstream is visible on the wire instead of being
-    silently flattened into an HTTP 200.
+    ``/pixiv`` uses all three fields so blocked or rate-limited upstream
+    responses remain visible on the wire instead of becoming HTTP 200.
     """
     title = title.strip()
     error = ""
@@ -1085,11 +1083,6 @@ def _pixiv_error_from_body(body: str) -> str | None:
     match = re.search(r'data-testid="pixiv-error"[^>]*>([^<]*)</p>', body)
     return html.unescape(match.group(1)) if match else None
 
-
-def render_pixiv_page(*, title: str = "") -> str:
-    """Compatibility wrapper over ``pixiv_page_response()`` -- HTML only."""
-    _, body, _ = pixiv_page_response(title=title)
-    return body
 
 def render_wiki_page(
     *,
