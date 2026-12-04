@@ -445,13 +445,15 @@ def test_python_junit_workflow_keeps_failed_producer_visible():
     assert "name: junit-python-${{ matrix.python-version }}-node-${{ matrix.node-version }}" in producer
     assert "path: reports/pytest.xml" in producer
     assert "if-no-files-found: error" in producer
-    assert "needs: [changes, vendor-locked, test, public-resolver-compat, python-result-parity, actionlint]" in collector
+    assert "needs: [changes, vendor-locked, test, public-resolver-compat, python-result-parity, actionlint, follow-main]" in collector
     assert "if: ${{ !cancelled() && ((github.event_name != 'schedule' && needs.changes.outputs.product_changed == 'true') || contains(needs.*.result, 'failure')) }}" in collector
     assert "producer-failed: ${{ contains(needs.*.result, 'failure') }}" in collector
     assert yaml.safe_load(workflow)["jobs"]["failure-identity"]["permissions"] == {"contents": "read", "actions": "read"}
     assert "reusable-junit-identity.yml@main" in collector
     assert "commit-sha: ${{ github.event.pull_request.head.sha || github.sha }}" in collector
-    assert 'expected-reports: \'["junit-python-3.12.15-node-26.13.1/pytest.xml", "junit-python-3.15-node-26.13.1/pytest.xml"]\'' in collector
+    inputs = yaml.safe_load(workflow)["jobs"]["failure-identity"]["with"]
+    assert inputs["log-only"] == "${{ github.event_name == 'schedule' }}"
+    assert inputs["expected-reports"] == "${{ github.event_name == 'schedule' && '[]' || '[\"junit-python-3.12.15-node-26.13.1/pytest.xml\", \"junit-python-3.15-node-26.13.1/pytest.xml\"]' }}"
     assert "artifact-pattern: junit-python-*-node-*" in collector
     assert "actions: read" in collector
     assert "pages:" not in collector
