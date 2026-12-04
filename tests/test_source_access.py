@@ -1627,3 +1627,20 @@ def test_inprocess_nli_only_fills_a_keyword_miss(page_session):
     scores["oembed"] = 0.9
     assert session.ask("ピカチュウのタイプは？", nli_scores=scores)["offered"] == []
     assert session.ask("ポケモンのタイプ", nli_scores=scores)["prob_source"] == "keyword"
+
+
+def test_keyless_markdown_requires_the_provider_and_loads_it_once(monkeypatch, keyless_module):
+    keyless = keyless_module
+    provider = keyless.load_markdown()
+    assert provider is not None
+    calls = []
+    def load():
+        calls.append(True)
+        return provider
+    monkeypatch.setattr(keyless, "load_markdown", load)
+    record = {"items": [{"id": "Q42", "url": "https://www.wikidata.org/wiki/Q42", "label": "Douglas Adams", "description": "author"}]}
+    assert "Douglas Adams" in keyless.markdown("search_wikidata", record)
+    assert len(calls) == 1
+    monkeypatch.setattr(keyless, "load_markdown", lambda: None)
+    with pytest.raises(FileNotFoundError, match="vendor/markdown.py"):
+        keyless.markdown("search_wikidata", record)

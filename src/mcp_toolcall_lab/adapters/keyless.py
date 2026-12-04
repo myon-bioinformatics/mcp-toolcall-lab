@@ -130,33 +130,34 @@ def github_repo(args: dict, get: Callable[[str], str]) -> dict:
             'license': (data.get('license') or {}).get('spdx_id'), 'pushed_at': data.get('pushed_at')}
 
 
-def _table(head: list[str], rows: list[list]) -> str:
+def _table(md, head: list[str], rows: list[list]) -> str:
     """A table from the vendored markdown.py (the one-parser rule of ``wikipedia_tool`` and ``pokeapi``); 0 件 for no rows."""
     if not rows:
         return '0 件'
-    return load_markdown().table(head, [[' '.join(str('—' if v is None else v).split()) for v in row] for row in rows]).strip()
+    return md.table(head, [[' '.join(str('—' if v is None else v).split()) for v in row] for row in rows]).strip()
 
 
 def markdown(name: str, r: dict) -> str:
-    """The record of tool ``name`` to read: a heading with its link, then a table (the record as JSON without markdown.py)."""
-    if load_markdown() is None:
-        return json.dumps(r, ensure_ascii=False)
+    """Render the record with the canonical vendored Markdown writer."""
+    md = load_markdown()
+    if md is None:
+        raise FileNotFoundError("vendor/markdown.py is required to render public API records")
     if name == 'fetch_oembed':
         author = f'[{r["author_name"]}]({r["author_url"]})' if r['author_url'] else r['author_name']
         return (f'### 🔗 [{r["title"] or r["url"]}]({r["url"]}) — {r["provider"]}\n\n'
-                + _table(['種類', '作者', 'サムネ', '大きさ'], [[r['type'], author, r['thumbnail_url'],
+                + _table(md, ['種類', '作者', 'サムネ', '大きさ'], [[r['type'], author, r['thumbnail_url'],
                                                              f'{r["width"]}×{r["height"]}' if r['width'] else None]]))
     if name == 'search_wikidata':
-        return _table(['ID', 'ラベル', '説明'], [[f'[{i["id"]}]({i["url"]})', i['label'], i['description']] for i in r['items']])
+        return _table(md, ['ID', 'ラベル', '説明'], [[f'[{i["id"]}]({i["url"]})', i['label'], i['description']] for i in r['items']])
     if name == 'fetch_wikidata_entity':
         return (f'### 🕸️ [{r["label"] or r["id"]}]({r["url"]}) {r["description"]}\n\n'
-                + _table(['関係', '相手'], [[rel, ' · '.join(f'{x["label"]} ({x["id"]})' for x in r[key]) or '—']
+                + _table(md, ['関係', '相手'], [[rel, ' · '.join(f'{x["label"]} ({x["id"]})' for x in r[key]) or '—']
                                           for rel, key in (('P31 instance of', 'instance_of'), ('P279 subclass of', 'subclass_of'))]))
     if name == 'search_uniprot':
-        return _table(['アクセッション', 'タンパク質', '生物種', '遺伝子', '長さ'], [
+        return _table(md, ['アクセッション', 'タンパク質', '生物種', '遺伝子', '長さ'], [
             [f'[{e["accession"]}]({e["url"]})', e['protein'], e['organism'], ', '.join(e['genes']), e['length']] for e in r['entries']])
     return (f'### 🐙 [{r["repo"]}]({r["url"]}) {r["description"]}\n\n'
-            + _table(['言語', '⭐', '🍴', 'issue', 'license', 'push'],
+            + _table(md, ['言語', '⭐', '🍴', 'issue', 'license', 'push'],
                      [[r['language'], r['stars'], r['forks'], r['open_issues'], r['license'], (r['pushed_at'] or '')[:10]]]))
 
 

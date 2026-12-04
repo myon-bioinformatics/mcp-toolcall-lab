@@ -13,24 +13,27 @@ import urllib.error
 import urllib.request
 from io import BytesIO
 from pathlib import Path
+from runpy import run_path
 from urllib.error import HTTPError
 
 ROOT = Path(__file__).resolve().parents[1]
+_cli_args = run_path(str(ROOT / "vendor/cli_args.py"))
 PNG_MAGIC = b"\x89PNG\r\n\x1a\n"
 PIXIV_URL = "http://127.0.0.1:8765/pixiv?title=NARUTO"
 
 
-def _run(cmd: list[str], *, cwd: Path | None = None, env: dict[str, str] | None = None,
-         check: bool = True, capture: bool = False) -> subprocess.CompletedProcess[str]:
-    merged = {**os.environ, **(env or {})}
-    return subprocess.run(
-        cmd,
-        cwd=str(cwd) if cwd else None,
-        env=merged,
-        text=True,
-        capture_output=capture,
-        check=check,
+def _run_checked(cmd: list[str], *, cwd: Path | None = None, env: dict[str, str] | None = None,
+                 check: bool = True, capture: bool = False):
+    """Retain CI's checked or explicitly observed exit policy, not a second runner."""
+    result = _cli_args["run_command"](
+        _cli_args["Command"](cmd), cwd=cwd, env=_cli_args["build_env"](env), capture=capture,
     )
+    if check and result.returncode != 0:
+        raise subprocess.CalledProcessError(
+            result.returncode if result.returncode is not None else 1,
+            cmd, output=result.stdout, stderr=result.stderr,
+        )
+    return result
 
 
 def _append_file(env_name: str, text: str) -> None:
@@ -59,7 +62,7 @@ def validate_pages_mcp_url(endpoint: str) -> None:
 
 def cmd_public_resolver_smoke() -> int:
     path = ROOT / "src" / "mcp_toolcall_lab" / "github_public_resolver.py"
-    _run([sys.executable, "-m", "py_compile", str(path)], cwd=ROOT)
+    _run_checked([sys.executable, "-m", "py_compile", str(path)], cwd=ROOT)
     spec = importlib.util.spec_from_file_location("github_public_resolver_smoke", path)
     assert spec and spec.loader
     module = importlib.util.module_from_spec(spec)
@@ -94,11 +97,11 @@ def cmd_public_resolver_smoke() -> int:
 
 def cmd_check_runtime_requirements() -> int:
     with tempfile.NamedTemporaryFile(prefix="runtime-requirements-", suffix=".txt") as tmp:
-        _run([
+        _run_checked([
             "uv", "export", "--locked", "--no-dev", "--no-emit-project",
             "--no-header", "--no-annotate", "--format", "requirements-txt", "-o", tmp.name,
         ], cwd=ROOT)
-        _run(["diff", "-u", "docker/runtime-requirements.txt", tmp.name], cwd=ROOT)
+        _run_checked(["diff", "-u", "docker/runtime-requirements.txt", tmp.name], cwd=ROOT)
     return 0
 
 
@@ -113,10 +116,10 @@ def cmd_runtime_build(*, name: str, dockerfile: str, target: str, source_sha: st
         "--build-arg", f"BUILD_ATTEMPT={os.environ.get('GITHUB_RUN_ATTEMPT', '')}",
         "--tag", image, ".",
     ])
-    _run(cmd, cwd=ROOT)
+    _run_checked(cmd, cwd=ROOT)
     out_dir = ROOT / "test-results"
     out_dir.mkdir(parents=True, exist_ok=True)
-    inspect_out = _run(["docker", "image", "inspect", image], cwd=ROOT, capture=True).stdout
+    inspect_out = _run_checked(["docker", "image", "inspect", image], cwd=ROOT, capture=True).stdout
     (out_dir / "image-inspect.json").write_text(inspect_out, encoding="utf-8")
     return 0
 
@@ -124,7 +127,7 @@ def cmd_runtime_build(*, name: str, dockerfile: str, target: str, source_sha: st
 def cmd_runtime_trust(*, name: str, trust_args: str) -> int:
     image = f"mcp-lab-{name}"
     extra = shlex.split(trust_args) if trust_args else []
-    _run([
+    _run_checked([
         "docker", "run", "--rm",
         "--mount", f"type=bind,source={ROOT / 'scripts' / 'check_runtime_trust.py'},target=/check_runtime_trust.py,readonly",
         "--mount", f"type=bind,source={ROOT / 'test-results'},target=/evidence",
@@ -160,12 +163,12 @@ def cmd_docker_smoke_up(*, compose: str, overlay: str, build_mode: str, clean_st
         base.extend(shlex.split(overlay))
     if build_mode == "parallel":
         pull_proc = subprocess.Popen([*base, "pull", "--quiet", "--ignore-buildable"], cwd=str(ROOT))
-        _run([*base, "build", "--quiet"], cwd=ROOT)
+        _run_checked([*base, "build", "--quiet"], cwd=ROOT)
         if pull_proc.wait() != 0:
             raise SystemExit(pull_proc.returncode)
-        _run([*base, "up", "-d", "--no-build"], cwd=ROOT)
+        _run_checked([*base, "up", "-d", "--no-build"], cwd=ROOT)
     else:
-        _run([*base, "up", "--build", "-d"], cwd=ROOT)
+        _run_checked([*base, "up", "--build", "-d"], cwd=ROOT)
     return 0
 
 
@@ -185,15 +188,15 @@ def cmd_wait_health(*, urls: list[str], attempts: int, sleep_seconds: float) -> 
             return 0
         time.sleep(sleep_seconds)
     for url in urls:
-        _run(["curl", "-sf", url], cwd=ROOT)
+        _run_checked(["curl", "-sf", url], cwd=ROOT)
     return 1
 
 
 def cmd_docker_logs(*, compose: str, use_browser_extra: bool) -> int:
     prefix = ["uv", "run", "--locked", "--extra", "test", "--extra", "browser-test", "python"] if use_browser_extra else [_python_in_env()]
     env = {} if use_browser_extra else {"PYTHONPATH": str(ROOT / "src")}
-    _run([*prefix, "-m", "mcp_toolcall_lab.docker_logs", "capture", "--compose", compose, "--out", "test-results/docker-logs"], cwd=ROOT, env=env)
-    _run([*prefix, "-m", "mcp_toolcall_lab.docker_logs", "timeline", "--dir", "test-results", "--out", "test-results/timeline.jsonl"], cwd=ROOT, env=env)
+    _run_checked([*prefix, "-m", "mcp_toolcall_lab.docker_logs", "capture", "--compose", compose, "--out", "test-results/docker-logs"], cwd=ROOT, env=env)
+    _run_checked([*prefix, "-m", "mcp_toolcall_lab.docker_logs", "timeline", "--dir", "test-results", "--out", "test-results/timeline.jsonl"], cwd=ROOT, env=env)
     return 0
 
 
@@ -203,7 +206,7 @@ def cmd_docker_dump_logs(*, compose_dir: str, services: list[str]) -> int:
     groups.extend((svc, ["docker", "compose", "logs", "--no-color", svc]) for svc in services)
     for title, cmd in groups:
         print(f"::group::{title}", flush=True)
-        _run(cmd, cwd=cwd, check=False)
+        _run_checked(cmd, cwd=cwd, check=False)
         print("::endgroup::", flush=True)
     return 0
 
@@ -213,7 +216,7 @@ def cmd_docker_smoke_down(*, compose: str, overlay: str) -> int:
     if overlay:
         cmd.extend(shlex.split(overlay))
     cmd.extend(["down", "-v"])
-    _run(cmd, cwd=ROOT)
+    _run_checked(cmd, cwd=ROOT)
     return 0
 
 
@@ -233,11 +236,11 @@ def cmd_stub_build_pages(*, endpoint: str) -> int:
     validate_pages_mcp_url(endpoint)
     py = _python_in_env()
     env = {"PYTHONPATH": str(ROOT / "src")}
-    _run([
+    _run_checked([
         py, "-m", "mcp_toolcall_lab.stub_front", "pages", "--out", "_site",
         "--last-run", "test-results/last-run.json", "--observations", "test-results/antipatterns.jsonl",
     ], cwd=ROOT, env=env)
-    _run([py, "-m", "mcp_toolcall_lab.mcp_toolcall_lab_repository_diagnostics", "_site"], cwd=ROOT, env=env)
+    _run_checked([py, "-m", "mcp_toolcall_lab.mcp_toolcall_lab_repository_diagnostics", "_site"], cwd=ROOT, env=env)
     return 0
 
 
@@ -258,10 +261,10 @@ def cmd_stub_capture_static() -> int:
     )
     try:
         cmd_wait_health(urls=["http://127.0.0.1:4173/"], attempts=20, sleep_seconds=1.0)
-        _run(["npx", "--yes", "playwright@1.64.1", "install", "--with-deps", "--only-shell", "chromium", "webkit"], cwd=ROOT)
-        _run(["npx", "--yes", "playwright@1.64.1", "screenshot", "--browser=chromium", "--device=Desktop Chrome",
+        _run_checked(["npx", "--yes", "playwright@1.64.1", "install", "--with-deps", "--only-shell", "chromium", "webkit"], cwd=ROOT)
+        _run_checked(["npx", "--yes", "playwright@1.64.1", "screenshot", "--browser=chromium", "--device=Desktop Chrome",
               "--full-page", "http://127.0.0.1:4173/#pixiv", "test-results/pixiv-pages-desktop.png"], cwd=ROOT)
-        _run(["npx", "--yes", "playwright@1.64.1", "screenshot", "--browser=chromium", "--device=Desktop Chrome",
+        _run_checked(["npx", "--yes", "playwright@1.64.1", "screenshot", "--browser=chromium", "--device=Desktop Chrome",
               "--full-page", "http://127.0.0.1:4173/#diagnostics", "test-results/repository-diagnostics-desktop.png"], cwd=ROOT)
         with open(results / "pixiv-pages-webkit.log", "w", encoding="utf-8") as wlog:
             proc = subprocess.run([
@@ -320,7 +323,7 @@ def _fail_live(reason: str, message: str, *, curl_status: int, http_status: str,
         f"- stage: {stage or 'none'}\n"
         f"- upstream: {upstream or 'none'}\n",
     )
-    _run(["docker", "compose", "-f", "docker/stub-pages/docker-compose.yml", "logs", "--tail=200", "stub-front"],
+    _run_checked(["docker", "compose", "-f", "docker/stub-pages/docker-compose.yml", "logs", "--tail=200", "stub-front"],
          cwd=ROOT, check=False)
     raise SystemExit(1)
 
@@ -339,7 +342,7 @@ def cmd_stub_pixiv_live() -> int:
     cache = ""
     for attempt in (1, 2, 3):
         print(f"Pixiv live fetch attempt {attempt}/3: {PIXIV_URL}")
-        proc = _run([
+        proc = _run_checked([
             "curl", "--silent", "--show-error", "--max-time", "30",
             "--dump-header", str(headers_path), "--output", str(html_path),
             "--write-out", "%{http_code}", PIXIV_URL,
@@ -353,7 +356,7 @@ def cmd_stub_pixiv_live() -> int:
         classification = _classify_pixiv(curl_status, http_status, stage, upstream)
         print(f"curl exit status: {curl_status}; HTTP status: {http_status}; stage: {stage or 'none'}; upstream: {upstream or 'none'}")
         print(f"classification: {classification}")
-        logs_proc = _run([
+        logs_proc = _run_checked([
             "docker", "compose", "-f", "docker/stub-pages/docker-compose.yml",
             "logs", "--tail=200", "stub-front",
         ], cwd=ROOT, check=False, capture=True)
@@ -405,7 +408,7 @@ def cmd_stub_pixiv_live() -> int:
 def cmd_stub_capture_live() -> int:
     results = ROOT / "test-results"
     results.mkdir(parents=True, exist_ok=True)
-    _run(["npx", "--yes", "playwright@1.64.1", "screenshot", "--browser=chromium", "--device=Desktop Chrome",
+    _run_checked(["npx", "--yes", "playwright@1.64.1", "screenshot", "--browser=chromium", "--device=Desktop Chrome",
           "--full-page", PIXIV_URL, "test-results/pixiv-live-desktop.png"], cwd=ROOT)
     with open(results / "pixiv-live-webkit.log", "w", encoding="utf-8") as wlog:
         proc = subprocess.run([

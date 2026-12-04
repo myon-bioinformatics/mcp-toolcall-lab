@@ -516,7 +516,7 @@ def test_component_runtime_trust_cli_preserves_matrix_flags(monkeypatch):
     checks = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(checks)
     calls = []
-    monkeypatch.setattr(checks, "_run", lambda command, **kwargs: calls.append(command))
+    monkeypatch.setattr(checks, "_run_checked", lambda command, **kwargs: calls.append(command))
 
     workflow = yaml.safe_load((ROOT / ".github/workflows/component-runtime.yml").read_text(encoding="utf-8"))
     runtime = workflow["jobs"]["runtime"]
@@ -757,3 +757,19 @@ def test_actionlint_and_follow_main_use_canonical_ci():
     assert follow["with"]["after"] == "uv run --locked --extra test python scripts/build_terminal_css.py"
     assert follow["with"]["check"].strip() == "uv run --locked --extra test pytest -q"
     assert "github.event_name != 'schedule'" in jobs["failure-identity"]["if"]
+
+
+def test_ci_command_uses_locked_cli_args_and_preserves_failure_status():
+    from runpy import run_path
+
+    checks = run_path(str(ROOT / "scripts/ci_checks.py"))
+    run = checks["_run_checked"]
+    result = run([sys.executable, "-c", "import os; print(os.environ['LAB_CI_TEST'])"],
+                 cwd=ROOT, env={"LAB_CI_TEST": "canonical"}, capture=True)
+    assert result.stdout.strip() == "canonical"
+    assert type(result) is checks["_cli_args"]["CommandResult"]
+    cmd = [sys.executable, "-c", "raise SystemExit(7)"]
+    assert run(cmd, check=False, capture=True).returncode == 7
+    with pytest.raises(subprocess.CalledProcessError) as failure:
+        run(cmd, capture=True)
+    assert failure.value.returncode == 7
