@@ -1406,6 +1406,9 @@ def test_librechat_smoke_compose_uses_shared_docker_network() -> None:
     assert "host.docker.internal" not in yaml
     dockerfile = (ROOT / "docker" / "librechat-smoke" / "Dockerfile.mcp").read_text(encoding="utf-8")
     assert "mcp_mock.py" in dockerfile
+    for client in ("librechat-smoke", "openwebui-smoke"):
+        docker = (ROOT / "docker" / client / "Dockerfile.mcp").read_text(encoding="utf-8")
+        assert "COPY vendor/markdown.py vendor/markdown-LICENSE /app/vendor/" in docker
     openai_df = (ROOT / "docker" / "librechat-smoke" / "Dockerfile.openai").read_text(
         encoding="utf-8"
     )
@@ -1442,8 +1445,8 @@ def test_librechat_smoke_workflow_tracks_the_shared_mock() -> None:
 # children, then a sibling H2. The parent's body must include both
 # children's headings/text and stop only at the next H2 -- otherwise the
 # Pages ``#wiki`` UI's "labels say inclusive but Docker/MCP say exclusive"
-# parity gap (see issue #34) comes back for the Python side. Both the
-# vendored ``markdown.py`` path and the local ATX-regex fallback must agree.
+# parity gap (see issue #34) comes back for the Python side. Only the
+# locked Markdown provider may parse the section model.
 
 BLEACH_MARKDOWN = (
     "# BLEACH\n"
@@ -1488,11 +1491,14 @@ def test_parse_sections_inclusive_nested_bleach_shape_vendored() -> None:
     _assert_bleach_shape(parse_sections_markdown_lib(BLEACH_MARKDOWN))
 
 
-def test_parse_sections_inclusive_nested_bleach_shape_fallback(monkeypatch) -> None:
+def test_missing_provider_does_not_revive_an_independent_parser_or_renderer(monkeypatch) -> None:
     import mcp_toolcall_lab.markdown_lib as markdown_lib
 
     monkeypatch.setattr(markdown_lib, "load_markdown", lambda: None)
-    _assert_bleach_shape(parse_sections_markdown_lib(BLEACH_MARKDOWN))
+    for call in (lambda: parse_sections_markdown_lib(BLEACH_MARKDOWN),
+                 lambda: _assistant_html("**bold**")):
+        with pytest.raises(FileNotFoundError, match="vendor/markdown.py"):
+            call()
 
 
 def test_parse_sections_sibling_h2_still_stops_at_next_h2() -> None:

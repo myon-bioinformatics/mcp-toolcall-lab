@@ -33,7 +33,7 @@ from mcp_toolcall_lab import mcp_toolcall_lab_repository_diagnostics as diagnost
 from mcp_toolcall_lab.frontends import LIBRECHAT, OPENWEBUI, STUB
 from mcp_toolcall_lab.markdown_lib import (
     Section,
-    load_markdown,
+    require_markdown,
     lookup_heading,
     parse_sections,
     slugify,
@@ -182,16 +182,7 @@ def render_rows(rows: list[dict[str, Any]]) -> str:
             if key not in keys:
                 keys.append(str(key))
     table_rows = [[str(row.get(key, "")) for key in keys] for row in rows]
-    md = load_markdown()
-    if md is not None and hasattr(md, "table"):
-        return md.table(keys, table_rows)
-    # Last-resort pipe table when vendor/markdown.py is absent. Generation
-    # and HTML/CSS for GFM tables belong to the vendored library.
-    header = "| " + " | ".join(keys) + " |"
-    sep = "| " + " | ".join("---" for _ in keys) + " |"
-    body = ["| " + " | ".join(str(row.get(key, "")) for key in keys) + " |" for row in rows]
-    return "\n".join([header, sep, *body])
-
+    return require_markdown().table(keys, table_rows)
 
 def _inprocess_tool(tool: str, arguments: dict[str, Any]) -> tuple[str, Any]:
     try:
@@ -300,10 +291,7 @@ def reply(
 
 
 def _assistant_html(text: str) -> str:
-    md = load_markdown()
-    if md is not None and hasattr(md, "markdown_to_html"):
-        return md.markdown_to_html(text)
-    return f"<pre>{html.escape(text)}</pre>"
+    return require_markdown().markdown_to_html(text)
 
 
 def _vendor_style_tag(md: Any = None) -> str:
@@ -312,12 +300,9 @@ def _vendor_style_tag(md: Any = None) -> str:
     ``default_stylesheet()`` lives in ``vendor/markdown.py`` (tables, alerts,
     code, footnotes, …). The lab does not keep a second showcase stylesheet.
     """
-    module = md if md is not None else load_markdown()
-    if module is not None and hasattr(module, "default_stylesheet"):
-        # Markdown's generic pre/table rules must not override the shared theme's
-        # component styles (unlayered rules otherwise outrank every CSS layer).
-        return f"<style>@layer markdown,base,components,theme;@layer markdown{{{module.default_stylesheet()}}}</style>"
-    return ""
+    module = md if md is not None else require_markdown()
+    # Markdown's generic rules must not override the shared theme's layers.
+    return f"<style>@layer markdown,base,components,theme;@layer markdown{{{module.default_stylesheet()}}}</style>"
 
 
 def _protocol_panel_html(pswb: Any) -> str:
@@ -878,7 +863,7 @@ def write_pages(
     # untracked files first. Ignore ``_site/`` and this out_dir so a leftover
     # or regenerated tree cannot mark a clean source checkout dirty.
     meta = dict(revision) if revision is not None else collect_revision(ignore_paths=(out_dir,))
-    md = load_markdown()
+    md = require_markdown()
     out_dir.mkdir(parents=True, exist_ok=True)
     for name in PAGES_FORBIDDEN_NAMES:
         leftover = out_dir / name
@@ -886,16 +871,8 @@ def write_pages(
             leftover.unlink()
     summary = pages_summary(_load_json_object(last_run), read_jsonl(observations) if observations else [])
     summary_text = json.dumps(summary, indent=2, ensure_ascii=False)
-    if md is not None:
-        home_inner = md.markdown_to_html(_pages_home_markdown(md, summary_text))
-        wiki_inner = md.markdown_to_html(_pages_wiki_markdown(md))
-    else:
-        home_inner = "<pre>" + html.escape(summary_text) + "</pre>"
-        wiki_inner = (
-            "<h2>Wikipedia extract (direct browser / optional MCP)</h2>"
-            f"<p>{html.escape(PAGES_WIKI_BROWSER_NOTE)}</p>"
-            "<pre>" + html.escape(PAGES_WIKI_SERVE) + "</pre>"
-        )
+    home_inner = md.markdown_to_html(_pages_home_markdown(md, summary_text))
+    wiki_inner = md.markdown_to_html(_pages_wiki_markdown(md))
     wiki_inner = wiki_inner + _pages_wiki_app_html(cache_bust=_asset_cache_bust(PAGES_WIKI_JS_SOURCE))
     pixiv_inner = (
         "<h2>Pixiv Encyclopedia: Open → Source → Extract</h2>"

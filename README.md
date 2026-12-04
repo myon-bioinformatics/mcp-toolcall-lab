@@ -171,7 +171,7 @@ tools does not. Read [`catalog.py`](src/mcp_toolcall_lab/catalog.py) and the
 `mcp_mock.py` filename as an offline guarantee for every tool.
 
 `mcp_mock.py` is the single generated standalone for both clients.
-Copy the complete file, not isolated functions. After tool
+Copy the complete file and its locked `vendor/markdown.py` and `vendor/markdown-LICENSE` in the same `vendor/` directory, not isolated functions. Markdown tools deliberately have no alternate parser or renderer. After tool
 changes, regenerate it with `python -m mcp_toolcall_lab.export`. On a separate
 VM/container, the standalone server requires FastMCP (`pip install "fastmcp>=4.1.3"`).
 Set `MCP_HOST=0.0.0.0` only when a trusted client must reach it across network

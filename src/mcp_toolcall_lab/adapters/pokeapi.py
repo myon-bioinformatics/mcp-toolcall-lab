@@ -11,7 +11,7 @@ response also carries moves, sprites and game indices, which are ignored. PokéA
 import copy, hashlib, json, re, threading
 from collections import OrderedDict
 
-from ..markdown_lib import load_markdown
+from ..markdown_lib import require_markdown
 
 API = 'https://pokeapi.co/api/v2/pokemon/{name}'
 LIMIT = 2 * 1024 * 1024
@@ -59,12 +59,11 @@ def parse(source, url=None):
         raise ValueError('not a PokéAPI pokemon response') from None
     if not _NAME.fullmatch(record['name']) or not stats:
         raise ValueError('not a PokéAPI pokemon response')
-    md = load_markdown()
-    if md is not None:
-        record['markdown'] = (f"# {record['name']} (#{record['id']})\n\n"
-                              + md.table(['type', 'height m', 'weight kg'], [[', '.join(record['types']), record['height_m'], record['weight_kg']]]) + '\n'
-                              + md.table(['stat', 'base'], list(stats.items())) + '\n'
-                              + md.table(['ability', 'hidden'], [[a['name'], 'yes' if a['hidden'] else ''] for a in record['abilities']]))
+    md = require_markdown()
+    record['markdown'] = (f"# {record['name']} (#{record['id']})\n\n"
+                          + md.table(['type', 'height m', 'weight kg'], [[', '.join(record['types']), record['height_m'], record['weight_kg']]]) + '\n'
+                          + md.table(['stat', 'base'], list(stats.items())) + '\n'
+                          + md.table(['ability', 'hidden'], [[a['name'], 'yes' if a['hidden'] else ''] for a in record['abilities']]))
     record['source'] = {'url': url, 'sha256': hashlib.sha256(raw).hexdigest(), 'bytes': len(raw)}
     return record
 
