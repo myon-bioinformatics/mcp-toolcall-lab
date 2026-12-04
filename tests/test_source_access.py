@@ -190,6 +190,36 @@ def test_cli_offline_and_native_error(tmp_path, capsys):
 
 
 @pytest.mark.usefixtures("forbid_network")
+def test_cli_local_html_reuses_snapshot_dispatch(tmp_path, capsys):
+    path = tmp_path / 'saved.html'
+    html = '<main>保存済み</main>'
+    url = 'https://example.test/page'
+    path.write_text(html, encoding='utf-8')
+    assert source.main([str(path), '--html-url', url]) == 0
+    result = json.loads(capsys.readouterr().out)
+    expected = source.default_registry().invoke('html', 'extract', {
+        'snapshot': source.make_snapshot(html, url)})
+    assert result == {'ok': True, 'result': expected}
+    assert result['result']['data']['snapshot']['fetched_at'] is None
+    assert path.read_text(encoding='utf-8') == html
+
+
+@pytest.mark.usefixtures("forbid_network")
+@pytest.mark.parametrize('body,url,extra', [
+    (b'\xff', 'https://example.test', []),
+    (b'x' * (MAX_BYTES + 1), 'https://example.test', []),
+    (b'<main>x</main>', 'file:///tmp/page', []),
+    (b'<main>x</main>', 'https://example.test', ['--allow-network']),
+])
+def test_cli_local_html_rejects_invalid_input(tmp_path, capsys, body, url, extra):
+    path = tmp_path / 'saved.html'
+    path.write_bytes(body)
+    assert source.main([str(path), '--html-url', url, *extra]) == 2
+    assert json.loads(capsys.readouterr().out)['ok'] is False
+    assert path.read_bytes() == body
+
+
+@pytest.mark.usefixtures("forbid_network")
 def test_cli_existing_snapshot_never_fetches(tmp_path, monkeypatch, capsys):
     path = tmp_path / 'existing.json'
     path.write_text('keep')

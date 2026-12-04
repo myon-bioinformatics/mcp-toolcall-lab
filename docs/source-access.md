@@ -75,6 +75,15 @@ reviewed/synthetic fixtures for shared CI. No visitor data is auto-uploaded.
 
 ## Reuse without further access
 
+For a saved UTF-8 HTML file, use the same dispatcher directly (no network):
+
+```sh
+python -m mcp_toolcall_lab.source_access snapshot.html --html-url https://example.test/page
+```
+
+This returns the canonical HTML extraction result with its snapshot content hash
+and no fetch time or response hash. The input is read-only and bounded to 2 MiB.
+
 ```python
 import json
 from pathlib import Path
@@ -124,8 +133,8 @@ Tests inject transport and block sockets: one GET followed by repeated extractio
 structure drift, hash mismatch, nesting/size/type/encoding/HTTP errors, and CLI
 exit/snapshot preservation. Existing test discovery collects `tests/test_source_access.py`.
 No extra browser job is necessary for these contracts. Original real GitHub capture
-observations remain in `experiments/html_snapshot/README.md`; the experiment CLI
-now delegates to the shared parser. No search-result live capture is claimed.
+observations remain in `experiments/html_snapshot/README.md`; the canonical
+source-access CLI replaces the experiment entry point. No search-result live capture is claimed.
 
 Next slices: provider search-result fixtures, additional API adapters using their
 existing implementations, and selected MCP/UI exposure. Larger coverage should be

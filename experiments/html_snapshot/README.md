@@ -2,9 +2,9 @@
 
 Tracking: https://github.com/myon-bioinformatics/mcp-toolcall-lab/issues/107
 
-Historical initial experiment; the CLI now delegates to the shared parser in
-`src/mcp_toolcall_lab/adapters/html_snapshot.py`. See `docs/source-access.md`
-for the current profiles and multi-article contract.
+Historical initial experiment; use the canonical `mcp_toolcall_lab.source_access`
+CLI for saved HTML. See `docs/source-access.md` for the current profiles and
+multi-article contract.
 
 The initial Python stdlib-only offline prototype: This is not yet a production site adapter
 or browser-equivalent DOM parser. It selects the first article, otherwise main,
@@ -13,7 +13,7 @@ attributes and stylesheet references. It does not fetch links/assets or execute
 scripts. Multiple articles and malformed HTML need a provider-specific contract.
 
 ```sh
-PYTHONPATH=src python experiments/html_snapshot/extract.py snapshot.html --url https://example.test/page
+PYTHONPATH=src python -m mcp_toolcall_lab.source_access snapshot.html --html-url https://example.test/page
 uv run pytest tests/test_source_access.py -q
 ```
 

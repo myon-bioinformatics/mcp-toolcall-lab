@@ -132,9 +132,11 @@ def default_registry(*, niconico_adapter=None):
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('request', type=Path, help='JSON request, or new snapshot destination with --fetch-url')
+    parser.add_argument('request', type=Path, help='JSON request, local HTML with --html-url, or new snapshot destination with --fetch-url')
     parser.add_argument('--allow-network', action='store_true')
-    parser.add_argument('--fetch-url', help='GET once and create snapshot; existing files are never overwritten')
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument('--fetch-url', help='GET once and create snapshot; existing files are never overwritten')
+    mode.add_argument('--html-url', help='extract local UTF-8 HTML with this source URL; never fetch')
     args = parser.parse_args(argv)
     try:
         if args.fetch_url:
@@ -146,6 +148,15 @@ def main(argv=None):
             with args.request.open('x', encoding='utf-8') as output:
                 json.dump(snapshot, output, ensure_ascii=False)
             result = {k: v for k, v in snapshot.items() if k != 'html'}
+        elif args.html_url is not None:
+            if args.allow_network:
+                raise ValueError('--html-url is offline; omit --allow-network')
+            with args.request.open('rb') as source:
+                raw = source.read(MAX_BYTES + 1)
+            if len(raw) > MAX_BYTES:
+                raise ValueError('HTML must be at most 2 MiB')
+            snapshot = make_snapshot(raw.decode('utf-8'), args.html_url)
+            result = default_registry().invoke('html', 'extract', {'snapshot': snapshot})
         else:
             with args.request.open('rb') as source:
                 raw = source.read(MAX_BYTES * 6 + 1)
