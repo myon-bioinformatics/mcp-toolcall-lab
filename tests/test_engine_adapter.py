@@ -176,16 +176,17 @@ def test_execute_via_adapter() -> None:
     assert res1["device_requirement"] == "cpu"
     assert res1["execution_mode"] == "cached_observation"
 
-    # Explicitly opt into the legacy default fallback as an approximation.
-    res2 = execute_via_adapter(adapter, {"position": "unknown_pos"}, on_miss="stored_default")
-    assert res2["status"] == "ok"
-    assert res2["execution_mode"] == "approximation"
+    # An unobserved position never inherits the stored default.
+    res2 = execute_via_adapter(adapter, {"position": "unknown_pos"})
+    assert res2["status"] == "cache_miss"
+    assert res2["execution_mode"] == "unsupported"
     assert res2["cache_hit"] is False
-    assert res2["evaluation"]["best_move"] == "none"
+    assert res2["evaluation"] is None
+    assert execute_via_adapter(adapter, {})["evaluation"]["best_move"] == "none"
 
 
 # ═══ · engine adapter contract ═══════════════════════════════════════════════════════════════════════════
-# Execution receipts distinguish replay, approximation and unavailable inference.
+# Execution receipts distinguish exact observation replay and unavailable inference.
 
 @pytest.fixture
 def adapter():
@@ -225,32 +226,6 @@ def test_unknown_input_never_succeeds_silently(adapter, observations):
     assert result["evaluation"] is None
 
 
-def test_opt_in_default_is_deterministic_unvalidated_constant(adapter):
-    results = [execute_via_adapter(adapter, {"query": query}, on_miss="stored_default")
-               for query in ("unseen-a", "unseen-b", "unseen-a")]
-    for result in results:
-        assert result["status"] == "ok"
-        assert result["execution_mode"] == "approximation"
-        assert result["cache_hit"] is False
-        assert result["evaluation"] == {"evaluation_score": -3, "confidence": 0.7}
-        assert result["approximation"]["method"] == "stored_default_constant_v1"
-        assert result["approximation"]["limitations"]
-        assert result["quality"] == {"accuracy": None, "error_bound": None, "calibrated": False}
-        assert result["device_used"] == "unknown"
-        assert result["model_inference_performed"] is False
-    # Opt-in never replaces a known observation.
-    known = execute_via_adapter(adapter, {"query": "known"}, on_miss="stored_default")
-    assert known["cache_hit"] is True
-    assert known["evaluation"]["evaluation_score"] == 12
-
-
-def test_missing_approximation_reference_is_a_miss(adapter):
-    result = execute_via_adapter(replace(adapter, evaluation_features={}),
-                                 {"query": "unseen"}, on_miss="stored_default")
-    assert result["status"] == "cache_miss"
-    assert result["evaluation"] is None
-
-
 @pytest.mark.parametrize("value", [0, False, {}, [], None, ""])
 def test_falsy_observations_are_hits_not_fallbacks(adapter, value):
     adapter = replace(adapter, evaluation_features={"known": value, "default": 999})
@@ -271,7 +246,7 @@ def test_explicit_default_selector_is_an_observation(adapter, selector):
     {"query": 0}, {"position": False}, {"query": None}, {"query": ["known"]},
     {"query": "known", "temperature": 1}, {"query": "known", "position": "known"}])
 def test_unsupported_requests_do_not_replay_or_run_a_model(adapter, input_case):
-    result = execute_via_adapter(adapter, input_case, on_miss="stored_default")
+    result = execute_via_adapter(adapter, input_case)
     assert result["status"] == "unsupported"
     assert result["error"]["code"] == "unsupported_input"
     assert result["evaluation"] is None
@@ -285,12 +260,11 @@ def test_receipts_do_not_expose_mutable_cached_evaluations(adapter):
     assert execute_via_adapter(adapter, {"query": "known"})["evaluation"]["best_move"] == "7g7f"
 
 
-@pytest.mark.parametrize("on_miss", ["unsupported", "stored_default"])
-def test_expired_snapshot_blocks_replay_and_approximation(tmp_path, adapter, on_miss):
+def test_expired_snapshot_blocks_exact_replay(tmp_path, adapter):
     old = replace(adapter, created_at=(datetime.now(UTC) - timedelta(days=1)).isoformat())
     old = load_adapter_cache(export_adapter_cache(old, tmp_path / "old.json"))
     for key in ("known", "unseen"):
-        result = execute_via_adapter(old, {"query": key}, on_miss=on_miss, max_age_seconds=60)
+        result = execute_via_adapter(old, {"query": key}, max_age_seconds=60)
         assert result["status"] == "cache_miss"
         assert result["error"]["code"] == "cache_expired"
         assert result["evaluation"] is None
@@ -320,9 +294,9 @@ def test_large_finite_integer_ttl_is_supported(adapter):
     assert execute_via_adapter(adapter, {"query": "known"}, max_age_seconds=10**400)["cache_hit"] is True
 
 
-def test_unknown_miss_policy_rejected(adapter):
-    with pytest.raises(ValueError, match="on_miss"):
-        execute_via_adapter(adapter, {}, on_miss="invent_score")
+def test_retired_miss_policy_is_not_an_api(adapter):
+    with pytest.raises(TypeError, match="on_miss"):
+        execute_via_adapter(adapter, {}, on_miss="stored_default")
 
 
 @pytest.mark.parametrize("content", ["{broken", "[]", "null", "42"])
