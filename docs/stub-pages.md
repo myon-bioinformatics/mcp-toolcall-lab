@@ -203,14 +203,14 @@ Pages `#pokemon` (after Wiki and Pixiv in the nav) is the same source-or-API
 idea for PokéAPI: **Fetch** asks `https://pokeapi.co/api/v2/pokemon/<name>`
 once from the browser, **Open JSON** opens that URL so you can copy the text
 the browser shows (its view-source / raw tab), and pasting it back runs
-**Extract** with no network at all. The panel is web-ui's shared source panel
+**Extract** with no network at all. The panel is PySaiyanWeBoo's shared source panel
 (the pinned `pysaiyanweboo`: `source_panel_html`, `source.js`, `source.css`); this repo
 keeps only its JSON spec, `fixtures/pokeapi/pokeapi.spec.json`, and no panel
 script or stylesheet of its own. The spec reads the same fields as
 `adapters/pokeapi.py` and writes the same Markdown tables, which
 `tests/test_stub_pages.py::test_pokemon_spec_writes_the_python_adapter_markdown_byte_for_byte`
 compares byte for byte on `fixtures/pokeapi/ditto.json`; the panel's own
-behaviour (fetch error paths, paste path, Chromium) is tested in web-ui
+behaviour (fetch error paths, paste path, Chromium) is tested in PySaiyanWeBoo
 (`docs/source-panel.md`). PokéAPI's CORS behavior is documented only
 second-hand and the live browser fetch is **not** exercised in CI; when
 it is blocked the panel says so and the paste path still works.
@@ -272,6 +272,4 @@ semantic HTML, readable output, and desktop/iPhone screenshot regression
 coverage (`.github/workflows/stub-pages.yml`'s chromium/webkit screenshot
 steps, unchanged by this prototype). `ascii_artist` may enhance text
 presentation when available but is not a required UI dependency — it is
-not wired into these three surfaces. Shared `web-ui` is deliberately
-unchanged; reusable pieces can be reverse-imported only after this
-prototype proves useful.
+not wired into these three surfaces.

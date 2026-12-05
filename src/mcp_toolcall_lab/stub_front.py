@@ -333,7 +333,7 @@ def load_pysaiyanweboo() -> Any:
 
 
 def pokemon_spec() -> dict[str, Any]:
-    """The whole PokéAPI consumer: one small JSON spec for web-ui's source panel."""
+    """The whole PokéAPI consumer: one small JSON spec for PySaiyanWeBoo's source panel."""
     return json.loads(POKEMON_SPEC_SOURCE.read_text(encoding="utf-8"))
 
 

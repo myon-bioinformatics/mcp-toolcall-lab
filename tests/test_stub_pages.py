@@ -946,7 +946,7 @@ def test_terminal_css_is_generated_from_pysaiyanweboo() -> None:
     assert galleria == module.render_galleria() and "#0a0e10" in galleria and "!important" in galleria
 
 
-# --- Pokémon tab (#pokemon): web-ui's shared source panel + one JSON spec ---------------------------
+# --- Pokémon tab (#pokemon): PySaiyanWeBoo's shared source panel + one JSON spec ---------------------------
 
 POKEMON_FIXTURE = Path(__file__).parents[1] / "fixtures" / "pokeapi" / "ditto.json"
 

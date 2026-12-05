@@ -1,7 +1,7 @@
 """Static repository diagnostics for GitHub Pages.
 
 This module is the mcp-toolcall-lab consumer of gh_identity's repository
-metadata v1 contract and web-ui's RepositoryDiagnostics renderer. It reuses
+metadata v1 contract and PySaiyanWeBoo's RepositoryDiagnostics renderer. It reuses
 this repository's anonymous GitHub resolver for observations rather than
 duplicating resolver semantics.
 """
