@@ -64,7 +64,7 @@ even if a response body contains one.
 | `pr_for_branch(repo, branch, state="all")` | `gh_ops.pr_for_branch` | `ok` is False when no PR has that head. |
 | `open_prs(owner, org=False, repos=[], limit=50)` | `gh_ops.open_prs` | Search-based by default; `repos=[...]` reads each repo's own `/pulls` instead, for tokens/proxies without search access. `limit` is 1–100. |
 | `issue_comments_digest(repo, number, since=None, last=None, author=None, preview=110, show=[])` | `gh_ops.issue_comments` | Preview rows for every comment; full bodies **only** for the indexes listed in `show`. The `save`-to-file option is not exposed — this server has no reason to write to the host filesystem. `last` is 1–100 when set; `preview` is 1–1000 characters. |
-| `check_runs(repo, sha, min_checks=1)` | `gh_ops._check_runs` + `gh_ops._summarize_checks` | A single non-waiting read (total/pending/failed/succeeded + per-run detail). Unlike `gh_ops`'s own `checks-wait` CLI command, this never polls or sleeps inside the tool call. `min_checks` is 1–100. |
+| `check_runs(repo, sha, min_checks=1)` | `gh_ops.checks_status` | A single non-waiting read (state and total/pending/failed/succeeded + per-run detail). Unlike `gh_ops`'s own `checks-wait` CLI command, this never polls or sleeps inside the tool call. `min_checks` is 1–100. |
 | `workflow_runs(repo, sha=None, workflow=None, limit=30)` | `gh_ops.runs` | Exactly one of `sha`/`workflow` must be set (enforced by `gh_ops.runs` itself). `limit` is 1–100. |
 | `url_pr(repo, number, tab=None)` | `gh_ops.url_pr` | Pure string building; no network. |
 | `url_compare(repo, base, head)` | `gh_ops.url_compare` | Pure string building; no network. |

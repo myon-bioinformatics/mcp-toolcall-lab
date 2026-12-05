@@ -216,13 +216,7 @@ def create_mcp() -> FastMCP:
         sha: str,
         min_checks: Annotated[int, Field(ge=1, le=100)] = 1,
     ) -> dict[str, Any]:
-        def _summary(repo: str, sha: str, *, min_checks: int, client: Any) -> dict[str, Any]:
-            repo = gh_ops._repo(repo)
-            sha = gh_ops._sha(sha)
-            run_list = gh_ops._check_runs(client, repo, sha)
-            return {"sha": sha, **gh_ops._summarize_checks(run_list, min_checks)}
-
-        return _safe(_summary, repo, sha, min_checks=min_checks, client=_client())
+        return _safe(gh_ops.checks_status, repo, sha, min_checks=min_checks, client=_client())
 
     @mcp.tool(
         description=(

@@ -3263,6 +3263,30 @@ def git_ls_files(root=".", *, include_untracked=False, max_files=10_000,
             "truncated": byte_truncated or record_truncated}
 
 
+def git_tracked_file_bytes(root=".", *, max_files=10_000, max_bytes=1_000_000):
+    """Sum current sizes of tracked paths resolving to regular files.
+
+    Missing worktree paths and directories are excluded, not read from HEAD.
+    Preserve existing diagnostics semantics: follow file symlinks and count
+    by tracked path (not unique inode). This is not a filesystem sandbox.
+    An incomplete inventory raises instead of returning a partial total.
+    """
+    from stat import S_ISREG
+
+    observation = git_ls_files(root, max_files=max_files, max_bytes=max_bytes)
+    if observation["truncated"]:
+        raise RuntimeError("tracked-file inventory was truncated")
+    total = 0
+    for item in observation["paths"]:
+        try:
+            info = (Path(root) / item).stat()
+        except (FileNotFoundError, NotADirectoryError):
+            continue
+        if S_ISREG(info.st_mode):
+            total += info.st_size
+    return total
+
+
 def git_diff(root=".", *, staged=False, base=None, head=None, path=None,
          max_bytes=1_000_000):
     """Return a bounded patch with external diff/textconv disabled."""
