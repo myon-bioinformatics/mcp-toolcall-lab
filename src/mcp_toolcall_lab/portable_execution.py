@@ -5,18 +5,18 @@ paths; the caller supplies a local adapter path out of band. See portable-execut
 """
 from __future__ import annotations
 
-import argparse, errno, hashlib, importlib.util, json, os, re, shutil, subprocess, sys
+import argparse, errno, hashlib, json, os, re, shutil, subprocess, sys
 from pathlib import Path; from typing import Any
 
 from .adapters.engine_adapter import execute_via_adapter, load_adapter_cache
 from .mock.common import append_jsonl
+from .vendor_support import REPO_ROOT, load_cli_args
 
 CONTRACT = "lab-execution/1"
 MAX_REQUEST_BYTES = 2 * 1024 * 1024
 NODE_BRIDGE_TIMEOUT = 15
 NODE_RECEIPT_MAX_BYTES = 4 * 1024 * 1024
 CORE = Path(__file__).with_name("static") / "portable_cli.mjs"
-_NJS_LAUNCH: Any = None
 
 
 class ReceiptTooLargeError(Exception):
@@ -36,14 +36,7 @@ def request_sha256(request: dict[str, Any]) -> str:
 
 
 def _njs_launch_module() -> Any:
-    global _NJS_LAUNCH
-    if _NJS_LAUNCH is None:
-        path = Path(__file__).resolve().parents[2] / "vendor" / "njs_launch.py"
-        spec = importlib.util.spec_from_file_location("_vendored_njs_launch", path)
-        module = importlib.util.module_from_spec(spec)
-        spec.loader.exec_module(module)
-        _NJS_LAUNCH = module
-    return _NJS_LAUNCH
+    return load_cli_args().load_vendored("mcp_lab_njs_launch", REPO_ROOT / "vendor/njs_launch.py")
 
 
 def _raise_portable_node_not_found(exc: BaseException, node: str | os.PathLike[str] | None) -> None:

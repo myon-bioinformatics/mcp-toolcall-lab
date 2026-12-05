@@ -13,7 +13,7 @@ import pytest
 import yaml
 
 
-from scripts.mcp_lab_support import load_cli_args
+from mcp_toolcall_lab.vendor_support import load_cli_args
 
 
 fleet = load_cli_args().load_vendored("mcp_toolcall_lab_fleet_check", Path(__file__).resolve().parents[1] / "vendor/fleet_check.py")

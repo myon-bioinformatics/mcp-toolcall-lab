@@ -36,7 +36,7 @@ from mcp_toolcall_lab.stub_front import (
 )
 
 
-from scripts.mcp_lab_support import load_cli_args
+from mcp_toolcall_lab.vendor_support import load_cli_args
 
 
 _cli_args = load_cli_args()
@@ -59,25 +59,36 @@ def _locked(destination):
     return next(e for e in lock["files"] if e["destination"] == destination)
 
 
-def test_installed_layout_includes_the_locked_markdown_provider(monkeypatch, tmp_path) -> None:
+def test_installed_layout_includes_the_locked_markdown_provider(tmp_path) -> None:
     import shutil
     import tomllib
-    from mcp_toolcall_lab import markdown_lib
 
     config = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))
     includes = config["tool"]["hatch"]["build"]["targets"]["wheel"]["force-include"]
-    for rel in ("vendor/markdown.py", "vendor/markdown-LICENSE", "vendor.lock.json"):
-        assert includes[rel] == "mcp_toolcall_lab/" + rel
+    package = tmp_path / "mcp_toolcall_lab"
+    shutil.copytree(ROOT / "src/mcp_toolcall_lab", package, ignore=shutil.ignore_patterns("__pycache__"))
+    for rel in ("vendor/cli_args.py", "vendor/markdown.py", "vendor/markdown-LICENSE", "vendor.lock.json"):
+        expected = "mcp_toolcall_lab/cli_args.py" if rel == "vendor/cli_args.py" else "mcp_toolcall_lab/" + rel
+        assert includes[rel] == expected
         target = tmp_path / includes[rel]
         target.parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(ROOT / rel, target)
-    package = tmp_path / "mcp_toolcall_lab"
-    monkeypatch.setattr(markdown_lib, "__file__", str(package / "markdown_lib.py"))
-    assert markdown_lib._repo_root() == package
-    monkeypatch.setattr(markdown_lib, "REPO_ROOT", package)
-    monkeypatch.setattr(markdown_lib, "VENDOR_LOCK_PATH", package / "vendor.lock.json")
-    assert markdown_lib.assert_markdown_provenance() == assert_markdown_provenance(ROOT / "vendor/markdown.py")
-    assert markdown_lib.parse_sections("# Title\nbody\n")[0].body == "body"
+    code = """
+import json, sys
+from pathlib import Path
+sys.path.insert(0, sys.argv[1])
+from mcp_toolcall_lab import markdown_lib
+from mcp_toolcall_lab.vendor_support import REPO_ROOT, load_cli_args
+root = Path(sys.argv[1]) / "mcp_toolcall_lab"
+assert REPO_ROOT == root
+assert Path(load_cli_args().__file__).resolve() == root / "cli_args.py"
+assert markdown_lib.load_markdown() is markdown_lib.load_markdown()
+assert markdown_lib.assert_markdown_provenance() == json.loads(sys.argv[2])
+assert markdown_lib.parse_sections("# Title\\nbody\\n")[0].body == "body"
+"""
+    result = run_command(Command([sys.executable, "-I", "-S", "-c", code, str(tmp_path),
+                                  json.dumps(assert_markdown_provenance())]), cwd=tmp_path)
+    assert result.returncode == 0, result.stderr
 
 
 def test_vendored_markdown_py_is_loadable() -> None:
@@ -85,6 +96,7 @@ def test_vendored_markdown_py_is_loadable() -> None:
     assert path is not None
     md = load_markdown()
     assert md is not None
+    assert load_markdown() is md
     assert md.split_sections("# Exampleville\n\nbody\n")[0]["title"] == "Exampleville"
     recorded = assert_markdown_provenance()
     assert recorded["commit"] == _locked('vendor/markdown.py')['commit']

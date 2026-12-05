@@ -28,7 +28,7 @@ they leave this module; unexpected exceptions remain FastMCP tool errors.
 
 from __future__ import annotations
 
-import importlib.util, os, sys
+import os, sys
 from datetime import datetime, timezone; from pathlib import Path; from types import ModuleType; from typing import Annotated, Any
 
 from fastmcp import FastMCP
@@ -36,7 +36,7 @@ from pydantic import Field
 
 from .github_public_resolver import resolve_public_github
 
-REPO_ROOT = Path(__file__).resolve().parents[2]
+from .vendor_support import REPO_ROOT, load_cli_args
 GH_OPS_PATH = REPO_ROOT / "vendor" / "gh_ops.py"
 FLEET_PLAN_PATH = REPO_ROOT / "vendor" / "vendor_fleet_plan.py"
 FLEET_GRAPH_URL = "https://myon-bioinformatics.github.io/myon-bioinformatics/fleet.jsonld"
@@ -44,15 +44,8 @@ FLEET_GRAPH_URL = "https://myon-bioinformatics.github.io/myon-bioinformatics/fle
 
 def gh_ops_py_path() -> Path | None:
     override = os.environ.get("GH_OPS_PY")
-    candidates = []
-    if override:
-        candidates.append(Path(override))
-    candidates.append(GH_OPS_PATH)
-    candidates.append(Path("/app/vendor/gh_ops.py"))
-    for path in candidates:
-        if path.is_file():
-            return path
-    return None
+    path = Path(override) if override else GH_OPS_PATH
+    return path if path.is_file() else None
 
 
 def load_gh_ops() -> ModuleType:
@@ -64,21 +57,7 @@ def load_gh_ops() -> ModuleType:
     path = gh_ops_py_path()
     if path is None:
         raise FileNotFoundError("vendor/gh_ops.py is missing; see docs/github-ops-mcp.md")
-    spec = importlib.util.spec_from_file_location("lab_vendored_gh_ops", path)
-    if spec is None or spec.loader is None:
-        raise ImportError(f"could not load spec for {path}")
-    module = importlib.util.module_from_spec(spec)
-    previous = sys.modules.get(spec.name)
-    sys.modules[spec.name] = module
-    try:
-        spec.loader.exec_module(module)
-    except Exception:
-        if previous is None:
-            sys.modules.pop(spec.name, None)
-        else:
-            sys.modules[spec.name] = previous
-        raise
-    return module
+    return load_cli_args().load_vendored("lab_vendored_gh_ops", path)
 
 
 gh_ops = load_gh_ops()
@@ -87,10 +66,8 @@ gh_ops = load_gh_ops()
 def fleet_plan_py_path() -> Path | None:
     """The vendored parent ``vendor_fleet_plan.py`` (``VENDOR_FLEET_PLAN_PY`` overrides), or None until it is enrolled."""
     override = os.environ.get("VENDOR_FLEET_PLAN_PY")
-    for path in ([Path(override)] if override else []) + [FLEET_PLAN_PATH, Path("/app/vendor/vendor_fleet_plan.py")]:
-        if path.is_file():
-            return path
-    return None
+    path = Path(override) if override else FLEET_PLAN_PATH
+    return path if path.is_file() else None
 
 
 def load_fleet_plan() -> ModuleType:
@@ -98,17 +75,7 @@ def load_fleet_plan() -> ModuleType:
     path = fleet_plan_py_path()
     if path is None:
         raise FileNotFoundError("vendor/vendor_fleet_plan.py is missing; enroll it from the parent's vendor catalog")
-    spec = importlib.util.spec_from_file_location("lab_vendored_vendor_fleet_plan", path)
-    if spec is None or spec.loader is None:
-        raise ImportError(f"could not load spec for {path}")
-    module = importlib.util.module_from_spec(spec)
-    sys.modules[spec.name] = module
-    try:
-        spec.loader.exec_module(module)
-    except Exception:
-        sys.modules.pop(spec.name, None)
-        raise
-    return module
+    return load_cli_args().load_vendored("lab_vendored_vendor_fleet_plan", path)
 
 
 def _client() -> Any:

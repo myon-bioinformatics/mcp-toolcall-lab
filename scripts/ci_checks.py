@@ -17,7 +17,9 @@ from urllib.error import HTTPError
 ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
-from scripts.mcp_lab_support import load_cli_args
+if str(ROOT / "src") not in sys.path:
+    sys.path.insert(0, str(ROOT / "src"))
+from mcp_toolcall_lab.vendor_support import load_cli_args
 
 _cli_args = load_cli_args()
 PNG_MAGIC = b"\x89PNG\r\n\x1a\n"
