@@ -7,7 +7,7 @@ duplicating resolver semantics.
 """
 from __future__ import annotations
 
-import importlib.util, json, os, subprocess, sys
+import json, os, sys
 from pathlib import Path; from types import ModuleType; from typing import Any, Mapping
 
 from .github_public_resolver import diagnostics_payload
@@ -21,12 +21,10 @@ JSONL_NAME = "repository-diagnostics.jsonl"
 
 
 def _load_gh_identity() -> ModuleType:
-    spec = importlib.util.spec_from_file_location("mcp_toolcall_lab_vendor_gh_identity", GH_IDENTITY_PATH)
-    if spec is None or spec.loader is None:
-        raise ImportError(f"cannot load gh_identity: {GH_IDENTITY_PATH}")
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    return module
+    """Load the checkout-only provider through the existing shared bootstrap."""
+    from scripts.mcp_lab_support import load_cli_args
+
+    return load_cli_args().load_vendored("mcp_toolcall_lab_vendor_gh_identity", GH_IDENTITY_PATH)
 
 
 def _metadata_jsonl(record: dict[str, Any]) -> str:
@@ -35,27 +33,8 @@ def _metadata_jsonl(record: dict[str, Any]) -> str:
     return json.dumps(record, ensure_ascii=False, sort_keys=True, separators=(",", ":")) + "\n"
 
 
-def _tracked_file_inventory(root: Path, *, max_files: int = 10_000, max_bytes: int = 1_000_000) -> dict[str, Any]:
-    """Bounded tracked-file inventory via ``git ls-files`` (no vendored helper)."""
-    proc = subprocess.run(
-        ["git", "-C", str(root), "--no-pager", "ls-files", "-z"],
-        capture_output=True,
-        check=False,
-    )
-    if proc.returncode != 0:
-        raise RuntimeError("git ls-files failed")
-    raw = proc.stdout[:max_bytes]
-    byte_truncated = len(proc.stdout) > max_bytes
-    if byte_truncated and raw and not raw.endswith(b"\0"):
-        boundary = raw.rfind(b"\0")
-        raw = b"" if boundary < 0 else raw[: boundary + 1]
-    paths = [item.decode("utf-8", "replace") for item in raw.split(b"\0") if item]
-    record_truncated = len(paths) > max_files
-    return {"paths": paths[:max_files], "truncated": byte_truncated or record_truncated}
-
-
 def _tracked_bytes(root: Path = REPO_ROOT) -> int:
-    observation = _tracked_file_inventory(root)
+    observation = _load_gh_identity().git_ls_files(root)
     if observation["truncated"]:
         raise RuntimeError("tracked-file inventory was truncated")
     total = 0
