@@ -95,19 +95,12 @@ wired up here:
 
 ## Provenance / refresh
 
-`vendor/gh_ops.py` is a byte-identical snapshot of
-`scripts/gh_ops.py` at commit
-[`dce15333d100d1163b1b706d8e8de769a1e116be`](https://github.com/myon-bioinformatics/browser-test-kit/commit/dce15333d100d1163b1b706d8e8de769a1e116be),
-the squash-merge of browser-test-kit PR
-[#10](https://github.com/myon-bioinformatics/browser-test-kit/pull/10) on `main`
-(the file is byte-identical to the PR head `679c05e` it was first vendored from).
-[`vendor.lock.json`](../vendor.lock.json) records that
-commit, its git blob SHA, and the file's SHA-256; `tests/test_fleet.py`
-fails the build if the vendored file drifts from that record. See
-[`vendor/README.md`](../vendor/README.md) for the refresh command — the same
-shape as the existing `markdown.py` refresh, pointed at
-`myon-bioinformatics/browser-test-kit` instead. Pin a commit, not `main` itself,
-so a later unrelated push to `main` can't silently change what this repo vendors.
+`vendor/gh_ops.py` is the parent repository's `gh_ops.py`
+(myon-bioinformatics/myon-bioinformatics). Its [`vendor.lock.json`](../vendor.lock.json)
+row follows `main` (🔁) and records the placed commit, Git blob SHA and SHA-256;
+`tests/test_fleet.py` fails the build if the vendored file drifts from that record.
+It loads the adjacent `vendor/gh_identity.py` and `vendor/cli_args.py`. See
+[`vendor/README.md`](../vendor/README.md) for the refresh command.
 
 ## Fleet graph (`fleet_query`)
 
