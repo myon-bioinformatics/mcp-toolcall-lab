@@ -1,4 +1,4 @@
-/* pswb-bundle/1 commit=4f7cf08bd4248ecdabbb7e82c9f5b46726731537 sha256=86aa020dc1e8675adfd344e7230ad0747443db48fba9eb4264f559a1f98311fc scripts/build_terminal_css.py*/
+/* pswb-bundle/1 commit=19d176a45562fc166587d47655f5f2f3cc443adb sha256=86aa020dc1e8675adfd344e7230ad0747443db48fba9eb4264f559a1f98311fc scripts/build_terminal_css.py*/
 @layer base,components,theme;
 /* css/tokens.css */
 :root{--ui-bg:#0d1117;--ui-panel:#101820;--ui-fg:#d1f7c4;--ui-muted:#8b949e;--ui-border:#58a6ff;--ui-accent:#7ee787;--ui-danger:#f85149;--ui-radius:0;--ui-text:16px;--ui-space:1rem;--ui-max:960px;--ui-font:Meiryo,メイリオ,sans-serif;--ui-font-mono:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,"Liberation Mono","Courier New",monospace}

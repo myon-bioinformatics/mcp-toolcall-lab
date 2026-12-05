@@ -1609,15 +1609,8 @@ def axis_html(spec):
 
     parts.append('</svg>')
     if data.get("legend"):
-        items = "".join(
-            f'<span style="display:inline-flex;align-items:center;gap:.35rem">'
-            f'<span style="width:.65rem;height:.65rem;border-radius:50%;'
-            f'background:{colors[item["tone"]]};display:inline-block"></span>'
-            f'<span>{e(item["label"])}</span></span>'
-            for item in data["legend"]
-        )
-        parts.append('<div style="display:flex;flex-wrap:wrap;justify-content:center;'
-                     f'gap:1rem;margin-top:.4rem;font-size:.88em">{items}</div>')
+        parts.append(_color_legend_html((colors[item["tone"]], item["label"])
+                                        for item in data["legend"]))
     if data["caption"]:
         parts.append(f'<p>{e(data["caption"])}</p>')
     parts.append('</figure>')
@@ -2447,6 +2440,19 @@ def _diagram_figure_html(spec):
 
 
 
+def _color_legend_html(entries):
+    """Shared color key for static diagrams; colors are already validated."""
+    items = "".join(
+        f'<span style="display:inline-flex;align-items:center;gap:.35rem">'
+        f'<span style="width:.65rem;height:.65rem;border-radius:50%;'
+        f'background:{color};display:inline-block"></span>'
+        f'<span>{html.escape(label)}</span></span>'
+        for color, label in entries
+    )
+    return ('<div style="display:flex;flex-wrap:wrap;justify-content:center;'
+            f'gap:1rem;margin-top:.4rem;font-size:.88em">{items}</div>')
+
+
 def _grid_number(value):
     value = _axis_number(value, "grid value")
     if type(value) is int and abs(value) > 2**53 - 1:
@@ -2484,7 +2490,8 @@ def validate_grid(spec):
 
 
 def _validate_grid(spec, *, limit):
-    _figure_fields(spec, ("matrix",), ("title", "caption", "items", "colors", "show_values"))
+    _figure_fields(spec, ("matrix",), ("title", "caption", "items", "colors", "show_values",
+                                      "row_labels", "cell_style"))
     raw = spec["matrix"]
     if type(raw) is not list or not 1 <= len(raw) <= limit:
         raise ValueError(f"grid needs 1..{limit} rows")
@@ -2522,6 +2529,13 @@ def _validate_grid(spec, *, limit):
         if type(spec["show_values"]) is not bool:
             raise ValueError("show_values must be boolean")
         result["show_values"] = spec["show_values"]
+    if "row_labels" in spec:
+        labels = spec["row_labels"]
+        if type(labels) is not list or len(labels) != len(matrix):
+            raise ValueError("grid row labels must match matrix rows")
+        result["row_labels"] = [_flow_label(label, length=32) for label in labels]
+    if "cell_style" in spec:
+        result["cell_style"] = _axis_choice(spec["cell_style"], ("square", "blocks"), "grid cell style")
     return result
 
 
@@ -2558,15 +2572,31 @@ def _grid_svg(data, *, pixel_width=None, pixel_height=None):
     items = {item["value"]: item for item in data.get("items", [])}
     height, width = len(data["matrix"]), len(data["matrix"][0])
     cells = []
+    blocks = data.get("cell_style") == "blocks"
+    labels = data.get("row_labels", [])
+    label_width = min(8, max(2, (max(map(len, labels)) + 1) // 2)) if labels else 0
+    step = 2 if blocks else 1
+    gap = .16 if blocks else 0
+    view_width = label_width + width * step
+    scale = 32 if blocks or data.get("show_values") else 16
     for y, row in enumerate(data["matrix"]):
+        if labels:
+            size = min(.45, (label_width - .2) / len(labels[y]))
+            cells.append(f'<text data-grid-row-label="{y}" x="{label_width-.12:.5g}" y="{y+.5}" '
+                         f'font-size="{size:.5g}" text-anchor="end" dominant-baseline="central" '
+                         f'fill="currentColor">{esc(labels[y])}</text>')
         for x, value in enumerate(row):
             item = items.get(value, {})
             color = data["colors"][y][x] if "colors" in data else item.get("color", "#eeeeee")
             label = " · ".join(str(v) for v in (value, item.get("label"), item.get("note"))
                                if v is not None and v != "")
+            left = label_width + x * step
+            geometry = (f'x="{left+gap/2:.5g}" y="{y+gap/2:.5g}" width="{step-gap:.5g}" '
+                        f'height="{1-gap:.5g}" rx=".12"' if blocks else
+                        f'x="{left}" y="{y}" width="1" height="1"')
             cells.append(f'<rect data-grid-row="{y}" data-grid-column="{x}" '
                          f'data-grid-value="{esc(str(value), quote=True)}" '
-                         f'x="{x}" y="{y}" width="1" height="1" fill="{color}">'
+                         f'{geometry} fill="{color}">'
                          + '<title>' + esc(label) + '</title></rect>')
             if data.get("show_values"):
                 shown = str(value)
@@ -2575,14 +2605,15 @@ def _grid_svg(data, *, pixel_width=None, pixel_height=None):
                 size = min(.5, 1.35 / max(1, len(shown)))
                 rgb = bytes.fromhex(color[1:])
                 ink = "#ffffff" if 299*rgb[0]+587*rgb[1]+114*rgb[2] < 140000 else "#111111"
-                cells.append(f'<text x="{x+.5}" y="{y+.5}" font-size="{size:.5g}" '
+                cells.append(f'<text x="{left+step/2}" y="{y+.5}" font-size="{size:.5g}" '
                              f'fill="{ink}" text-anchor="middle" dominant-baseline="central">'
                              + esc(shown) + '</text>')
     return (f'<svg xmlns="http://www.w3.org/2000/svg" role="img" '
-            f'aria-label="{esc(title, quote=True)}" viewBox="0 0 {width} {height}" '
-            f'width="{pixel_width or width * (32 if data.get("show_values") else 16)}" '
-            f'height="{pixel_height or height * (32 if data.get("show_values") else 16)}" '
-            'style="max-width:100%;height:auto;display:block" shape-rendering="crispEdges">'
+            f'aria-label="{esc(title, quote=True)}" viewBox="0 0 {view_width} {height}" '
+            f'width="{pixel_width or view_width * scale}" '
+            f'height="{pixel_height or height * scale}" '
+            'style="max-width:100%;height:auto;display:block" '
+            f'shape-rendering="{"geometricPrecision" if blocks else "crispEdges"}">'
             + "".join(cells) + '</svg>')
 
 
@@ -2604,13 +2635,19 @@ def grid_html(spec):
     esc = html.escape
     title = data.get("title") or "Grid"
     body = ""
-    if "items" in data or "colors" in data or data.get("show_values"):
+    blocks = data.get("cell_style") == "blocks"
+    if "items" in data or "colors" in data or data.get("show_values") or blocks or data.get("row_labels"):
         body = _grid_svg(data)
+    text = '<pre style="overflow:auto">' + esc(grid_text(data)) + '</pre>'
+    if blocks:
+        if data.get("items"):
+            body += _color_legend_html((item["color"], item.get("label") or str(item["value"]))
+                                       for item in data["items"])
+        text = '<details><summary>Text</summary>' + text + '</details>'
     caption = ('<p>' + esc(data["caption"]) + '</p>') if data.get("caption") else ""
     return ('<figure class="ascii-artist-grid" style="min-width:0;max-width:100%;margin:1rem 0">'
             + '<figcaption>' + esc(title) + '</figcaption>' + body
-            + '<pre style="overflow:auto">' + esc(grid_text(data)) + '</pre>'
-            + caption + '</figure>')
+            + text + caption + '</figure>')
 
 
 def _validate_panel(spec):

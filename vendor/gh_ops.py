@@ -44,20 +44,22 @@ from __future__ import annotations
 import argparse, base64, contextlib, difflib, fnmatch, importlib.util, json, os, re, shutil, signal, subprocess, sys, tempfile, time, urllib.error, urllib.parse, urllib.request
 from dataclasses import dataclass, field; from datetime import datetime, timezone; from pathlib import Path; from typing import Any, Callable, Mapping, Optional
 
-def _load_adjacent_gh_identity():
+def _load_adjacent(name: str):
     base = Path(__file__).resolve().parent
     # Parent checkout uses vendor/; installed consumers use the adjacent copy.
-    path = base / "gh_identity.py"
+    path = base / f"{name}.py"
     if not path.is_file():
-        path = base / "vendor" / "gh_identity.py"
-    spec = importlib.util.spec_from_file_location("_canonical_gh_ops_identity", path)
+        path = base / "vendor" / f"{name}.py"
+    spec = importlib.util.spec_from_file_location(f"_canonical_gh_ops_{name}", path)
     if spec is None or spec.loader is None:
-        raise ImportError(f"cannot load vendored gh_identity from {path}")
+        raise ImportError(f"cannot load vendored {name} from {path}")
     module = importlib.util.module_from_spec(spec)
+    sys.modules[spec.name] = module  # dataclasses look their defining module up while it loads
     spec.loader.exec_module(module)
     return module
 
-gh_identity = _load_adjacent_gh_identity()
+gh_identity = _load_adjacent("gh_identity")
+cli_args = _load_adjacent("cli_args")
 
 API_ROOT = "https://api.github.com"
 PASSING_CONCLUSIONS = frozenset({"success", "neutral", "skipped"})
@@ -455,7 +457,6 @@ def compare_pr_head_identity(repo: str, number: int, local: dict, *, client: Cli
     result = gh_identity.compare_sha(local, status.get("head_sha"))
     return {**result, "repo": repo, "number": int(number), "head_ref": status.get("head_ref"),
             "base_ref": status.get("base_ref")}
-
 
 
 def _check_runs(client: Client, repo: str, sha: str) -> list:
@@ -1861,7 +1862,6 @@ def issue_edit(repo: str, number: int, *, title: str | None = None, state: str |
             "reason": "" if verified else "Issue fields do not match the requested values after the update"}
 
 
-
 def _pr_retarget_snapshot(pr: dict) -> dict:
     base = pr.get("base") or {}
     head = pr.get("head") or {}
@@ -2284,11 +2284,6 @@ _COMMIT_FILES_MAX = 100
 _COMMIT_FILE_BYTES = 10 * 1024 * 1024
 
 
-def _git_blob_sha(data: bytes) -> str:
-    return gh_identity.git_blob_sha(data)
-
-
-
 def _commit_files_path(path: Any) -> str:
     if (not isinstance(path, str) or not path or path.startswith("/") or "\\" in path
             or any(part in ("", ".", "..", ".git") for part in path.split("/"))):
@@ -2398,7 +2393,7 @@ def commit_files(repo: str, branch: str, files: dict, message: str, *, deletes: 
             if size > _COMMIT_FILE_BYTES:
                 raise GhOpsError(f"{path}: larger than {_COMMIT_FILE_BYTES} bytes")
         else:
-            sha = _git_blob_sha(data)
+            sha = gh_identity.git_blob_sha(data)
             size = len(data)
         before = None if existing is None else existing.get(path)
         change = ("unknown" if existing is None else "new" if before is None
@@ -3181,12 +3176,6 @@ def _subtree_commit_exists(cwd: Any, sha: str | None, *, run: Callable[..., Any]
     return done.returncode == 0 and done.stdout.strip() == "commit"
 
 
-def _subtree_available(cwd: Any, *, run: Callable[..., Any], timeout: float) -> bool:
-    """Vendored availability check. ``run`` and ``timeout`` stay for existing callers."""
-    del run, timeout
-    return gh_identity._git_subtree_available(cwd)
-
-
 class _StderrTee:
     """Record bytes read from a git stderr pipe, then close the real pipe."""
 
@@ -3374,7 +3363,7 @@ def subtree_push_plan(prefix: str, remote: str, branch: str, *, source: str = "H
     kind = _subtree_git(cwd, ["cat-file", "-t", f"{source_sha}:{prefix}"], run=run, timeout=timeout, ok=(0, 1, 128))
     if kind.returncode != 0 or kind.stdout.strip() != "tree":
         raise ValueError("prefix not found at HEAD")
-    if not _subtree_available(cwd, run=run, timeout=timeout):
+    if not gh_identity._git_subtree_available(cwd):
         raise SubtreePushError("subtree_unavailable")
 
     candidates = [compare_ref] if compare_ref is not None else list(_SUBTREE_COMPARE_FALLBACKS)
@@ -3844,24 +3833,10 @@ def url_search(query: str, *, kind: str = "code") -> dict:
     return {"ok": True, "web": web, "api": api}
 
 
-# Vendored from cli_args.py. Refresh with python scripts/sync_github_file_urls.py.
-def github_file_urls(repository: str, ref: str, path: str) -> dict[str, str]:
-    """Encode unescaped GitHub file coordinates. Slashes delimit paths but belong to one query value."""
-    from urllib.parse import quote
-
-    file_path = quote(path, safe="/")
-    revision = quote(ref, safe="/")
-    return {
-        "blob": f"https://github.com/{repository}/blob/{revision}/{file_path}",
-        "raw": f"https://raw.githubusercontent.com/{repository}/{revision}/{file_path}",
-        "contents_api": f"https://api.github.com/repos/{repository}/contents/{file_path}?ref={quote(ref, safe='')}",
-    }
-
-
 def url_raw(repo: str, ref: str, path: str) -> dict:
     """Direct raw-content URL for ``path`` at ``ref``, and the equivalent REST contents URL."""
     repo = _repo(repo)
-    urls = github_file_urls(repo, ref, path)
+    urls = cli_args.github_file_urls(repo, ref, path)
     return {"ok": True, "web": urls["raw"], "api": urls["contents_api"]}
 
 

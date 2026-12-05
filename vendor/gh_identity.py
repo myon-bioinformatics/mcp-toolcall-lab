@@ -3263,6 +3263,70 @@ def git_ls_files(root=".", *, include_untracked=False, max_files=10_000,
             "truncated": byte_truncated or record_truncated}
 
 
+
+def git_scope_identity(root=".", *, revision="HEAD", paths, max_bytes=1_000_000):
+    """Identify explicit committed input paths, including mode and object OID.
+
+    A directory identifies its entire committed tree. The digest excludes the
+    enclosing commit and root tree, so unrelated committed edits may differ.
+    This is only Git-object evidence, not proof of runtime dependency closure,
+    worktree bytes, symlink targets, submodule contents, environment or CI
+    success. The caller must establish those separately before reusing results.
+    Missing, ambiguous or incomplete observations raise, never yield a match.
+    """
+    _git_positive(max_bytes, "max_bytes")
+    if isinstance(paths, (str, bytes)) or not isinstance(paths, (list, tuple)) or not paths:
+        raise ValueError("paths must be a nonempty explicit list or tuple")
+    if any(not isinstance(p, str) or "\\" in p or "\x00" in p
+           or any(part in ("", ".", "..") for part in p.split("/")) for p in paths):
+        raise ValueError("paths must be literal repository-relative Git paths")
+    if len(set(paths)) != len(paths):
+        raise ValueError("duplicate scope path")
+    revision = _git_ref(revision)
+    def resolve(spec):
+        raw, truncated, _ = _git_run(
+            root, ["--no-replace-objects", "rev-parse", "--verify", "--end-of-options", spec],
+            max_bytes=4096)
+        oid = _git_decode(raw).strip()
+        if truncated or not _is_sha(oid, oid=True):
+            raise GitInspectionError("invalid Git object identity")
+        return oid
+
+    commit = resolve(revision + "^{commit}")
+    tree = resolve(commit + "^{tree}")
+    raw, truncated, _ = _git_run(
+        root, ["--no-replace-objects", "--literal-pathspecs", "ls-tree", "-z",
+               "-t", "--full-tree", commit, "--", *paths], max_bytes=max_bytes)
+    if truncated or (raw and not raw.endswith(b"\0")):
+        raise GitInspectionError("scope inventory is incomplete")
+    requested = set(paths)
+    found = {}
+    kinds = {"040000": "tree", "100644": "blob", "100755": "blob",
+             "120000": "blob", "160000": "commit"}
+    for field in raw.split(b"\0")[:-1]:
+        header, sep, name = field.partition(b"\t")
+        if not sep:
+            raise GitInspectionError("invalid scope entry")
+        path = _git_decode(name)
+        if path not in requested:
+            continue
+        parts = _git_decode(header).split()
+        if len(parts) != 3:
+            raise GitInspectionError("invalid scope entry")
+        mode, kind, oid = parts
+        if path in found or kinds.get(mode) != kind or not _is_sha(oid, oid=True):
+            raise GitInspectionError("ambiguous or invalid scope object")
+        found[path] = {"path": path, "mode": mode, "kind": kind, "oid": oid}
+    if found.keys() != requested:
+        raise GitInspectionError("missing committed scope path")
+    entries = [found[path] for path in sorted(requested)]
+    payload = {"schema": "git-scope/1", "entries": entries}
+    digest = hashlib.sha256(json.dumps(payload, sort_keys=True, separators=(",", ":"),
+                                      ensure_ascii=True).encode("ascii")).hexdigest()
+    return {**payload, "commit_sha": commit, "root_tree_sha": tree, "scope_sha256": digest}
+
+
+
 def git_tracked_file_bytes(root=".", *, max_files=10_000, max_bytes=1_000_000):
     """Sum current sizes of tracked paths resolving to regular files.
 

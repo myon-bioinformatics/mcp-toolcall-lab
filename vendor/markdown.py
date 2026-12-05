@@ -4361,7 +4361,7 @@ class _HTMLToMarkdownParser(HTMLParser):
             collapsed = re.sub(r"\s+", " ", data)
             # HTML comments and transparent/ignored markup can split what is
             # semantically one whitespace run into multiple handle_data()
-            # callbacks. Coalesce that boundary so legacy conversion matches
+            # callbacks. Coalesce that boundary so direct conversion matches
             # the DOM path, which removes such nodes before re-serialization.
             target = self._table_cell if self._table_cell is not None else self.parts
             if (
