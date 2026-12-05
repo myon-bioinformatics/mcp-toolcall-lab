@@ -29,7 +29,7 @@ from starlette.responses import RedirectResponse, Response
 from starlette.routing import Route
 
 
-from scripts.mcp_lab_support import load_cli_args
+from mcp_toolcall_lab.vendor_support import load_cli_args
 
 
 _cli_args = load_cli_args()
@@ -1829,10 +1829,28 @@ async def test_fleet_query_is_listed_and_reports_a_missing_vendored_planner(wire
     assert data["ok"] is False and "vendor_fleet_plan.py is missing" in data["error"]
 
 
-async def test_fleet_query_delegates_to_the_vendored_query_and_never_touches_github(wired, monkeypatch, tmp_path):
+@pytest.fixture
+def isolated_fleet_plan_module():
+    """A fake trusted source must not replace the real process-wide provider."""
+    name = "lab_vendored_vendor_fleet_plan"
+    previous = sys.modules.pop(name, None)
+    try:
+        yield
+    finally:
+        sys.modules.pop(name, None)
+        if previous is not None:
+            sys.modules[name] = previous
+
+
+async def test_fleet_query_delegates_to_the_vendored_query_and_never_touches_github(
+    wired, monkeypatch, tmp_path, isolated_fleet_plan_module
+):
     mcp, patch_client = wired
     _client, stub = patch_client({})  # any GitHub call would raise KeyError inside the stub
+    import mcp_toolcall_lab.github_ops_server as gos
     monkeypatch.setenv("VENDOR_FLEET_PLAN_PY", str(_fake_fleet_plan(tmp_path)))
+    planner = gos.load_fleet_plan()
+    assert gos.load_gh_ops() is gos.gh_ops
     async with FastMCPClient(transport=mcp) as client:
         who = _data(await client.call_tool("fleet_query", {"kind": "who", "term": "old-app"}))
         deps = _data(await client.call_tool("fleet_query", {"kind": "deps", "term": "app", "graph": "https://example.invalid/g.jsonld"}))
@@ -1847,6 +1865,11 @@ async def test_fleet_query_delegates_to_the_vendored_query_and_never_touches_git
     assert facts["ok"] and facts["rows"][0]["no"] == "FLEET-1"
     assert none["ok"] is True and none["matched"] is False and none["rows"] == []
     assert stub.calls == []
+    assert gos.load_fleet_plan() is planner
+    assert len(planner.CALLS) == 6
+    monkeypatch.delenv("VENDOR_FLEET_PLAN_PY")
+    with pytest.raises(ImportError, match="another source"):
+        gos.load_fleet_plan()
 
 
 async def test_fleet_query_schema_bounds_kind_severity_and_https_graph(wired):

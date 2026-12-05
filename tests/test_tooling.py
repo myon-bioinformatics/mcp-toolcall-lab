@@ -65,7 +65,7 @@ def sample_record():
 
 
 def test_tracked_bytes_uses_canonical_inspector_paths(tmp_path, monkeypatch):
-    from scripts.mcp_lab_support import load_cli_args
+    from mcp_toolcall_lab.vendor_support import load_cli_args
 
     gh = diagnostics._load_gh_identity()
     assert gh is load_cli_args().load_vendored(
@@ -771,7 +771,7 @@ def test_ci_command_uses_locked_cli_args_and_preserves_failure_status():
     from runpy import run_path
 
     checks = run_path(str(ROOT / "scripts/ci_checks.py"))
-    from scripts.mcp_lab_support import load_cli_args
+    from mcp_toolcall_lab.vendor_support import load_cli_args
     shared = load_cli_args()
     assert checks["_cli_args"] is shared
     assert "_run_checked" not in checks

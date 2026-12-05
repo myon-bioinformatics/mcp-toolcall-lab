@@ -4,21 +4,18 @@ Source: myon-bioinformatics/Ironmate@1281553 (MIT).
 Run from a source checkout with PYTHONPATH=src python -m mcp_toolcall_lab.gradio_galleria.
 """
 from __future__ import annotations
-import csv, io, json, sys
-from importlib.util import module_from_spec, spec_from_file_location
+import csv, io, json
 from pathlib import Path; from typing import Dict, Mapping, Optional
 
-from mcp_toolcall_lab.markdown_lib import REPO_ROOT, load_markdown
+from mcp_toolcall_lab.markdown_lib import load_markdown
+from mcp_toolcall_lab.vendor_support import REPO_ROOT, load_cli_args
 
 # The optional Galleria is the actual consumer of the ASCII renderer.
 # Load its checked-out source directly, never via an HTML/Markdown adapter.
 _artist_file = REPO_ROOT / "vendor" / "ascii_artist.py"
-_spec = spec_from_file_location("mcp_galleria_ascii_artist", _artist_file)
-if _spec is None or _spec.loader is None:
+if not _artist_file.is_file():
     raise FileNotFoundError(f"Galleria needs vendored ASCII art: {_artist_file}")
-_artist = module_from_spec(_spec)
-sys.modules[_spec.name] = _artist  # dataclasses need their defining module registered
-_spec.loader.exec_module(_artist)
+_artist = load_cli_args().load_vendored("mcp_galleria_ascii_artist", _artist_file)
 _markdown = load_markdown()
 if _markdown is None:
     raise RuntimeError("Galleria requires the checkout's vendored Markdown source")

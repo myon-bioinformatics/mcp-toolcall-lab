@@ -1,13 +1,16 @@
-"""Checkout-only bootstrap for the locked cli_args provider shared by CI and tests."""
+"""One locked CLI provider bootstrap for source checkouts and installed packages."""
+from pathlib import Path
+
+_PACKAGE = Path(__file__).resolve().parent
+_CHECKOUT = _PACKAGE.parent.name == "src"
+REPO_ROOT = _PACKAGE.parents[1] if _CHECKOUT else _PACKAGE
 
 def load_cli_args():
     """Load the single trusted provider without changing the import search path."""
     import importlib.util
     import sys
-    from pathlib import Path
-
     key = "mcp_toolcall_lab_cli_args"
-    source = (Path(__file__).resolve().parents[1] / "vendor/cli_args.py").resolve(strict=True)
+    source = (REPO_ROOT / "vendor/cli_args.py" if _CHECKOUT else _PACKAGE / "cli_args.py").resolve(strict=True)
     if key not in sys.modules:
         spec = importlib.util.spec_from_file_location(key, source)
         module = importlib.util.module_from_spec(spec)

@@ -19,7 +19,7 @@ from unittest.mock import Mock, patch
 import pytest
 
 
-from scripts.mcp_lab_support import load_cli_args
+from mcp_toolcall_lab.vendor_support import load_cli_args
 
 
 _cli_args = load_cli_args()

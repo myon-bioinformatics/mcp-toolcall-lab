@@ -16,7 +16,7 @@ RUN python -m pip install --no-cache-dir --require-hashes --no-deps --no-build-i
     && rm /tmp/runtime-requirements.txt
 COPY src/mcp_toolcall_lab /app/src/mcp_toolcall_lab
 COPY vendor.lock.json /app/vendor.lock.json
-COPY vendor/markdown.py vendor/markdown-LICENSE /app/vendor/
+COPY vendor/markdown.py vendor/markdown-LICENSE vendor/cli_args.py /app/vendor/
 ENV PYTHONPATH=/app/src
 ENV MCP_HOST=0.0.0.0
 ENV MCP_PORT=8000

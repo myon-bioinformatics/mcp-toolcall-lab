@@ -6,17 +6,11 @@ The lab retains only corpus-specific inclusive section and fuzzy lookup policy.
 
 from __future__ import annotations
 
-import hashlib, importlib.util, json, re, sys
+import hashlib, json, re
 from dataclasses import dataclass; from pathlib import Path; from types import ModuleType
 
-def _repo_root() -> Path:
-    here = Path(__file__).resolve()
-    if here.parent.name == "mcp_toolcall_lab" and here.parent.parent.name == "src":
-        return here.parents[2]
-    return here.parent  # installed wheel with packaged vendor files
+from .vendor_support import REPO_ROOT, load_cli_args
 
-
-REPO_ROOT = _repo_root()
 VENDOR_LOCK_PATH = REPO_ROOT / "vendor.lock.json"
 MARKDOWN_LOCK_DESTINATION = "vendor/markdown.py"
 
@@ -94,29 +88,7 @@ def load_markdown() -> ModuleType | None:
     path = markdown_py_path()
     if path is None:
         return None
-    spec = importlib.util.spec_from_file_location("lab_vendored_markdown", path)
-    if spec is None or spec.loader is None:
-        return None
-    module = importlib.util.module_from_spec(spec)
-    # dataclasses resolves postponed annotations through sys.modules while
-    # decorating classes. Register dynamic modules before exec_module(), just
-    # like the normal import machinery does.
-    previous = sys.modules.get(spec.name)
-    sys.modules[spec.name] = module
-    try:
-        spec.loader.exec_module(module)
-    except Exception:
-        if previous is None:
-            sys.modules.pop(spec.name, None)
-        else:
-            sys.modules[spec.name] = previous
-        raise
-    return module
-
-
-def git_blob_sha(path: Path) -> str:
-    data = path.read_bytes()
-    return hashlib.sha1(b"blob %d\0" % len(data) + data).hexdigest()
+    return load_cli_args().load_vendored("lab_vendored_markdown", path)
 
 
 def _markdown_lock_entry() -> dict[str, str]:
@@ -139,8 +111,9 @@ def assert_markdown_provenance(path: Path | None = None) -> dict[str, str]:
     target = path or markdown_py_path()
     if target is None:
         raise FileNotFoundError("vendor/markdown.py is missing")
-    digest = hashlib.sha256(target.read_bytes()).hexdigest()
-    blob = git_blob_sha(target)
+    data = target.read_bytes()
+    digest = hashlib.sha256(data).hexdigest()
+    blob = hashlib.sha1(b"blob %d\0" % len(data) + data).hexdigest()
     if blob != recorded["blob_sha"] or digest != recorded["sha256"]:
         raise ValueError(
             f"vendored markdown.py does not match vendor.lock.json: "

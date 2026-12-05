@@ -22,7 +22,7 @@ JSONL_NAME = "repository-diagnostics.jsonl"
 
 def _load_gh_identity() -> ModuleType:
     """Load the checkout-only provider through the existing shared bootstrap."""
-    from scripts.mcp_lab_support import load_cli_args
+    from .vendor_support import load_cli_args
 
     return load_cli_args().load_vendored("mcp_toolcall_lab_vendor_gh_identity", GH_IDENTITY_PATH)
 

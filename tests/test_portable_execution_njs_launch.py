@@ -578,6 +578,7 @@ def _pytest_on_mutated_portable_execution(
         shutil.copytree(ROOT / "src/mcp_toolcall_lab/static", target_dir / "static")
         shutil.copytree(ROOT / "src/mcp_toolcall_lab/adapters", target_dir / "adapters")
         shutil.copytree(ROOT / "src/mcp_toolcall_lab/mock", target_dir / "mock")
+        shutil.copy2(ROOT / "src/mcp_toolcall_lab/vendor_support.py", target_dir / "vendor_support.py")
         (target_dir / "__init__.py").write_text("", encoding="utf-8")
         (target_dir / "portable_execution.py").write_text(source, encoding="utf-8")
         isolated = overlay / "isolated"
@@ -590,7 +591,7 @@ def _pytest_on_mutated_portable_execution(
         argv = [sys.executable, "-m", "pytest"]
         if collect_only:
             argv.append("--collect-only")
-        argv.extend([node_test_id, "-q", "--tb=no"])
+        argv.extend([node_test_id, "-q", "--tb=short"])
         completed = subprocess.run(argv, cwd=isolated, env=env, check=False)
         return completed.returncode
 

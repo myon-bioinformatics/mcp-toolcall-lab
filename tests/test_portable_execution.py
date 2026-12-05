@@ -6,7 +6,7 @@ from mcp_toolcall_lab.adapters.engine_adapter import distill_engine_adapter, exp
 from mcp_toolcall_lab.portable_execution import CONTRACT, execute, request_sha256
 
 
-from scripts.mcp_lab_support import load_cli_args
+from mcp_toolcall_lab.vendor_support import load_cli_args
 
 
 _cli_args = load_cli_args()
