@@ -65,6 +65,12 @@ def sample_record():
 
 
 def test_tracked_bytes_uses_canonical_inspector_paths(tmp_path, monkeypatch):
+    from scripts.mcp_lab_support import load_cli_args
+
+    gh = diagnostics._load_gh_identity()
+    assert gh is load_cli_args().load_vendored(
+        "mcp_toolcall_lab_vendor_gh_identity", diagnostics.GH_IDENTITY_PATH)
+    assert not hasattr(diagnostics, "_tracked_file_inventory")
     (tmp_path / "space 日本語.txt").write_bytes(b"abc")
     fake = SimpleNamespace(
         ls_files=lambda root: {
@@ -73,9 +79,9 @@ def test_tracked_bytes_uses_canonical_inspector_paths(tmp_path, monkeypatch):
         }
     )
     monkeypatch.setattr(
-        diagnostics,
-        "_tracked_file_inventory",
-        lambda root, **kwargs: fake.ls_files(root),
+        diagnostics._load_gh_identity(),
+        "git_ls_files",
+        fake.ls_files,
     )
     assert diagnostics._tracked_bytes(tmp_path) == 3
 
@@ -85,9 +91,9 @@ def test_tracked_bytes_rejects_truncated_inventory(tmp_path, monkeypatch):
         ls_files=lambda root: {"paths": ["partial"], "truncated": True}
     )
     monkeypatch.setattr(
-        diagnostics,
-        "_tracked_file_inventory",
-        lambda root, **kwargs: fake.ls_files(root),
+        diagnostics._load_gh_identity(),
+        "git_ls_files",
+        fake.ls_files,
     )
     with pytest.raises(RuntimeError, match="truncated"):
         diagnostics._tracked_bytes(tmp_path)
