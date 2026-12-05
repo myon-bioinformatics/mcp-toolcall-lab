@@ -10,7 +10,6 @@ import sys
 import xml.etree.ElementTree as ET
 from io import BytesIO
 from pathlib import Path
-from types import SimpleNamespace
 from urllib.error import HTTPError, URLError
 
 import pytest
@@ -64,39 +63,29 @@ def sample_record():
     )
 
 
-def test_tracked_bytes_uses_canonical_inspector_paths(tmp_path, monkeypatch):
+def test_diagnostics_delegates_tracked_bytes(monkeypatch):
     from mcp_toolcall_lab.vendor_support import load_cli_args
 
     gh = diagnostics._load_gh_identity()
     assert gh is load_cli_args().load_vendored(
         "mcp_toolcall_lab_vendor_gh_identity", diagnostics.GH_IDENTITY_PATH)
-    assert not hasattr(diagnostics, "_tracked_file_inventory")
-    (tmp_path / "space 日本語.txt").write_bytes(b"abc")
-    fake = SimpleNamespace(
-        ls_files=lambda root: {
-            "paths": ["space 日本語.txt", "missing.txt"],
-            "truncated": False,
-        }
-    )
-    monkeypatch.setattr(
-        diagnostics._load_gh_identity(),
-        "git_ls_files",
-        fake.ls_files,
-    )
-    assert diagnostics._tracked_bytes(tmp_path) == 3
+    calls = []
+
+    def measure(root):
+        calls.append(root)
+        return 3
+
+    monkeypatch.setattr(gh, "git_tracked_file_bytes", measure)
+    assert diagnostics.build_record({})["measurements"]["working_tree_bytes"] == 3
+    assert calls == [diagnostics.REPO_ROOT]
+    assert not hasattr(diagnostics, "_tracked_bytes")
 
 
-def test_tracked_bytes_rejects_truncated_inventory(tmp_path, monkeypatch):
-    fake = SimpleNamespace(
-        ls_files=lambda root: {"paths": ["partial"], "truncated": True}
-    )
-    monkeypatch.setattr(
-        diagnostics._load_gh_identity(),
-        "git_ls_files",
-        fake.ls_files,
-    )
+def test_diagnostics_rejects_truncated_inventory(monkeypatch):
+    monkeypatch.setattr(diagnostics._load_gh_identity(), "git_ls_files",
+                        lambda root, **kwargs: {"paths": ["partial"], "truncated": True})
     with pytest.raises(RuntimeError, match="truncated"):
-        diagnostics._tracked_bytes(tmp_path)
+        diagnostics.build_record({})
 
 
 def test_build_record_ignores_mismatched_github_sha():
