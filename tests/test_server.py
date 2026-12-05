@@ -1588,6 +1588,7 @@ async def test_check_runs_tool_summarizes_without_waiting(wired):
     assert data["total"] == 2
     assert data["failed"] == 1
     assert data["succeeded"] == 1
+    assert data["state"] == "failed"
     assert data["ok"] is False
     assert "failed" in data["reason"]
     assert data["sha"] == HEAD

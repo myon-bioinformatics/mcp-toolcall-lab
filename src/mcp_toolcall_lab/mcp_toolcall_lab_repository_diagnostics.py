@@ -33,18 +33,6 @@ def _metadata_jsonl(record: dict[str, Any]) -> str:
     return json.dumps(record, ensure_ascii=False, sort_keys=True, separators=(",", ":")) + "\n"
 
 
-def _tracked_bytes(root: Path = REPO_ROOT) -> int:
-    observation = _load_gh_identity().git_ls_files(root)
-    if observation["truncated"]:
-        raise RuntimeError("tracked-file inventory was truncated")
-    total = 0
-    for item in observation["paths"]:
-        path = root / item
-        if path.is_file():
-            total += path.stat().st_size
-    return total
-
-
 def build_record(
     env: Mapping[str, str] | None = None,
     *,
@@ -54,7 +42,7 @@ def build_record(
     """Build canonical metadata v1 from checkout HEAD via vendored gh_identity."""
     gh = _load_gh_identity()
     root = str(REPO_ROOT)
-    wtb = _tracked_bytes(REPO_ROOT) if working_tree_bytes is None else working_tree_bytes
+    wtb = gh.git_tracked_file_bytes(REPO_ROOT) if working_tree_bytes is None else working_tree_bytes
     tooling = gh.tool_versions(_TOOLING_COMMANDS, include_python=True)
     record = gh.repository_metadata_v1(
         root,

@@ -410,12 +410,6 @@ def _fetch_extract_payload(title: str, lang: str) -> dict[str, Any]:
     return payload
 
 
-def _fetch_extract(title: str, lang: str) -> tuple[str, str]:
-    """Return (canonical_title, plaintext_extract_with_wiki_headings)."""
-    payload = _fetch_extract_payload(title, lang)
-    return _parse_extract_payload(payload, title, lang)
-
-
 def _load_uncached(title: str, lang: str) -> tuple[WikipediaArticle, tuple[str, ...]]:
     payload = _fetch_extract_payload(title, lang)
     canonical_title, extract = _parse_extract_payload(payload, title, lang)
