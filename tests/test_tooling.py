@@ -41,9 +41,9 @@ class Response(BytesIO):
 
 def sample_record():
     gh = diagnostics._load_gh_identity()
-    return gh.validate_repository_metadata_v1(
+    return gh.validate_repository_metadata(
         {
-            "schema_version": gh.REPOSITORY_METADATA_V1_SCHEMA,
+            "schema_version": gh.REPOSITORY_METADATA_SCHEMA,
             "repository": {"full_name": "myon-bioinformatics/mcp-toolcall-lab"},
             "head": {
                 "sha": "168a284ff33fff88217e7f4252d50c6723a94ef9",
@@ -181,7 +181,7 @@ def test_build_record_matches_canonical_synthetic_checkout(
         working_tree_bytes=working_tree_bytes,
     )
 
-    expected = gh.repository_metadata_v1(
+    expected = gh.repository_metadata(
         str(checkout),
         repository=diagnostics.REPOSITORY,
         env=env,
@@ -225,14 +225,14 @@ def test_build_record_revalidates_after_generated_at_override(monkeypatch):
         return dict(invalid)
 
     validate_calls = []
-    original_validate = gh.validate_repository_metadata_v1
+    original_validate = gh.validate_repository_metadata
 
     def tracked_validate(record):
         validate_calls.append(record)
         return original_validate(record)
 
-    monkeypatch.setattr(gh, "repository_metadata_v1", broken_metadata_v1)
-    monkeypatch.setattr(gh, "validate_repository_metadata_v1", tracked_validate)
+    monkeypatch.setattr(gh, "repository_metadata", broken_metadata_v1)
+    monkeypatch.setattr(gh, "validate_repository_metadata", tracked_validate)
     monkeypatch.setattr(diagnostics, "_load_gh_identity", lambda: gh)
     with pytest.raises(ValueError, match="short_sha"):
         diagnostics.build_record(
@@ -246,7 +246,7 @@ def test_build_record_revalidates_after_generated_at_override(monkeypatch):
 def test_vendor_readme_documents_gh_identity_metadata():
     readme = (diagnostics.REPO_ROOT / "vendor" / "README.md").read_text(encoding="utf-8")
     section = readme.split("# Vendored `gh_identity.py`", 1)[1]
-    assert "validate_repository_metadata_v1" in section
+    assert "validate_repository_metadata" in section
     assert "vendor.lock.json" in section
     assert "shim is not vendored" in section
 

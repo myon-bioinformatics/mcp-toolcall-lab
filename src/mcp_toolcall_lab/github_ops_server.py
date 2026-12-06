@@ -205,7 +205,7 @@ def create_mcp() -> FastMCP:
 
     @mcp.tool(
         description=(
-            "Check-run summary for one commit SHA: total/pending/failed/succeeded counts, a "
+            "Check-run summary for one commit SHA: state, count and by_conclusion counts, a "
             "reason when not green, and each run's id/name/status/conclusion/annotations_count. "
             "A single read -- unlike gh_ops's own `checks-wait` CLI command, this never polls or "
             "sleeps, so it returns immediately whatever the current state is."

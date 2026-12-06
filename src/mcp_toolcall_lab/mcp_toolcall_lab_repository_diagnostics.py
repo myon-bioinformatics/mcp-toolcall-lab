@@ -29,7 +29,7 @@ def _load_gh_identity() -> ModuleType:
 
 def _metadata_jsonl(record: dict[str, Any]) -> str:
     gh = _load_gh_identity()
-    gh.validate_repository_metadata_v1(record)
+    gh.validate_repository_metadata(record)
     return json.dumps(record, ensure_ascii=False, sort_keys=True, separators=(",", ":")) + "\n"
 
 
@@ -44,7 +44,7 @@ def build_record(
     root = str(REPO_ROOT)
     wtb = gh.git_tracked_file_bytes(REPO_ROOT) if working_tree_bytes is None else working_tree_bytes
     tooling = gh.tool_versions(_TOOLING_COMMANDS, include_python=True)
-    record = gh.repository_metadata_v1(
+    record = gh.repository_metadata(
         root,
         repository=REPOSITORY,
         env=os.environ if env is None else env,
@@ -54,7 +54,7 @@ def build_record(
     if now is not None:
         record = dict(record)
         record["generated_at"] = now
-        gh.validate_repository_metadata_v1(record)
+        gh.validate_repository_metadata(record)
     return record
 
 
