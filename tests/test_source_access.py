@@ -22,7 +22,7 @@ from mcp_toolcall_lab.adapters.css_inspect import declarations, inspect_css
 from mcp_toolcall_lab.adapters.html_snapshot import MAX_BYTES, extract
 from mcp_toolcall_lab.adapters.niconico_source import register_niconico
 from mcp_toolcall_lab.conversation_url import main, parse_reference
-from mcp_toolcall_lab.github_public_resolver import candidate_urls, diagnostics_payload, probe_url, resolve_public_github
+from mcp_toolcall_lab.github_public_resolver import candidate_urls, diagnostics_payload, probe_url, resolve_public_github, write_diagnostics
 from mcp_toolcall_lab.source_access import default_registry, make_snapshot
 from mcp_toolcall_lab.trace_probe import extract_ids_from_url
 
@@ -899,18 +899,19 @@ def test_synthetic_http_error_without_fp_keeps_requested_url():
 
 
 def _record(branch="main", full_name="octo/demo"):
-    return {"repository": {"full_name": full_name}, "head": {"branch": branch}}
+    return {"repository": {"full_name": full_name}, "head": {"branch": branch}, "generated_at": "2026-12-06T00:00:00Z"}
 
 
 def test_diagnostics_payload_is_metadata_plus_the_resolver():
-    """The shape ascii_artist and markdown write (no extra keys), probed through the given opener."""
+    """The shape ascii_artist, markdown and this lab write, probed through the given opener."""
     seen = []
     def opener(request, timeout):
         seen.append(request.full_url)
         return Response_github_public_resolver(200, request.full_url)
     record = _record()
     payload = diagnostics_payload(record, opener=opener)
-    assert set(payload) == {"metadata", "resolver"} and payload["metadata"] is record
+    assert set(payload) == {"schema_version", "metadata", "resolver", "generated_at"} and payload["metadata"] is record
+    assert (payload["schema_version"], payload["generated_at"]) == ("1.0", record["generated_at"])
     assert payload["resolver"]["status"] == "observed" and payload["resolver"]["path"] == "README.md"
     assert seen == [item["url"] for item in candidate_urls("octo/demo", ref="main", path="README.md")]
     assert diagnostics_payload(record, probe=False)["resolver"] == resolve_public_github("octo/demo", path="README.md", probe=False)
@@ -1644,3 +1645,11 @@ def test_keyless_markdown_requires_the_provider_and_loads_it_once(monkeypatch, k
     monkeypatch.setattr(keyless, "load_markdown", lambda: None)
     with pytest.raises(FileNotFoundError, match="vendor/markdown.py"):
         keyless.markdown("search_wikidata", record)
+
+
+def test_write_diagnostics_writes_the_payload_and_the_record(tmp_path):
+    record = _record()
+    payload = write_diagnostics(tmp_path / "site", record, probe=False)
+    assert json.loads((tmp_path / "site/repository-diagnostics.json").read_text(encoding="utf-8")) == payload
+    assert (tmp_path / "site/repository-diagnostics.jsonl").read_text(encoding="utf-8") == json.dumps(
+        record, ensure_ascii=False, sort_keys=True, separators=(",", ":")) + "\n"

@@ -7,17 +7,15 @@ duplicating resolver semantics.
 """
 from __future__ import annotations
 
-import json, os, sys
+import os, sys
 from pathlib import Path; from types import ModuleType; from typing import Any, Mapping
 
-from .github_public_resolver import diagnostics_payload
+from .github_public_resolver import write_diagnostics
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 GH_IDENTITY_PATH = REPO_ROOT / "vendor" / "gh_identity.py"
 REPOSITORY = "myon-bioinformatics/mcp-toolcall-lab"
 _TOOLING_COMMANDS = ("git", "gh", "node", "npm", "npx")
-JSON_NAME = "repository-diagnostics.json"
-JSONL_NAME = "repository-diagnostics.jsonl"
 
 
 def _load_gh_identity() -> ModuleType:
@@ -27,53 +25,30 @@ def _load_gh_identity() -> ModuleType:
     return load_cli_args().load_vendored("mcp_toolcall_lab_vendor_gh_identity", GH_IDENTITY_PATH)
 
 
-def _metadata_jsonl(record: dict[str, Any]) -> str:
-    gh = _load_gh_identity()
-    gh.validate_repository_metadata(record)
-    return json.dumps(record, ensure_ascii=False, sort_keys=True, separators=(",", ":")) + "\n"
-
-
 def build_record(
     env: Mapping[str, str] | None = None,
     *,
     now: str | None = None,
     working_tree_bytes: int | None = None,
 ) -> dict[str, Any]:
-    """Build canonical metadata v1 from checkout HEAD via vendored gh_identity."""
+    """The gh_identity repository-metadata record for this checkout's HEAD."""
     gh = _load_gh_identity()
     root = str(REPO_ROOT)
     wtb = gh.git_tracked_file_bytes(REPO_ROOT) if working_tree_bytes is None else working_tree_bytes
     tooling = gh.tool_versions(_TOOLING_COMMANDS, include_python=True)
-    record = gh.repository_metadata(
+    return gh.repository_metadata(
         root,
         repository=REPOSITORY,
         env=os.environ if env is None else env,
         measurements={"working_tree_bytes": wtb},
         tooling=tooling,
+        generated_at=now,
     )
-    if now is not None:
-        record = dict(record)
-        record["generated_at"] = now
-        gh.validate_repository_metadata(record)
-    return record
-
-
-def build_payload(
-    record: dict[str, Any],
-    *,
-    probe: bool = True,
-    opener: Any = None,
-) -> dict[str, Any]:
-    """Combine canonical metadata with anonymous resolver evidence (``diagnostics_payload`` plus this page's schema keys)."""
-    kwargs: dict[str, Any] = {"probe": probe}
-    if opener is not None:
-        kwargs["opener"] = opener
-    return {"schema_version": "1.0", **diagnostics_payload(record, **kwargs), "generated_at": record["generated_at"]}
 
 
 def panel_html() -> str:
     """🩺 The lab page's ``#diagnostics`` panel: PySaiyanWeBoo's diagnostics card (its CSS and renderer embedded, nothing
-    from a CDN), filled from ``JSON_NAME`` beside the page; one page, not a page of its own."""
+    from a CDN), filled from ``repository-diagnostics.json`` beside the page; one page, not a page of its own."""
     import pysaiyanweboo  # the pinned git dependency (pages group / test extra)
 
     body = pysaiyanweboo.repository_diagnostics_body(REPOSITORY, icon=None,
@@ -81,7 +56,7 @@ def panel_html() -> str:
     return (body.replace("<h1 ", "<h2 ", 1).replace("</h1>", "</h2>", 1)   # 🔢 the page keeps its one h1
             + f"<style>{pysaiyanweboo.css_source('repository-diagnostics.css')}</style>"
             + pysaiyanweboo.classic_script(pysaiyanweboo.js_source("repository-diagnostics.js"))
-            + pysaiyanweboo.classic_script(f'RepositoryDiagnostics.mount(document, "./{JSON_NAME}");'))
+            + pysaiyanweboo.classic_script('RepositoryDiagnostics.mount(document, "./repository-diagnostics.json");'))
 
 
 def write_pages(
@@ -91,19 +66,7 @@ def write_pages(
     env: Mapping[str, str] | None = None,
 ) -> dict[str, Any]:
     """Write the JSON and JSONL the lab page's ``#diagnostics`` panel reads into a Pages tree."""
-    out_dir.mkdir(parents=True, exist_ok=True)
-    record = build_record(env)
-    payload = build_payload(record, probe=probe)
-
-    (out_dir / JSON_NAME).write_text(
-        json.dumps(payload, ensure_ascii=False, sort_keys=True, indent=2) + "\n",
-        encoding="utf-8",
-    )
-    (out_dir / JSONL_NAME).write_text(
-        _metadata_jsonl(record),
-        encoding="utf-8",
-    )
-    return payload
+    return write_diagnostics(out_dir, build_record(env), probe=probe)
 
 
 def main(argv=None):

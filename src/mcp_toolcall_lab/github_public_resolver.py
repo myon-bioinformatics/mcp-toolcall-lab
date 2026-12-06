@@ -6,7 +6,7 @@ It never accepts credentials and never turns an unobserved resource into
 """
 from __future__ import annotations
 
-import http.client, re
+import http.client, json, re
 from pathlib import Path
 from runpy import run_path
 from datetime import datetime, timezone; from typing import Any, Callable; from urllib.error import HTTPError, URLError; from urllib.request import Request, urlopen
@@ -158,21 +158,41 @@ def diagnostics_payload(
     probe: bool = True,
     opener: Callable[..., Any] = urlopen,
 ) -> dict[str, Any]:
-    """``{"metadata", "resolver"}`` for a repository diagnostics page, from a repository-metadata v1 record.
+    """``{"schema_version", "metadata", "resolver", "generated_at"}`` for a repository diagnostics page.
 
-    The resolver looks at the record's repository and head branch. A branch that is not a simple Git
-    ref (a detached head, for one) is reported as ``not_checked`` with ``reason: unsupported_ref``
-    instead of raising; an invalid repository name still raises. ascii_artist, markdown and this
-    repository each carried this as ``build_payload``; repository_diagnostics.js reads the result.
+    ``record`` is a gh_identity repository-metadata record. The resolver looks at its repository and
+    head branch. A branch that is not a simple Git ref (a detached head, for one) is reported as
+    ``not_checked`` with ``reason: unsupported_ref`` instead of raising; an invalid repository name
+    still raises. PySaiyanWeBoo's repository_diagnostics.js reads the result.
     """
     repository, ref = record["repository"]["full_name"], record["head"]["branch"]
     _repo(repository)
     try:
         _ref(ref)
     except ValueError:
-        return {"metadata": record, "resolver": {
-            "repository": repository, "ref": ref, "path": path, "auth": "anonymous",
-            "candidates": [], "observations": [], "status": "not_checked", "reason": "unsupported_ref",
-        }}
-    return {"metadata": record,
-            "resolver": resolve_public_github(repository, ref=ref, path=path, probe=probe, opener=opener)}
+        resolver = {"repository": repository, "ref": ref, "path": path, "auth": "anonymous",
+                    "candidates": [], "observations": [], "status": "not_checked", "reason": "unsupported_ref"}
+    else:
+        resolver = resolve_public_github(repository, ref=ref, path=path, probe=probe, opener=opener)
+    return {"schema_version": "1.0", "metadata": record, "resolver": resolver, "generated_at": record["generated_at"]}
+
+
+def write_diagnostics(
+    out_dir: Path,
+    record: dict[str, Any],
+    *,
+    probe: bool = True,
+    opener: Callable[..., Any] = urlopen,
+) -> dict[str, Any]:
+    """Write ``repository-diagnostics.json`` (the payload) and ``.jsonl`` (the record on one line); return the payload.
+
+    ascii_artist, markdown and this repository publish these two files beside PySaiyanWeBoo's diagnostics page.
+    """
+    out_dir = Path(out_dir)
+    out_dir.mkdir(parents=True, exist_ok=True)
+    payload = diagnostics_payload(record, probe=probe, opener=opener)
+    (out_dir / "repository-diagnostics.json").write_text(
+        json.dumps(payload, ensure_ascii=False, sort_keys=True, indent=2) + "\n", encoding="utf-8")
+    (out_dir / "repository-diagnostics.jsonl").write_text(
+        json.dumps(record, ensure_ascii=False, sort_keys=True, separators=(",", ":")) + "\n", encoding="utf-8")
+    return payload

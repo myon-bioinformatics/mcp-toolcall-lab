@@ -20,7 +20,7 @@ from mcp_toolcall_lab import mcp_toolcall_lab_repository_diagnostics as diagnost
 from mcp_toolcall_lab.docker_logs import (
     digests_from_inspect, parse_compose_line, parse_compose_text, parse_docker_images_digests, redact, timeline_rows,
 )
-from mcp_toolcall_lab.github_public_resolver import candidate_urls, probe_url
+from mcp_toolcall_lab.github_public_resolver import candidate_urls, diagnostics_payload, probe_url
 
 
 # ═══ · mcp toolcall lab repository diagnostics ═══════════════════════════════════════════════════════════
@@ -216,33 +216,6 @@ def test_build_record_measures_tracked_bytes_from_repository_root(tmp_path, monk
     )
 
 
-def test_build_record_revalidates_after_generated_at_override(monkeypatch):
-    gh = diagnostics._load_gh_identity()
-    invalid = sample_record()
-    invalid["head"]["short_sha"] = "deadbeef"
-
-    def broken_metadata_v1(*args, **kwargs):
-        return dict(invalid)
-
-    validate_calls = []
-    original_validate = gh.validate_repository_metadata
-
-    def tracked_validate(record):
-        validate_calls.append(record)
-        return original_validate(record)
-
-    monkeypatch.setattr(gh, "repository_metadata", broken_metadata_v1)
-    monkeypatch.setattr(gh, "validate_repository_metadata", tracked_validate)
-    monkeypatch.setattr(diagnostics, "_load_gh_identity", lambda: gh)
-    with pytest.raises(ValueError, match="short_sha"):
-        diagnostics.build_record(
-            {},
-            now="2026-09-29T12:34:56+00:00",
-            working_tree_bytes=1234,
-        )
-    assert len(validate_calls) == 1
-
-
 def test_vendor_readme_documents_gh_identity_metadata():
     readme = (diagnostics.REPO_ROOT / "vendor" / "README.md").read_text(encoding="utf-8")
     section = readme.split("# Vendored `gh_identity.py`", 1)[1]
@@ -252,7 +225,7 @@ def test_vendor_readme_documents_gh_identity_metadata():
 
 
 def test_payload_reuses_public_resolver_without_probe():
-    payload = diagnostics.build_payload(sample_record(), probe=False)
+    payload = diagnostics_payload(sample_record(), probe=False)
     assert payload["metadata"]["schema_version"] == "1.0"
     assert payload["resolver"]["auth"] == "anonymous"
     assert payload["resolver"]["status"] == "not_checked"
@@ -273,11 +246,11 @@ def test_write_pages_outputs_json_and_jsonl_for_the_panel(tmp_path, monkeypatch)
     monkeypatch.setattr(diagnostics, "build_record", lambda env=None: record)
     payload = diagnostics.write_pages(tmp_path, probe=False)
     assert payload["metadata"] == record
-    parsed = json.loads((tmp_path / diagnostics.JSON_NAME).read_text(encoding="utf-8"))
+    parsed = json.loads((tmp_path / "repository-diagnostics.json").read_text(encoding="utf-8"))
     assert parsed["metadata"] == record
-    jsonl = json.loads((tmp_path / diagnostics.JSONL_NAME).read_text(encoding="utf-8"))
+    jsonl = json.loads((tmp_path / "repository-diagnostics.jsonl").read_text(encoding="utf-8"))
     assert jsonl == record
-    assert sorted(path.name for path in tmp_path.iterdir()) == [diagnostics.JSON_NAME, diagnostics.JSONL_NAME]
+    assert sorted(path.name for path in tmp_path.iterdir()) == ["repository-diagnostics.json", "repository-diagnostics.jsonl"]
 
 
 @pytest.mark.parametrize("repo", ["a.b/demo", "./demo", "bad-/demo", "octo/..", "octo/."])
@@ -325,7 +298,7 @@ def test_http_protocol_failures_are_unverified(exc):
 def test_unsupported_ref_degrades_to_not_checked(branch):
     record = sample_record()
     record["head"]["branch"] = branch
-    payload = diagnostics.build_payload(record, probe=True)
+    payload = diagnostics_payload(record, probe=True)
     assert payload["resolver"]["status"] == "not_checked"
     assert payload["resolver"]["reason"] == "unsupported_ref"
     assert payload["resolver"]["observations"] == []
