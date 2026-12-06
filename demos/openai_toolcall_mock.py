@@ -16,6 +16,9 @@ row includes ``completion_id`` (``chatcmpl-*``) and ``call_ids`` /
 ``inbound_call_ids`` so ``trace_probe`` can join them to a lab ``chat_id``.
 
 Run: ``HOST=0.0.0.0 PORT=8090 python demos/openai_toolcall_mock.py``
+
+The stub-pages ``cpu-llm`` service runs this same file (``PORT=8080``, ``OPENAI_MOCK_MODEL=lab-cpu-lite``);
+``GET /health`` is its compose healthcheck.
 """
 
 from __future__ import annotations
@@ -279,7 +282,8 @@ def decide_assistant_message(body: dict[str, Any]) -> dict[str, Any]:
     messages = list(body.get("messages") or [])
     names = _tool_names(body)
     user_text = _last_user_text(messages)
-    if _has_tool_result(messages):
+    last_user = max((i for i, m in enumerate(messages) if m.get("role") == "user"), default=-1)
+    if _has_tool_result(messages[last_user + 1:]):  # the tool loop answered the latest user turn
         return _final_message()
     tool = _municipality_tool(names)
     if tool and _user_wants_municipality(user_text):
@@ -382,6 +386,9 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_GET(self) -> None:  # noqa: N802
         path = urlparse(self.path).path.rstrip("/")
+        if path in {"", "/health"}:
+            self._send_json({"ok": True, "model": MODEL_ID})
+            return
         if path.endswith("/models"):
             self._send_json(_models_payload())
             return

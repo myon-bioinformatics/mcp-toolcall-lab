@@ -50,11 +50,12 @@ services:
   cpu-llm:
     build:
       context: ../..
-      dockerfile: docker/stub-pages/Dockerfile.cpu
+      dockerfile: docker/librechat-smoke/Dockerfile.openai  # demos/openai_toolcall_mock.py
     environment:
       HOST: "0.0.0.0"
       PORT: "8080"
-      CPU_LLM_LOG: /logs/cpu-llm.jsonl
+      OPENAI_MOCK_MODEL: lab-cpu-lite
+      OPENAI_MOCK_LOG: /logs/cpu-llm.jsonl
     volumes:
       - ../../test-results:/logs
     networks: [lab]

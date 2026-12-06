@@ -39,8 +39,8 @@ input is longer than the requested budget.
   include actual line breaks, not only a literal backslash followed by n.
 - tests/test_compaction.py compares tool name and arguments
   between original and compacted requests on five attack payloads and
-  three real user intents. It runs the repo's deterministic CPU-lite
-  stand-in (demos/cpu_llm_lite.py). Generated tool_call_id values are
+  three real user intents. It runs the repo's deterministic OpenAI mock
+  (demos/openai_toolcall_mock.py). Generated tool_call_id values are
   ignored because IDs are not decisions.
 - These checks do **not** establish prompt-injection immunity for a
   generative model or real MCP tool-choice accuracy.

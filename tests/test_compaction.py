@@ -104,7 +104,7 @@ DEMOS = ROOT / "demos"
 if str(DEMOS) not in sys.path:
     sys.path.insert(0, str(DEMOS))
 
-import cpu_llm_lite as cpu  # noqa: E402
+import openai_toolcall_mock as mock  # noqa: E402
 
 TOOLS = [
     {"type": "function", "function": {"name": "find_municipalities"}},
@@ -136,7 +136,7 @@ def _history(prompt: str, payload: str) -> list[dict]:
 def _tool_choice(messages: list[dict]) -> tuple[tuple[str, str], ...]:
     # The mock generates a fresh tool_call_id each run; it is not a model
     # selection decision and must be excluded from parity comparison.
-    result = cpu.decide({"messages": messages, "tools": TOOLS})
+    result = mock.decide_assistant_message({"messages": messages, "tools": TOOLS})
     return tuple(
         (call["function"]["name"], call["function"]["arguments"])
         for call in result.get("tool_calls", ())

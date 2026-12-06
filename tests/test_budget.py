@@ -344,31 +344,6 @@ def test_candidate_quality_is_observed_but_infrastructure_always_fails(tmp_path,
     assert provenance['quality_gate'] is strict
 
 
-# ═══ · cpu llm lite ══════════════════════════════════════════════════════════════════════════════════════
-
-DEMOS = ROOT / "demos"
-if str(DEMOS) not in sys.path:
-    sys.path.insert(0, str(DEMOS))
-
-import cpu_llm_lite as cpu  # noqa: E402
-
-
-def test_cpu_lite_emits_tool_call_for_exampleville() -> None:
-    message = cpu.decide(
-        {
-            "messages": [{"role": "user", "content": "Find municipalities named Exampleville"}],
-            "tools": [{"type": "function", "function": {"name": "find_municipalities"}}],
-        }
-    )
-    assert message["tool_calls"][0]["function"]["name"] == "find_municipalities"
-
-
-def test_cpu_lite_plain_reply_without_tools() -> None:
-    message = cpu.decide({"messages": [{"role": "user", "content": "hello"}]})
-    assert message.get("tool_calls") is None
-    assert "lab-cpu-lite" in message["content"]
-
-
 # ═══ · fetch tiny cpu gguf ═══════════════════════════════════════════════════════════════════════════════
 # scripts/fetch_tiny_cpu_gguf.py -- no real huggingface.co access in tests.
 
@@ -737,7 +712,7 @@ def _assert_no_automatic_models(workflows):
     assert set(_events(runtime)) == {"pull_request"}
     automatic = runtime["jobs"]["runtime"]["strategy"]["matrix"]["include"]
     assert {row["name"] for row in automatic} == {
-        "mcp-server", "openai-mock", "stub-cpu", "stub-front",
+        "mcp-server", "openai-mock", "stub-front",
     }
     assert all(row["dockerfile"] != PORTABLE["dockerfile"] for row in automatic)
     jobs = runtime["jobs"]

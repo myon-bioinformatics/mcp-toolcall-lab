@@ -24,7 +24,7 @@ from mcp_toolcall_lab.antipatterns import (  # noqa: E402
 STUB = os.environ.get("STUB_BASE_URL", "http://127.0.0.1:8765").rstrip("/")
 CPU = os.environ.get("CPU_LLM_BASE_URL", "http://127.0.0.1:8080").rstrip("/")
 PROMPT = os.environ.get("STUB_CHAT_MESSAGE", "Find municipalities named Exampleville")
-# "lite-stub" (demos/cpu_llm_lite.py, always available) or "real-gguf"
+# "lite-stub" (demos/openai_toolcall_mock.py, always available) or "real-gguf"
 # (docker-compose.gguf.yml overlay, opt-in — see docs/stub-pages.md).
 CPU_LLM_BACKEND = os.environ.get("CPU_LLM_BACKEND", "lite-stub")
 OUT = Path(os.environ.get("STUB_LAST_RUN", str(ROOT / "test-results" / "last-run.json")))
@@ -64,7 +64,7 @@ def _cpu_completion_ok() -> tuple[bool, str]:
     up (health 200) while inference itself is broken (OOM, bad model args,
     a real GGUF that never finished loading) — that gap is the point of a
     separate check. Works unmodified against both the lite stand-in
-    (demos/cpu_llm_lite.py) and a real llama.cpp server, since both speak
+    (demos/openai_toolcall_mock.py) and a real llama.cpp server, since both speak
     the same OpenAI-compatible endpoint."""
     status, body = _post_json(
         f"{CPU}/v1/chat/completions",

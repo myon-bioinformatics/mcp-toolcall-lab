@@ -1,5 +1,5 @@
 # Real tiny GGUF behind the same service DNS ``cpu-llm``, in place of
-# demos/cpu_llm_lite.py. Opt-in only (needs internet to huggingface.co):
+# demos/openai_toolcall_mock.py. Opt-in only (needs internet to huggingface.co):
 # CI wires this in via stub-pages.yml's `use_real_gguf` workflow_dispatch
 # input, never on a plain push.
 #

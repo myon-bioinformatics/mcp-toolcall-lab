@@ -4,7 +4,7 @@
 
 The compaction GGUF benchmark downloads the existing **commit-pinned + SHA-256-checked** SmolLM2-135M-Instruct
 Q4_K_M GGUF and starts a digest-pinned **llama.cpp server** locally.
-This is **real GGUF inference**, NOT the `cpu_llm_lite` stand-in or OPENAI_MOCK_LOG
+This is **real GGUF inference**, NOT the `openai_toolcall_mock` stand-in or OPENAI_MOCK_LOG
 character-length estimate. SmolLM2 is **not Meta Llama weights**; llama.cpp is
 the inference engine. All calls stay on loopback and use synthetic fixtures.
 

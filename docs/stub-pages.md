@@ -41,7 +41,7 @@ missing, never the string `"None"`.
 | --- | --- | --- |
 | `stub-front` | `:8765` | vendored `markdown.py` + stdlib chat stub |
 | `mcp-mock` | `http://mcp-mock:8000/mcp` | generated FastMCP mock |
-| `cpu-llm` | `http://cpu-llm:8080/v1` | CPU-class model (lite stand-in today) |
+| `cpu-llm` | `http://cpu-llm:8080/v1` | CPU-class model (`demos/openai_toolcall_mock.py` today) |
 
 ```bash
 docker compose -f docker/stub-pages/docker-compose.yml up --build
@@ -65,7 +65,7 @@ job; they are artifacts, not Pages content.
 `docker-compose.gguf.yml` swaps `cpu-llm` for a **digest-pinned**
 `ghcr.io/ggml-org/llama.cpp:server-b11669` (`v0.7.0`, build `b11669`, see
 `llama.cpp.image.provenance.json`) serving a real model instead of
-`demos/cpu_llm_lite.py`. Healthcheck is the image's own `curl -f /health`
+`demos/openai_toolcall_mock.py`. Healthcheck is the image's own `curl -f /health`
 (no `bash` / `/dev/tcp`).
 Off by default (never on a plain push); turn it on locally:
 

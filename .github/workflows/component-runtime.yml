@@ -46,10 +46,6 @@ jobs:
             dockerfile: docker/librechat-smoke/Dockerfile.openai
             target: ''
             trust_args: ''
-          - name: stub-cpu
-            dockerfile: docker/stub-pages/Dockerfile.cpu
-            target: ''
-            trust_args: ''
           - name: stub-front
             dockerfile: docker/stub-pages/Dockerfile.stub
             target: ''
