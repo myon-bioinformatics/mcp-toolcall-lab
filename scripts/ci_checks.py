@@ -248,14 +248,14 @@ def cmd_stub_capture_static() -> int:
     )
     try:
         cmd_wait_health(urls=["http://127.0.0.1:4173/"], attempts=20, sleep_seconds=1.0)
-        _cli_args.run_command(_cli_args.Command(["npx", "--yes", "playwright@1.64.1", "install", "--with-deps", "--only-shell", "chromium", "webkit"]), check=True, capture=False, cwd=ROOT)
-        _cli_args.run_command(_cli_args.Command(["npx", "--yes", "playwright@1.64.1", "screenshot", "--browser=chromium", "--device=Desktop Chrome",
+        _cli_args.run_command(_cli_args.Command(["npx", "--yes", "playwright@1.65.2", "install", "--with-deps", "--only-shell", "chromium", "webkit"]), check=True, capture=False, cwd=ROOT)
+        _cli_args.run_command(_cli_args.Command(["npx", "--yes", "playwright@1.65.2", "screenshot", "--browser=chromium", "--device=Desktop Chrome",
               "--full-page", "http://127.0.0.1:4173/#pixiv", "test-results/pixiv-pages-desktop.png"]), check=True, capture=False, cwd=ROOT)
-        _cli_args.run_command(_cli_args.Command(["npx", "--yes", "playwright@1.64.1", "screenshot", "--browser=chromium", "--device=Desktop Chrome",
+        _cli_args.run_command(_cli_args.Command(["npx", "--yes", "playwright@1.65.2", "screenshot", "--browser=chromium", "--device=Desktop Chrome",
               "--full-page", "http://127.0.0.1:4173/#diagnostics", "test-results/repository-diagnostics-desktop.png"]), check=True, capture=False, cwd=ROOT)
         with open(results / "pixiv-pages-webkit.log", "w", encoding="utf-8") as wlog:
             proc = subprocess.run([
-                "npx", "--yes", "playwright@1.64.1", "screenshot", "--browser=webkit", "--device=iPhone 13",
+                "npx", "--yes", "playwright@1.65.2", "screenshot", "--browser=webkit", "--device=iPhone 13",
                 "--full-page", "http://127.0.0.1:4173/#pixiv", "test-results/pixiv-pages-mobile.png",
             ], cwd=str(ROOT), stdout=wlog, stderr=subprocess.STDOUT)
         log_text = (results / "pixiv-pages-webkit.log").read_text(encoding="utf-8", errors="replace")
@@ -395,11 +395,11 @@ def cmd_stub_pixiv_live() -> int:
 def cmd_stub_capture_live() -> int:
     results = ROOT / "test-results"
     results.mkdir(parents=True, exist_ok=True)
-    _cli_args.run_command(_cli_args.Command(["npx", "--yes", "playwright@1.64.1", "screenshot", "--browser=chromium", "--device=Desktop Chrome",
+    _cli_args.run_command(_cli_args.Command(["npx", "--yes", "playwright@1.65.2", "screenshot", "--browser=chromium", "--device=Desktop Chrome",
           "--full-page", PIXIV_URL, "test-results/pixiv-live-desktop.png"]), check=True, capture=False, cwd=ROOT)
     with open(results / "pixiv-live-webkit.log", "w", encoding="utf-8") as wlog:
         proc = subprocess.run([
-            "npx", "--yes", "playwright@1.64.1", "screenshot", "--browser=webkit", "--device=iPhone 13",
+            "npx", "--yes", "playwright@1.65.2", "screenshot", "--browser=webkit", "--device=iPhone 13",
             "--full-page", PIXIV_URL, "test-results/pixiv-live-mobile.png",
         ], cwd=str(ROOT), stdout=wlog, stderr=subprocess.STDOUT)
     sys.stdout.write((results / "pixiv-live-webkit.log").read_text(encoding="utf-8", errors="replace"))

@@ -37,7 +37,7 @@ portable runtime with Node **26+**.
   exact wheel URL and SHA-256. No custom roots, TLS bypasses or host trust
   settings are added.
 - At the snapshot, workflows pinned **uv 0.13.5**, **Deno 2.9.8**,
-  **Playwright 1.64.1**, and then-current stable GitHub Action release commits
+  **Playwright 1.65.2**, and then-current stable GitHub Action release commits
   for ordinary build/test workflows. The current uv selection is described above.
   The permissioned Claude automation is an explicit exception: its baseline
   workflow is unchanged because publishing its action update was not authorized
