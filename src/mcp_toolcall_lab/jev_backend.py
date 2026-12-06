@@ -8,7 +8,7 @@ future consumers (issue #39's ``jev_router``) will share. No
 ``openai_compat``/llama.cpp, Open Jev, or live TypeSafe backend here; those
 are later increments, added behind the same ``Backend`` shape rather than
 by changing it. ``KeywordBackend`` below is the light local one: weighted
-keyword cues per tool family from ``fixtures/jev_router/keywords.json``.
+keyword cues per tool family defined in this module.
 
 Both backends answer in TypeSafe's real ``noul``/``choice``/``score`` wire
 shape -- the exact one ``jev_shim.validate_payload`` checks and
@@ -53,7 +53,14 @@ from mcp_toolcall_lab.mock.common import append_jsonl
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_FIXTURE_DIR = REPO_ROOT / "fixtures" / "jev_backend"
-DEFAULT_KEYWORDS_PATH = REPO_ROOT / "fixtures" / "jev_router" / "keywords.json"
+# Runtime defaults; these are policy cues, not recorded benchmark data.
+_DEFAULT_KEYWORD_WEIGHTS = {
+    "github": {"github": 3, "リポジトリ": 2, "repository": 2, "メタデータ": 2, "metadata": 2, "repo": 1},
+    "wikipedia": {"wikipedia": 3, "ウィキペディア": 3, "百科事典": 2, "記事": 1, "見出し": 1, "段落": 1, "概要": 1, "抽出": 1, "history section": 1},
+    "pokeapi": {"pokeapi": 3, "pokemon": 3, "pokémon": 3, "pokédex": 3, "ポケモン": 3, "ポケットモンスター": 3, "種族値": 2, "base stat": 2, "図鑑": 1},
+    "mock": {"mock": 3, "モック": 3, "malformed": 2, "tool call": 1, "toolcall": 1},
+    "_lookup": {"look up": 1, "look this up": 1, "look it up": 1, "lookup": 1, "search": 1, "find": 1, "調べ": 1, "検索": 1, "探して": 1, "確認して": 1},
+}
 
 PROB_SOURCE_FIXTURE = "fixture"
 PROB_SOURCE_TYPESAFE_MOCK = "typesafe_mock"
@@ -162,11 +169,13 @@ class KeywordBackend:
     The caller still supplies the search keyword for the fetch itself.
     """
 
-    weights: dict[str, dict[str, float]]
+    weights: dict[str, dict[str, float]] = field(default_factory=lambda: {
+        family: dict(cues) for family, cues in _DEFAULT_KEYWORD_WEIGHTS.items()
+    })
     prob_source: str = PROB_SOURCE_KEYWORD
 
     @classmethod
-    def from_path(cls, path: Path = DEFAULT_KEYWORDS_PATH) -> "KeywordBackend":
+    def from_path(cls, path: Path) -> "KeywordBackend":
         payload = json.loads(path.read_text(encoding="utf-8"))
         if not isinstance(payload, dict):
             raise ValueError(f"{path} is not a JSON object")

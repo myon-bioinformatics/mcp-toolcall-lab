@@ -57,7 +57,7 @@ combining them.
 ## Light local backend: `KeywordBackend`
 
 `jev_backend.KeywordBackend` answers both router questions from weighted
-keyword cues in `fixtures/jev_router/keywords.json` (stdlib only, no model, no
+keyword cues defined in `src/mcp_toolcall_lab/jev_backend.py` (stdlib only, no model, no
 network; cues are case-insensitive substrings, so Japanese needs no tokenizer).
 `best` is the heaviest family score: `needs_tool` is `noul = 1 - 0.5**best`
 (no cue 0, one weight-1 cue 0.5, three 0.875), and `tool_family` is each
