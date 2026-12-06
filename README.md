@@ -4,21 +4,34 @@
 
 # mcp-toolcall-lab
 
-**Explore what needs to run, what can be reused, and how to verify the difference.**
+**Working name: Tool Workbench — reusable tools assembled from their canonical providers.**
 
-This lab began with reproducible LLM-to-MCP tool discovery and invocation tests.
-It now also explores reducing repeated work through direct routing, reusable
-source snapshots, observation caches, and conservative history compaction.
-Adapters separate these experiments from their sources, transports, and model
-backends. MCP remains an important interface and test boundary, not the whole
-architecture.
+This repository began with LLM-to-MCP tool discovery and invocation tests.
+Its working scope now also includes useful tools that otherwise live only in
+the Portfolio: ordinary callable modules with explicit inputs and results,
+usable without that site's routes, profile or page layout. The repository and
+Python package names remain `mcp-toolcall-lab` / `mcp_toolcall_lab` while that
+scope is established through actual consumers.
 
-The broader direction is **Adaptive Inference / GPU-dependency reduction**:
-combine reuse and selective recomputation with suitable CPU, NPU, or partial-GPU
-execution, and evaluate distillation and quantization where they actually help.
-That is a development direction, **not a claim that a universal inference or
-model-conversion engine already exists**. [Issue #147](https://github.com/myon-bioinformatics/mcp-toolcall-lab/issues/147)
-tracks that boundary and the acceptance criteria.
+The first extracted tool is the [wave workbench](docs/wave-tool.md): SSIS owns
+sampling, DRAgoWing owns figures, and PSWB owns the browser controls. This
+repository owns only the existing load/retune/reset interaction and its result
+assembly. The [in-process session](src/mcp_toolcall_lab/mcp_inprocess.py) is a
+separate callable boundary for protocol messages and tool execution; its
+stdlib core can be supplied without optional readers or a model backend.
+
+New entries need a real consumer, reusable behavior and an explicit ownership
+decision. API information belongs with the ontology providers, reusable assets
+and byte storage with CCCC, and browser operation/test primitives with BTK.
+Site-specific content and navigation stay with the site. A direct provider
+call does not need a new wrapper, registry, adapter generator or runtime.
+
+The experiments below describe existing capabilities and their limits; their
+presence does not make this repository the canonical owner of every operation.
+Routing, compression, statistics and observation caches require their own
+provider review before relocation. The earlier adaptive-inference proposal in
+[Issue #147](https://github.com/myon-bioinformatics/mcp-toolcall-lab/issues/147)
+remains a research proposal, not the admission rule for reusable tools.
 
 - [Implemented lanes and their limits](#implemented-lanes-and-their-limits)
 - [What “adapter” means here](#what-adapter-means-here)
@@ -32,6 +45,7 @@ tracks that boundary and the acceptance criteria.
 
 | Lane | Implemented now | Important boundary |
 | --- | --- | --- |
+| Reusable assembled tools | Wave workbench with `load`, `view`, `retune` and `reset` | Uses SSIS and DRAgoWing supplied by the caller; contains no waveform engine, renderer or browser runtime. |
 | MCP protocol and tool calls | FastMCP Streamable HTTP, one package server, curl/httpx/SDK tests, LibreChat/Open WebUI integration, correlated JSONL traces | Three tools are deterministic mocks; Wikipedia and pixiv tools perform real public HTTP access when called. |
 | Avoiding a selector-LLM call | Typed Jev routing decisions and an assisted executor with confidence/policy fallback; direct GitHub (`McpClient`) calls and injected Wikipedia/mock calls | Skipping the downstream selector is not “zero inference”: the decision backend may itself run a model. It is not a general execution planner. |
 | Fetch once, inspect locally | HTML snapshots, hash-checked extraction, constrained selectors, offline CSS inspection; Wikipedia/pixiv article reuse | Source retrieval and cached extraction are not model inference. A snapshot is not a browser DOM or proof of source authenticity. |

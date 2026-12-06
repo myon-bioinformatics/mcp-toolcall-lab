@@ -5,7 +5,7 @@ build-backend = "hatchling.build"
 [project]
 name = "mcp-toolcall-lab"
 version = "0.1.0"
-description = "FastMCP mock tools for reproducible tool-calling experiments"
+description = "Reusable tools assembled from canonical providers and tool-calling experiments"
 requires-python = ">=3.12"
 dependencies = [
     "fastmcp>=4.1.3",
