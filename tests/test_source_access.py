@@ -518,7 +518,7 @@ def page_session(monkeypatch, keyless_module):
         return lab['run'](name, args)
     session = mcp_inprocess.Session({**lab['tools'], **own}, run, info={'name': 'page', 'version': 'abc1234'},
                                     families={**lab['families'], 'github': ('find', *lab['families']['github'])}, cues=lab['cues'],
-                                    backend=KeywordBackend.from_path())
+                                    backend=KeywordBackend())
     session.asked = asked
     yield session
     wikipedia_tool.reset_article_cache()

@@ -413,7 +413,7 @@ BENCHMARK = Path(__file__).parents[1] / "fixtures" / "jev_assisted" / "benchmark
 def _route(text):
     from mcp_toolcall_lab.jev_router import decide_route
 
-    return decide_route(KeywordBackend.from_path(), text)
+    return decide_route(KeywordBackend(), text)
 
 
 def test_keyword_backend_never_routes_wrong_on_the_benchmark_cases():
@@ -423,7 +423,7 @@ def test_keyword_backend_never_routes_wrong_on_the_benchmark_cases():
 
     from mcp_toolcall_lab.jev_router import confusion_matrix, decide_route
 
-    backend = KeywordBackend.from_path()
+    backend = KeywordBackend()
     rows = []
     for case in json.loads(BENCHMARK.read_text(encoding="utf-8")):
         rows.append({**asdict(decide_route(backend, case["state"])), "expected_tool_family": case["expected_tool_family"]})
@@ -473,7 +473,7 @@ def test_keyword_judgment_then_keyword_fetch_end_to_end_offline():
 
     source = (Path(__file__).parents[1] / "fixtures" / "pokeapi" / "ditto.json").read_text(encoding="utf-8")
     result = execute_jev_assisted(
-        KeywordBackend.from_path(),
+        KeywordBackend(),
         "ポケモンのditto、種族値を教えて",
         mcp_client=None,
         mcp_tool="unused",
@@ -1352,3 +1352,30 @@ def test_urllib_post_against_real_loopback_server() -> None:
     finally:
         server.shutdown()
         thread.join(timeout=5)
+
+
+def test_keyword_default_policy_is_detached_and_needs_no_json_read(monkeypatch):
+    def unexpected_read(*args, **kwargs):
+        pytest.fail("default KeywordBackend read an external file")
+
+    monkeypatch.setattr(Path, "read_text", unexpected_read)
+    a, b = KeywordBackend(), KeywordBackend()
+    assert list(a.weights) == ["github", "wikipedia", "pokeapi", "mock", "_lookup"]
+    assert a.scores("GitHub ポケモン 調べ") == {
+        "github": 3, "wikipedia": 0, "pokeapi": 3, "mock": 0, "_lookup": 1,
+    }
+    a.weights["github"]["github"] = 0
+    a.weights["_lookup"].clear()
+    assert b.scores("GitHub 調べ")["github"] == 3
+    assert b.scores("GitHub 調べ")["_lookup"] == 1
+
+
+def test_keyword_explicit_external_weights_remain_supported(tmp_path):
+    path = tmp_path / "custom.json"
+    path.write_text('{"mock":{"test":2}}', encoding="utf-8")
+    backend = KeywordBackend.from_path(path)
+    assert backend.scores("TEST") == {"mock": 2}
+    assert "github" not in backend.weights
+    path.write_text("[]", encoding="utf-8")
+    with pytest.raises(ValueError, match="not a JSON object"):
+        KeywordBackend.from_path(path)
