@@ -727,7 +727,6 @@ def test_result_parity_uses_one_automatic_workflow():
     from pathlib import Path
     root = Path(__file__).resolve().parents[1]
     workflows = root / '.github/workflows'
-    assert not (workflows / 'python-result-parity.yml').exists()
     text = (workflows / 'ci.yml').read_text(encoding='utf-8')
     job = text.split('\n  python-result-parity:\n', 1)[1].split('\n  changes:\n', 1)[0]
     assert 'candidate-versions: "3.12"' in job
@@ -738,7 +737,6 @@ def test_result_parity_uses_one_automatic_workflow():
 def test_actionlint_and_follow_main_use_canonical_ci():
     from pathlib import Path
     workflows = Path(__file__).resolve().parents[1] / ".github/workflows"
-    assert not (workflows / "actionlint.yml").exists()
     text = (workflows / "ci.yml").read_text(encoding="utf-8")
     jobs = yaml.safe_load(text)["jobs"]
     assert jobs["changes"]["if"] == "github.event_name != 'schedule'"

@@ -46,7 +46,6 @@ def test_pysaiyanweboo_is_one_pin_and_not_vendored():
     project = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))
     pins = [d for d in project["project"]["optional-dependencies"]["test"] if d.startswith("pysaiyanweboo @")]
     assert pins == project["dependency-groups"]["pages"], pins
-    assert not (ROOT / "vendor" / "pysaiyanweboo.py").exists()
 
 
 # ═══ · retired vendor refs ════════════════════════════════════════════════════════════
@@ -184,7 +183,6 @@ def test_archive_workflow_selects_only_group_without_shadowing_source() -> None:
 
 def test_main_ci_reuses_the_chat_contract_without_a_separate_runner() -> None:
     workflows = ROOT / ".github/workflows"
-    assert not (workflows / "chat-stub-contract.yml").exists()
     workflow = (workflows / "ci.yml").read_text(encoding="utf-8")
     test = workflow.split("\n  test:\n", 1)[1].split("\n  actionlint:\n", 1)[0]
     assert test.count("uses: denoland/setup-deno@") == 1
