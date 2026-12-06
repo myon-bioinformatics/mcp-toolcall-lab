@@ -5934,9 +5934,11 @@ def _audit_repository(repository, items, remote, timeout, *, require_merge=False
         first_parent = _exact_first_parent_lines(git, branch)
         tip = first_parent[0] if first_parent else None
         on_line = set(first_parent)
-        rows = []
-        for commit in sorted({p["commit"] for p in items}):
-            pins = [p for p in items if p["commit"] == commit]
+        rows, by_commit = [], {}
+        for pin in items:
+            by_commit.setdefault(pin["commit"], []).append(pin)
+        for commit in sorted(by_commit):
+            pins = by_commit[commit]
             row = {"repository": repository, "commit": commit, "branch": branch, "pins": pins, "final": None,
                    "parent_count": None, "kind": "unknown"}
             present = _exact_has_commit(git, remote, commit)

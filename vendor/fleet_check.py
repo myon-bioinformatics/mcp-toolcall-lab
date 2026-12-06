@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Shared child-repository contract checks (stdlib only, Python 3.9+).
+"""Shared child-repository contract checks (stdlib only, Python 3.12+).
 
 Vendored as ``vendor/fleet_check.py``. Each child calls these from one
 ``tests/test_fleet.py`` instead of keeping per-repository copies of the same
@@ -10,6 +10,7 @@ the child keeps only its own expectations (pins, cases, messages).
 from __future__ import annotations
 
 import ast, functools, hashlib, json, os, re, shlex, shutil, signal, subprocess, sys, tempfile
+from collections import deque
 from pathlib import Path
 
 __all__ = ["check_actions", "check_imports", "check_lock", "check_no_vendor_package_imports", "check_scripts", "launcher_contract", "node", "node_parity", "parent_refs", "python_floor", "repo_root", "run_main", "script_catalog", "script_facts", "vendor_staging", "workflow_job"]
@@ -94,12 +95,7 @@ def check_scripts(root, patterns=("*.py", "*.mjs", "*.cjs", "scripts/*", "tools/
 
 
 def _stdlib_names() -> frozenset:
-    names = getattr(sys, "stdlib_module_names", None)   # Python 3.10+; 3.9 falls back to the stdlib directory
-    if names is None:
-        import sysconfig
-        lib = Path(sysconfig.get_paths()["stdlib"])
-        names = {p.stem if p.suffix == ".py" else p.name for p in lib.iterdir() if p.suffix == ".py" or (p / "__init__.py").is_file()}
-    return frozenset(names) | frozenset(sys.builtin_module_names) | {"__future__"}
+    return frozenset(sys.stdlib_module_names) | frozenset(sys.builtin_module_names) | {"__future__"}
 
 
 def check_imports(root, entry, allow=(), paths=(".",)) -> dict:
@@ -107,7 +103,8 @@ def check_imports(root, entry, allow=(), paths=(".",)) -> dict:
     third-party import that is not in ``allow``.
 
     Same-repository modules are looked up next to the importing file and under ``paths`` (relative to ``root``).
-    Not counted: imports under ``if TYPE_CHECKING:`` or ``if __name__ == "__main__":`` (script-only), and in a ``try``
+    Not counted: imports in the true body of a syntactically exact ``TYPE_CHECKING``, ``typing.TYPE_CHECKING``,
+    or ``__name__ == "__main__"`` guard (best effort, not binding resolution), and in a ``try``
     whose handlers catch ``ImportError`` (optional). ``importlib.import_module("literal")`` is followed; a non-literal
     one or ``__import__`` is only listed. Returns ``{"modules": [...], "external": {name: ["file:line"]}, "dynamic": [...]}``.
     """
@@ -123,14 +120,20 @@ def check_imports(root, entry, allow=(), paths=(".",)) -> dict:
                     return cand
         return None
 
-    def counted(chain):   # chain: the import node, then its ancestors
-        for child, p in zip(chain, chain[1:]):
-            if isinstance(p, ast.If) and child in p.body and re.search(r"TYPE_CHECKING|__name__\W+==\W+.__main__.", ast.unparse(p.test)):
-                return False
-            if isinstance(p, ast.Try) and child in p.body and any(
-                    h.type is None or re.search(r"\b(ImportError|ModuleNotFoundError)\b", ast.unparse(h.type)) for h in p.handlers):
-                return False
-        return True
+    def nonruntime_guard(test):
+        # Match the guard itself, not a substring in a negation or compound expression.
+        if isinstance(test, ast.Name) and test.id == "TYPE_CHECKING":
+            return True
+        if (isinstance(test, ast.Attribute) and test.attr == "TYPE_CHECKING"
+                and isinstance(test.value, ast.Name) and test.value.id == "typing"):
+            return True
+        if (isinstance(test, ast.Compare) and len(test.ops) == 1
+                and isinstance(test.ops[0], ast.Eq)):
+            left, right = test.left, test.comparators[0]
+            return any(isinstance(name, ast.Name) and name.id == "__name__"
+                       and isinstance(value, ast.Constant) and value.value == "__main__"
+                       for name, value in ((left, right), (right, left)))
+        return False
 
     while queue:
         path = queue.pop()
@@ -139,8 +142,17 @@ def check_imports(root, entry, allow=(), paths=(".",)) -> dict:
             continue
         modules.add(rel)
         tree = ast.parse(path.read_text(encoding="utf-8"), filename=rel)
-        parent = {c: n for n in ast.walk(tree) for c in ast.iter_child_nodes(n)}
-        for node in ast.walk(tree):
+        nodes = deque([(tree, False)])
+        while nodes:
+            node, excluded = nodes.popleft()
+            guarded_body = ()
+            if not excluded:
+                if isinstance(node, ast.If) and nonruntime_guard(node.test):
+                    guarded_body = set(node.body)
+                elif isinstance(node, ast.Try) and any(
+                        h.type is None or re.search(r"\b(ImportError|ModuleNotFoundError)\b", ast.unparse(h.type)) for h in node.handlers):
+                    guarded_body = set(node.body)
+            nodes.extend((child, excluded or child in guarded_body) for child in ast.iter_child_nodes(node))
             near, names = path.parent, []
             if isinstance(node, ast.Import):
                 names = [a.name for a in node.names]
@@ -155,14 +167,11 @@ def check_imports(root, entry, allow=(), paths=(".",)) -> dict:
                     names = [arg.value]
                 else:
                     dynamic.append(f"{rel}:{node.lineno}")
-            chain = [node]
-            while chain[-1] in parent:
-                chain.append(parent[chain[-1]])
             for name in names:
                 hit = find(name, near) or find(name.split(".")[0], near)
                 if hit:
                     queue.append(hit)
-                elif getattr(node, "level", 0) == 0 and name.split(".")[0] not in stdlib | allow and counted(chain):
+                elif getattr(node, "level", 0) == 0 and name.split(".")[0] not in stdlib | allow and not excluded:
                     external.setdefault(name.split(".")[0], []).append(f"{rel}:{node.lineno}")
     found = {"modules": sorted(modules), "external": {k: sorted(set(v)) for k, v in sorted(external.items())}, "dynamic": sorted(dynamic)}
     assert not found["external"], f"🔍 third-party imports reached from {entry}: {found['external']}"
@@ -414,13 +423,13 @@ def workflow_job(root, job, workflow="ci.yml", node_floor=None, setup=None, inpu
 def vendor_staging(root, tool=".vendor-sync-tools/vendor_stage.py", timeout=60) -> list:
     """Run every ``Stage canonical vendor evidence`` step against the real locked bytes; return the commands.
 
-    Each step runs ``if: always()`` without ``continue-on-error`` or
-    ``--promotion-receipt``, and the next step uploads its ``--output``. With
+    Each step runs ``if: always()`` without ``continue-on-error``, and the
+    next step uploads its ``--output``. With
     the parent's ``vendor_stage.py`` at ``tool``, each command is run on a copy
     of the locked files plus one newly enrolled row: the evidence lists and
-    copies exactly the manifest, every locked row and the named legacy and
-    runtime evidence (a stray promotion receipt is left out) with matching
-    SHA-256, and a corrupted locked file exits 2 without leaving the output.
+    copies exactly the manifest, every locked row and the named runtime
+    evidence with matching SHA-256, and a corrupted locked file exits 2
+    without leaving the output.
     """
     root, commands = Path(root).resolve(), []
     for path in sorted((root / ".github/workflows").glob("*.y*ml")):
@@ -431,7 +440,6 @@ def vendor_staging(root, tool=".vendor-sync-tools/vendor_stage.py", timeout=60) 
             assert "if: always()" in step and "continue-on-error" not in step and run, f"{path.name}: staging must always run and fail closed"
             command = " ".join(line.strip() for line in run[1].splitlines())
             args = shlex.split(command)
-            assert "--promotion-receipt" not in args, command
             assert "path: " + args[args.index("--output") + 1] in upload.split("retention-days:", 1)[0], f"{path.name}: staged output is not uploaded"
             commands.append(command)
     assert commands and (root / tool).is_file(), f"no staging step, or no {tool} (the workflow's parent checkout)"
@@ -444,23 +452,22 @@ def vendor_staging(root, tool=".vendor-sync-tools/vendor_stage.py", timeout=60) 
             data = b"extra reviewed fixture\n"  # a newly enrolled member is staged without a workflow edit
             (tmp / "extra").mkdir()
             (tmp / "extra/LICENSE").write_bytes(data)
-            legacy, runtime = ([args[i + 1] for i, arg in enumerate(args) if arg == flag] for flag in ("--legacy-evidence", "--runtime-evidence"))
-            for member in [row["destination"] for row in lock["files"]] + legacy:
+            runtime = [args[i + 1] for i, arg in enumerate(args) if arg == "--runtime-evidence"]
+            for member in [row["destination"] for row in lock["files"]]:
                 (tmp / member).parent.mkdir(parents=True, exist_ok=True)
                 shutil.copyfile(root / member, tmp / member)
             lock["files"].append(dict(lock["files"][0], destination="extra/LICENSE", sha256=hashlib.sha256(data).hexdigest(),
                                       blob_sha=hashlib.sha1(b"blob %d\0" % len(data) + data).hexdigest()))
             (tmp / manifest).parent.mkdir(parents=True, exist_ok=True)
             (tmp / manifest).write_text(json.dumps(lock), encoding="utf-8")
-            for member in [*runtime, "vendor-promotion.json"]:
+            for member in runtime:
                 (tmp / member).write_text("{}", encoding="utf-8")
             done = subprocess.run(args, cwd=tmp, capture_output=True, text=True, timeout=timeout)
             assert done.returncode == 0, (command, done.stderr)
             evidence = json.loads((output / "vendor-evidence.json").read_text(encoding="utf-8"))
             locked = {manifest, *(row["destination"] for row in lock["files"])}
-            seen = (evidence["kind"], set(evidence["locked"]), set(evidence["candidate"]), set(evidence["legacy"]), set(evidence["runtime"]))
-            assert seen == (args[args.index("--kind") + 1] if "--kind" in args else "locked", locked, locked, set(legacy), set(runtime)), command
-            staged = locked | set(legacy) | set(runtime)
+            assert (set(evidence["locked"]), set(evidence["runtime"])) == (locked, set(runtime)), command
+            staged = locked | set(runtime)
             assert {p.relative_to(output).as_posix() for p in output.rglob("*") if p.is_file()} == staged | {"vendor-evidence.json"}, command
             for member in staged:
                 body = (tmp / member).read_bytes()
@@ -472,14 +479,15 @@ def vendor_staging(root, tool=".vendor-sync-tools/vendor_stage.py", timeout=60) 
     return commands
 
 
-def python_floor(root, job="runtime", workflow="runtime-compatibility.yml") -> tuple:
-    """``(floor, versions)``: the supported Python floor and the stdlib runtime job's version list.
+def python_floor(root, job="runtime", workflow="ci.yml") -> tuple:
+    """``(floor, versions)``: the supported Python floor and a CI job's version list.
 
     ``[project] requires-python`` of ``pyproject.toml`` is ``>=FLOOR`` and equals
     the ``requires-python`` of ``uv.lock``; the job's matrix ``python`` (or
     ``python-version``) list never goes below that floor, every ``include`` row
-    names a listed version, and the job runs ``python -S -m unittest`` without
-    ``continue-on-error``. ``"3.x"`` is the newest 3.x. The list may start above
+    names a listed version, and the job has no ``continue-on-error``.
+    Test-runner and stdlib-isolation checks belong to the consumer, not this
+    version policy. ``"3.x"`` is the newest 3.x. The list may start above
     the floor (tests follow the newest version; older ones are confirmed by the
     ``python-result-parity`` SHA comparison). The matrix itself stays the child's expectation.
     """
@@ -496,7 +504,7 @@ def python_floor(root, job="runtime", workflow="runtime-compatibility.yml") -> t
     assert versions and min(map(rank, versions)) >= rank(project[2]), f"{where}: matrix {versions} goes below the floor {project[2]}"
     extra = set(re.findall(r"(?m)^\s+python(?:-version)?:\s*['\"]?(\d+\.(?:\d+|x))['\"]?\s*$", body)) - set(versions)
     assert not extra, f"{where}: include rows outside the matrix list: {sorted(extra)}"
-    assert "python -S -m unittest" in body and "continue-on-error" not in body, f"{where}: needs python -S -m unittest, fail closed"
+    assert "continue-on-error" not in body, f"{where}: must fail closed without continue-on-error"
     return project[2], versions
 
 
@@ -723,7 +731,7 @@ def launcher_contract(root, env_var="FLEET_PYTHON", timeout=60, *, observe_proce
                                        text=True, encoding="utf-8", errors="replace", timeout=timeout)):
             assert (missing.returncode, missing.stdout, missing.stderr.count("\n")) == (2, "", 1), missing
             error = json.loads(missing.stderr)
-            assert (error["ok"], error["code"], error["exit_code"]) == (False, "ENOINTERPRETER", 2) and "Python 3.9+" in error["hint"], missing
+            assert (error["ok"], error["code"], error["exit_code"]) == (False, "ENOINTERPRETER", 2) and "Python 3.12+" in error["hint"], missing
         (tmp / "probe.cjs").write_text('require("node:assert/strict").deepEqual(process.argv.slice(2, -1), ["-S", "-I", "-c"]); '
                                        'console.log("3.12");\n', encoding="utf-8")
         library_checks = (

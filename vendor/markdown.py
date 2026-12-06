@@ -41,7 +41,7 @@ __all__ = [
     "markdown_link_to_html",
     "html_to_markdown",
     "markdown_to_html",
-    "markdown_to_web_ui_v1",
+    "markdown_to_pswb_v1",
     "HtmlNode",
     "parse_html_dom",
     "html_text_content",
@@ -208,7 +208,7 @@ SUPPORTED = {
         "(attributes dropped; {:toc} / {::extensions} / Liquid / front matter left as-is)",
         "alert_stylesheet / default_stylesheet (compact CSS strings for markdown_to_html output)",
         "markdown_to_html fence_renderers (explicit trusted renderer hooks, unknown fences remain code)",
-        "markdown_to_web_ui_v1 (web-ui HTML contract v1 document wrapper; no CSS/runtime dependency)",
+        "markdown_to_pswb_v1 (PySaiyanWeBoo HTML contract v1 document wrapper; no CSS/runtime dependency)",
     ],
     "generation": [
         "heading / bold / italic / strikethrough / blockquote / horizontal_rule",
@@ -4409,17 +4409,17 @@ def html_to_markdown(html: str) -> str:
 
 
 
-def markdown_to_web_ui_v1(
+def markdown_to_pswb_v1(
     content: str,
     *,
     title: str | None = None,
     theme: Literal["modern", "github-like"] = "modern",
 ) -> str:
-    """Render Markdown inside the stable web-ui HTML contract v1 surface.
+    """Render Markdown inside the stable PySaiyanWeBoo HTML contract v1 surface.
 
-    This emits semantic HTML only. It does not fetch or embed web-ui CSS and
+    This emits semantic HTML only. It does not fetch or embed PySaiyanWeBoo CSS and
     therefore preserves this module's single-file, standard-library-only
-    runtime contract. Consumers may load their pinned web-ui assets separately.
+    runtime contract. Consumers may load their pinned PySaiyanWeBoo assets separately.
 
     ``theme`` is case-sensitive and limited to the currently frozen v1 theme values.
     ``title`` is escaped as text. Markdown body conversion follows
