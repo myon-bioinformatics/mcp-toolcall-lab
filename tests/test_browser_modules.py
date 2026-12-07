@@ -3,7 +3,7 @@ import base64, hashlib, io, json, os, runpy, sys, tempfile, zipfile
 from pathlib import Path
 
 import pytest
-from makimono.browser_entry import entry_module
+from makimono.browser_entry import JSExpr, entry_module
 from makimono.vendor_support import load_cli_args
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -97,6 +97,43 @@ def test_static_entry_module_contract():
         str(provider), json.dumps(specifiers), body, json.dumps({"text": "日本語</script>🧬"})]),
         env={**os.environ, "PATH": ""}, timeout=10, check=True)
     assert result.stdout == source
+
+
+def test_const_entry_module_contract():
+    specifiers = {"./provider.mjs": ("Workbook",)}
+    consts = {"label": "日本語</script>🧬", "options": {"__proto__": {"value": 7}, "enabled": True},
+              "book": JSExpr("new Workbook()"), "sheet": JSExpr("book.addWorksheet(label)"),
+              "value": JSExpr("await Promise.resolve(8)"), "object": JSExpr("{value}")}
+    body = "export const result = sheet;"
+    source = entry_module(specifiers, body, consts=consts)
+    assert "</script>" not in source
+    assert source.index("const input") < source.index("const label") < source.index("const book")
+    assert "const book = (\nnew Workbook()\n);" in source
+    assert "const sheet = (\nbook.addWorksheet(label)\n);" in source
+    assert "const value = (\nawait Promise.resolve(8)\n);" in source
+    assert "const object = (\n{value}\n);" in source
+    assert source.endswith(body + "\n")
+    for module, bindings in (
+        ("./x", {"load": 1}), ({"named": "./x"}, {"modules": 1}),
+        ({"named": "./x"}, {"Object": 1}), ({"named": "./x"}, {"TypeError": 1}),
+        (specifiers, {"Workbook": 1}), ("./x", {"input": 1}), ("./x", {"JSON": 1}),
+        ("./x", {"await": 1}), ("./x", {"a-b": 1}), ("./x", {3: 1}),
+        ("./x", [("a", 1)]), ("./x", {"x": float("nan")}), ("./x", {"x": float("inf")}),
+        ("./x", {"x": object()}), ({"./x": ["JSON"]}, None),
+    ):
+        with pytest.raises((ValueError, TypeError)):
+            entry_module(module, "", consts=bindings)
+    for expression in ("", " ", 3, '"</SCRIPT>"', '"<!--"'):
+        with pytest.raises(ValueError):
+            JSExpr(expression)
+    provider = ROOT / "src/makimono/browser_entry.py"
+    script = ("import runpy,sys;m=runpy.run_path(sys.argv[1]);"
+              "sys.stdout.write(m['entry_module']({'./provider.mjs':('Workbook',)},'',"
+              "consts={'label':'日本語','book':m['JSExpr']('new Workbook()')}))")
+    result = CLI.run_command(CLI.Command([sys.executable, "-S", "-c", script, str(provider)]),
+                             env={**os.environ, "PATH": ""}, timeout=10, check=True)
+    assert result.stdout == entry_module(specifiers, "", consts={"label": "日本語",
+                                                                "book": JSExpr("new Workbook()")})
 
 
 def test_real_browser_modules(tmp_path):
@@ -195,13 +232,6 @@ def check_plotly_browser(output):
     source = entry_module({"./plotly.min.mjs": {"default": "Plotly", "newPlot": "newPlot",
                                                "react": "react", "purge": "purge"},
                            "./exceljs.mjs": ("Workbook",)}, """
-const book = new Workbook();
-const sheet = book.addWorksheet(input.sheet);
-const row = sheet.addRow(input.row).values.slice(1);
-const root = document.getElementById('chart');
-const observations = [];
-const layout = {height: 280, margin: {l: 45, r: 20, t: 25, b: 40}, showlegend: false};
-const config = {displayModeBar: false, responsive: true};
 for (const trace of input.traces) {
     await newPlot(root, [trace], layout, config);
     if (!root.querySelector('.main-svg') || root._fullData[0].type !== trace.type)
@@ -217,9 +247,23 @@ if (root.data[0].y.join(',') !== '3,5') throw Error('react did not update');
 const bounds = root.getBoundingClientRect();
 window.receipt = {version: Plotly.version, types: observations, updated: [...root.data[0].y],
                   sheet: sheet.name, import_mode: 'static',
+                  label, proto_ok: Object.hasOwn(metadata, '__proto__') &&
+                      metadata.__proto__.value === 7 && Object.getPrototypeOf(metadata) === Object.prototype,
+                  initializer_value: initialized,
                   chart_width: bounds.width, viewport: innerWidth,
                   document_width: document.documentElement.scrollWidth};
-""", data={"traces": traces, "sheet": "測定値", "row": [3, 5]})
+""", data={"traces": traces, "sheet": "測定値", "row": [3, 5]}, consts={
+        "book": JSExpr("new Workbook()"),
+        "sheet": JSExpr("book.addWorksheet(input.sheet)"),
+        "row": JSExpr("sheet.addRow(input.row).values.slice(1)"),
+        "root": JSExpr("document.getElementById('chart')"),
+        "observations": [],
+        "layout": {"height": 280, "margin": {"l": 45, "r": 20, "t": 25, "b": 40}, "showlegend": False},
+        "config": {"displayModeBar": False, "responsive": True},
+        "label": "日本語</script>🧬",
+        "metadata": {"__proto__": {"value": 7}},
+        "initialized": JSExpr("await Promise.resolve(row[0] + row[1])"),
+    })
 
     evidence = observe_module(output, ("plotly.min.mjs", "exceljs.mjs"), source,
         '<main id="chart" aria-label="Plotly chart"></main>', "#chart{width:100%;min-width:0}")
@@ -228,6 +272,8 @@ window.receipt = {version: Plotly.version, types: observations, updated: [...roo
         assert observed["types"] == [trace["type"] for trace in traces]
         assert observed["updated"] == [3, 5]
         assert observed["sheet"] == "測定値" and observed["import_mode"] == "static"
+        assert observed["label"] == "日本語</script>🧬" and observed["proto_ok"]
+        assert observed["initializer_value"] == 8
         assert 0 < observed["chart_width"] <= observed["width"]
         assert observed["document_width"] <= observed["width"]
     (output / "plotly.browser.json").write_text(json.dumps({
@@ -323,14 +369,15 @@ def check_fflate_browser(output, module):
                 archive.writestr(name, data)
         original = base64.b64encode(stream.getvalue()).decode("ascii")
     source = entry_module({"./" + module: ("zipSync", "unzipSync")}, """
-const from64 = text => Uint8Array.from(atob(text), c => c.charCodeAt(0));
-const to64 = data => btoa(String.fromCharCode(...data));
 const restored = unzipSync(from64(input.archive));
 const read = Object.fromEntries(Object.entries(restored).map(([key, value]) => [key, to64(value)]));
 const archive = zipSync(Object.fromEntries(Object.entries(input.files).map(([key, value]) => [key, from64(value)])));
 window.receipt = {read, archive: to64(archive)};
 """, data={"archive": original, "files": {name: base64.b64encode(data).decode("ascii")
-                                        for name, data in files.items()}})
+                                        for name, data in files.items()}}, consts={
+        "from64": JSExpr("text => Uint8Array.from(atob(text), c => c.charCodeAt(0))"),
+        "to64": JSExpr("data => btoa(String.fromCharCode(...data))"),
+    })
     cases = observe_module(output, module, source, "<main>ZIP</main>")
     for row in cases:
         assert {name: base64.b64decode(data) for name, data in row.pop("read").items()} == files
@@ -350,9 +397,6 @@ def check_3dmol_browser(output, module):
         "CONECT    1    2\nCONECT    2    1\nEND\n"
     )
     source = entry_module({"./" + module: ("createViewer",)}, """
-const root = document.getElementById('molecule');
-const viewer = createViewer(root, {backgroundColor: 'white'});
-const model = viewer.addModel(input.pdb, 'pdb', {keepH: true});
 viewer.setStyle({}, {stick: {}, sphere: {scale: 0.3}});
 viewer.zoomTo();
 viewer.render();
@@ -367,7 +411,11 @@ const rect = canvas.getBoundingClientRect();
 window.receipt = {before, after: atoms(), rotated: JSON.stringify(view) !== JSON.stringify(Array.from(viewer.getView())),
     canvas_width: rect.width, canvas_height: rect.height, viewport: innerWidth,
     document_width: document.documentElement.scrollWidth, png: viewer.pngURI()};
-""", data={"pdb": pdb})
+""", data={"pdb": pdb}, consts={
+        "root": JSExpr("document.getElementById('molecule')"),
+        "viewer": JSExpr("createViewer(root, {backgroundColor: 'white'})"),
+        "model": JSExpr("viewer.addModel(input.pdb, 'pdb', {keepH: true})"),
+    })
     cases = observe_module(output, module, source, '<main id="molecule" aria-label="Molecule"></main>',
         "#molecule{position:relative;width:100%;height:280px;min-width:0}", software_gl=True)
     expected = [[1, "C", .125, 1.25, 2.5], [2, "O", 1.375, 1.25, 2.5]]

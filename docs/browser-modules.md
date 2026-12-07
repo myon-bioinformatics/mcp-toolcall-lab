@@ -15,16 +15,16 @@ generated module below. The asset is supplied by the caller; the helper
 does not build, acquire or run it.
 
 ```python
-from makimono.browser_entry import entry_module
+from makimono.browser_entry import JSExpr, entry_module
 
 source = entry_module(
     {"./exceljs.mjs": ("Workbook",)},
     """
-const book = new Workbook();
 book.addWorksheet(input.sheet);
 export const result = await book.xlsx.writeBuffer();
 """,
     data={"sheet": "売上"},
+    consts={"book": JSExpr("new Workbook()")},
 )
 ```
 
@@ -51,30 +51,55 @@ source = entry_module(
     {"./exceljs.mjs": ("Workbook",),
      "./plotly.min.mjs": ("newPlot",)},
     """
-const book = new Workbook();
-const sheet = book.addWorksheet(input.sheet);
-const values = sheet.addRow(input.values).values.slice(1);
-await newPlot(document.getElementById("chart"),
-              [{type: "bar", y: values}]);
+await newPlot(root, [{type: "bar", y: values}], layout);
 """,
     data={"sheet": "測定値", "values": [3, 5]},
+    consts={
+        "book": JSExpr("new Workbook()"),
+        "sheet": JSExpr("book.addWorksheet(input.sheet)"),
+        "values": JSExpr("sheet.addRow(input.values).values.slice(1)"),
+        "root": JSExpr("document.getElementById('chart')"),
+        "layout": {"title": {"text": "測定値"}, "height": 280},
+    },
 )
 ```
 
-Static entries reserve `input`. Local bindings must be nonreserved ASCII
-JavaScript identifiers; duplicates and invalid declarations are rejected in
-Python. Export names and paths are escaped for module and inline HTML use.
+Static entries reserve `input` and `JSON`. Local bindings must be nonreserved
+ASCII JavaScript identifiers; duplicates and invalid declarations are rejected
+in Python. Export names and paths are escaped for module and inline HTML use.
 Missing actual exports fail at native module link time. The optional
 Chromium lane checks ExcelJS-to-Plotly data transfer with the declared static
 imports and the identity of both delivered assets across two widths and themes.
 
 For conditional or event-driven loading, pass a single specifier and call
 `load()`, or use a name-to-specifier dictionary and call `load("sheet")`.
-The lazy forms reserve `input`, `load` and, for named entries, `modules`.
+The lazy forms also reserve `load` and, for named entries, `modules`,
+`Object` and `TypeError`.
 An unknown or non-string name rejects before an import; explicitly named
 `__proto__` is an ordinary key. The ExcelJS round-trip test verifies named
 lazy import, alias identity and rejection of unknown names separately.
 Async library operations still need their own `await` where applicable.
+
+### Declare constants in Python
+
+The optional `consts` dictionary emits native `const` declarations in insertion
+order, after imports and JSON input and before the authored body. Plain Python
+values (including strings) are serialized as JSON data, not executed. For an
+explicitly authored trusted JavaScript expression, use `JSExpr("new Workbook()")`.
+Expressions can refer to imported names, `input`, or previous declarations;
+`JSExpr("await someAsyncFunction()")` uses native top-level await. Later
+declarations are not reordered or resolved automatically. A declaration
+cannot reuse an imported or generated binding name. JSON follows JavaScript
+numeric precision and rejects nonfinite numbers; `const` is not deep freezing.
+
+The helper does not parse or evaluate JavaScript, and expressions and the
+authored body must be trusted code. The expression wrapper rejects empty
+expressions and inline script end/comment markup; this is not a sandbox or a
+JavaScript syntax validator. Browser-dependent work still runs in the browser,
+and the browser reports invalid expressions and forward references.
+PSWB retains all HTML assembly. The existing optional browser lane uses
+the declarations in Plotly/ExcelJS, fflate and 3Dmol rather than a second
+code-generation path.
 
 ## Build
 
