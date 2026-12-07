@@ -15,27 +15,91 @@ generated module below. The asset is supplied by the caller; the helper
 does not build, acquire or run it.
 
 ```python
-from makimono.browser_entry import entry_module
+from makimono.browser_entry import JSExpr, entry_module
 
 source = entry_module(
-    "./exceljs.mjs",
+    {"./exceljs.mjs": ("Workbook",)},
     """
-const {Workbook} = await load();
-const book = new Workbook();
 book.addWorksheet(input.sheet);
 export const result = await book.xlsx.writeBuffer();
 """,
     data={"sheet": "売上"},
+    consts={"book": JSExpr("new Workbook()")},
 )
 ```
 
 Write this source as an `.mjs` file, or use PSWB's existing module_script()
-for explicit HTML integration. The browser resolves `import()` when
-`load()` is called; there is no Node requirement for Python source generation
+for explicit HTML integration. Python generates native static imports from
+the declared exports; the browser resolves them before executing the body.
+There is no Node requirement for Python source generation
 or the use of a browser-compatible module. A caller-authored body controls
 constructors, async work, event handlers and return values. This is not a
 Python-to-JS interpreter or an arbitrary Node-API translator. Browser
 compatibility and any additional Worker/WASM/assets remain provider contracts.
+
+### Compose more than one module in the same entry
+
+Declare local module specifiers and the required exports in one dictionary.
+A list or tuple binds the original names; a nested dictionary maps export
+names to local aliases (for example `{"default": "Plotly"}`). No handwritten
+`await load()` or destructuring is needed. The browser eagerly loads only
+the declared modules. This is native ESM, not tree-shaking of served files.
+No registry, additional package, or per-library runtime wrapper is required.
+
+```python
+source = entry_module(
+    {"./exceljs.mjs": ("Workbook",),
+     "./plotly.min.mjs": ("newPlot",)},
+    """
+await newPlot(root, [{type: "bar", y: values}], layout);
+""",
+    data={"sheet": "測定値", "values": [3, 5]},
+    consts={
+        "book": JSExpr("new Workbook()"),
+        "sheet": JSExpr("book.addWorksheet(input.sheet)"),
+        "values": JSExpr("sheet.addRow(input.values).values.slice(1)"),
+        "root": JSExpr("document.getElementById('chart')"),
+        "layout": {"title": {"text": "測定値"}, "height": 280},
+    },
+)
+```
+
+Static entries reserve `input` and `JSON`. Local bindings must be nonreserved
+ASCII JavaScript identifiers; duplicates and invalid declarations are rejected
+in Python. Export names and paths are escaped for module and inline HTML use.
+Missing actual exports fail at native module link time. The optional
+Chromium lane checks ExcelJS-to-Plotly data transfer with the declared static
+imports and the identity of both delivered assets across two widths and themes.
+
+For conditional or event-driven loading, pass a single specifier and call
+`load()`, or use a name-to-specifier dictionary and call `load("sheet")`.
+The lazy forms also reserve `load` and, for named entries, `modules`,
+`Object` and `TypeError`.
+An unknown or non-string name rejects before an import; explicitly named
+`__proto__` is an ordinary key. The ExcelJS round-trip test verifies named
+lazy import, alias identity and rejection of unknown names separately.
+Async library operations still need their own `await` where applicable.
+
+### Declare constants in Python
+
+The optional `consts` dictionary emits native `const` declarations in insertion
+order, after imports and JSON input and before the authored body. Plain Python
+values (including strings) are serialized as JSON data, not executed. For an
+explicitly authored trusted JavaScript expression, use `JSExpr("new Workbook()")`.
+Expressions can refer to imported names, `input`, or previous declarations;
+`JSExpr("await someAsyncFunction()")` uses native top-level await. Later
+declarations are not reordered or resolved automatically. A declaration
+cannot reuse an imported or generated binding name. JSON follows JavaScript
+numeric precision and rejects nonfinite numbers; `const` is not deep freezing.
+
+The helper does not parse or evaluate JavaScript, and expressions and the
+authored body must be trusted code. The expression wrapper rejects empty
+expressions and inline script end/comment markup; this is not a sandbox or a
+JavaScript syntax validator. Browser-dependent work still runs in the browser,
+and the browser reports invalid expressions and forward references.
+PSWB retains all HTML assembly. The existing optional browser lane uses
+the declarations in Plotly/ExcelJS, fflate and 3Dmol rather than a second
+code-generation path.
 
 ## Build
 
@@ -70,11 +134,93 @@ a formula evaluator, or a Python-specific wrapper. Browser callers can use
 `const {Workbook} = await import("./exceljs.mjs")`. The workbook operations
 belong to ExcelJS. Site-specific UI and file selection stay with PSWB/consumers.
 
+### Plotly: official full minified distribution as ESM
+
+DRAgoWing's current Python `plotly_min` serializes the native Plotly figure
+schema and draws its own stdlib SVG subset. It is not Plotly.js. Keep that
+Python provider; serve the full upstream Plotly.js 4.1.2 minified browser
+distribution as a single `plotly.min.mjs` instead of adopting another
+Python chart engine. The full distribution is intentional: the existing
+consumers also use Sankey, waterfall, heatmap and 3D traces, which a basic
+partial bundle would not preserve.
+
+Acquire the reviewed official release commit and license through the same
+`js_adopt` provider, not a second fetcher:
+
+```sh
+mkdir -p /tmp/plotly-adopt
+python -S "$ADOPT" --root /tmp/plotly-adopt add plotly/plotly.js bea2af3a45cc1b8753120b00f7f719f03e6ae528 dist/plotly.min.js --name plotly --dest assets/plotly --license MIT
+python -S "$ADOPT" --root /tmp/plotly-adopt add plotly/plotly.js bea2af3a45cc1b8753120b00f7f719f03e6ae528 LICENSE --name plotly-license --dest assets/plotly --license MIT
+python -S tools/build/browser-modules/build.py plotly /tmp/assets --adopt-root /tmp/plotly-adopt --adopt-tool "$ADOPT"
+```
+
+The builder checks the independently pinned original Git blobs as well as
+the js-adopt receipt, then delegates ESM conversion/minification to the
+existing pinned esbuild. It emits `plotly.min.mjs`, `plotly.LICENSE.txt`
+and `plotly.build.json`. Python does not need Node to construct an entry:
+
+```python
+from makimono.browser_entry import entry_module
+
+figure = {"data": [{"type": "scatter", "x": [1, 2], "y": [3, 5]}],
+          "layout": {"title": {"text": "測定値"}}}
+source = entry_module(
+    {"./plotly.min.mjs": ("newPlot",)},
+    """
+await newPlot(document.getElementById("chart"), input.data, input.layout);
+""",
+    data=figure,
+)
+```
+
+Pass a DRAgoWing figure's `to_dict()` in place of the dictionary when
+available; PSWB's existing `module_script()` embeds the entry into HTML.
+The module exports the full Plotly default object plus `newPlot`,
+`react` and `purge`; it does not replace the upstream renderer or
+require Node at browser runtime. Some Plotly trace types require additional
+assets or WebGL; the closed ESM check is not a universal offline guarantee.
+
 Each output comes with its existing provider or adoption receipt, exact
-SHA-256, raw and gzip sizes. CI builds both twice, requires a closed ESM
+SHA-256, raw and gzip sizes. CI builds all three twice, requires a closed ESM
 with declared exports, and checks real ExcelJS workbook writeBuffer/load
-using the emitted browser module in Node. This is not a real browser audio
-or visual test. Existing PSWB/BTK consumer acceptance remains necessary.
+using the emitted browser module in Node. In the same existing optional
+build lane, real Chromium exercises the Plotly artifact with Python-authored
+JSON, six supported trace types, react/purge, two widths and two themes;
+its requests are intercepted with exact local artifact bytes. This is not
+real audio acceptance or complete Plotly trace coverage. Existing PSWB/BTK
+consumer acceptance and CCCC retention remain necessary.
 The CI artifact is not a permanent asset store: reusable asset retention,
 sync and restoration belong to CCCC and the existing locks. No new asset
 registry or runtime npm installation is introduced.
+
+## Native ESM: no Node build
+
+[3Dmol.js 2.5.5](https://github.com/3dmol/3Dmol.js/releases/tag/2.5.5)
+provides `build/3Dmol.es6-min.js`.
+[fflate 0.8.3](https://github.com/101arrowz/fflate/blob/dcb3714a6c25db3a2748641019c5277413d09714/package.json)
+provides `esm/browser.js`. Use existing js-adopt, not a second build recipe:
+
+```sh
+mkdir -p /tmp/native-modules
+python -S "$ADOPT" --root /tmp/native-modules add-npm 3dmol 2.5.5 build/3Dmol.es6-min.js --name 3dmol --as 3dmol.mjs --dest assets --license BSD-3-Clause
+python -S "$ADOPT" --root /tmp/native-modules add-npm 3dmol 2.5.5 LICENSE --name 3dmol-license --as 3dmol.LICENSE.txt --dest assets --license BSD-3-Clause
+python -S "$ADOPT" --root /tmp/native-modules add-npm fflate 0.8.3 esm/browser.js --name fflate --as fflate.mjs --dest assets --license MIT
+python -S "$ADOPT" --root /tmp/native-modules add-npm fflate 0.8.3 LICENSE --name fflate-license --as fflate.LICENSE.txt --dest assets --license MIT
+python -S "$ADOPT" --root /tmp/native-modules check
+```
+
+Pass the unchanged local module to `makimono.browser_entry.entry_module`.
+Initial acquisition checks npm tarball integrity; the resulting adoption
+receipt fixes the exact bytes. The fflate tarball integrity is independently
+checked; 3Dmol's first acquisition still requires a reviewed receipt.
+The existing Chromium test lane exercises both through the shared entry,
+at 320/1280 px and two themes. Python zipfile is the independent ZIP
+interoperability witness; 3Dmol uses a two-atom synthetic PDB with expected
+serials, elements, coordinates and rotation, plus a PNG receipt. Acquisition
+uses Python -S with empty PATH, not Node. No actual scientific accuracy or GPU
+performance claim follows from this synthetic test.
+
+SSIS owns scientific input/geometry/force-field validation. DRAgoWing owns
+general figure contracts and measurement visualization. 3Dmol owns molecular
+representations, surfaces and rendering. MAKIMONO only connects the existing
+assets; no new renderer, compression algorithm, runtime or registry.
