@@ -18,9 +18,8 @@ does not build, acquire or run it.
 from makimono.browser_entry import entry_module
 
 source = entry_module(
-    "./exceljs.mjs",
+    {"./exceljs.mjs": ("Workbook",)},
     """
-const {Workbook} = await load();
 const book = new Workbook();
 book.addWorksheet(input.sheet);
 export const result = await book.xlsx.writeBuffer();
@@ -30,8 +29,9 @@ export const result = await book.xlsx.writeBuffer();
 ```
 
 Write this source as an `.mjs` file, or use PSWB's existing module_script()
-for explicit HTML integration. The browser resolves `import()` when
-`load()` is called; there is no Node requirement for Python source generation
+for explicit HTML integration. Python generates native static imports from
+the declared exports; the browser resolves them before executing the body.
+There is no Node requirement for Python source generation
 or the use of a browser-compatible module. A caller-authored body controls
 constructors, async work, event handlers and return values. This is not a
 Python-to-JS interpreter or an arbitrary Node-API translator. Browser
@@ -39,17 +39,18 @@ compatibility and any additional Worker/WASM/assets remain provider contracts.
 
 ### Compose more than one module in the same entry
 
-Pass a dictionary of logical names and local module specifiers instead of a
-single string. The Python data is still ordinary JSON. The browser's native
-`import()` performs all module loading; it loads only the requested modules.
+Declare local module specifiers and the required exports in one dictionary.
+A list or tuple binds the original names; a nested dictionary maps export
+names to local aliases (for example `{"default": "Plotly"}`). No handwritten
+`await load()` or destructuring is needed. The browser eagerly loads only
+the declared modules. This is native ESM, not tree-shaking of served files.
 No registry, additional package, or per-library runtime wrapper is required.
 
 ```python
 source = entry_module(
-    {"sheet": "./exceljs.mjs", "chart": "./plotly.min.mjs"},
+    {"./exceljs.mjs": ("Workbook",),
+     "./plotly.min.mjs": ("newPlot",)},
     """
-const {Workbook} = await load("sheet");
-const {newPlot} = await load("chart");
 const book = new Workbook();
 const sheet = book.addWorksheet(input.sheet);
 const values = sheet.addRow(input.values).values.slice(1);
@@ -60,13 +61,20 @@ await newPlot(document.getElementById("chart"),
 )
 ```
 
-Named entries reserve the generated bindings `modules`, `load` and `input`;
-the names and paths are serialized as data, not interpolated JS code. An
-unknown or non-string name rejects before an import. Explicitly named
-`__proto__` is an ordinary key; inherited properties are not accepted.
-The existing string form remains the single-module case. The optional
-Chromium lane checks ExcelJS-to-Plotly data transfer, lazy import, rejected
-names and the identity of both delivered assets across two widths and themes.
+Static entries reserve `input`. Local bindings must be nonreserved ASCII
+JavaScript identifiers; duplicates and invalid declarations are rejected in
+Python. Export names and paths are escaped for module and inline HTML use.
+Missing actual exports fail at native module link time. The optional
+Chromium lane checks ExcelJS-to-Plotly data transfer with the declared static
+imports and the identity of both delivered assets across two widths and themes.
+
+For conditional or event-driven loading, pass a single specifier and call
+`load()`, or use a name-to-specifier dictionary and call `load("sheet")`.
+The lazy forms reserve `input`, `load` and, for named entries, `modules`.
+An unknown or non-string name rejects before an import; explicitly named
+`__proto__` is an ordinary key. The ExcelJS round-trip test verifies named
+lazy import, alias identity and rejection of unknown names separately.
+Async library operations still need their own `await` where applicable.
 
 ## Build
 
@@ -132,9 +140,8 @@ from makimono.browser_entry import entry_module
 figure = {"data": [{"type": "scatter", "x": [1, 2], "y": [3, 5]}],
           "layout": {"title": {"text": "測定値"}}}
 source = entry_module(
-    "./plotly.min.mjs",
+    {"./plotly.min.mjs": ("newPlot",)},
     """
-const {newPlot} = await load();
 await newPlot(document.getElementById("chart"), input.data, input.layout);
 """,
     data=figure,

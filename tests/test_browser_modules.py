@@ -71,6 +71,34 @@ def test_named_entry_module_contract():
             entry_module(bad, "")
 
 
+def test_static_entry_module_contract():
+    specifiers = {"./exceljs.mjs": ("Workbook",),
+                  "./plotly.min.mjs": {"default": "Plotly", "newPlot": "newPlot", "a-b": "alias"}}
+    body = "export const result = input;"
+    source = entry_module(specifiers, body, data={"text": "日本語</script>🧬"})
+    assert source.startswith('import { Workbook } from "./exceljs.mjs";\n'
+                             'import { default as Plotly, newPlot, "a-b" as alias } from "./plotly.min.mjs";\n')
+    assert "await load" not in source and "</script>" not in source
+    assert source.endswith(body + "\n")
+    assert "</script>" not in entry_module({"./</script>.mjs": {"</script>": "safe"}}, "")
+    for bad in ({}, {"./x": ()}, {"./x": ["input"]}, {"./x": ["await"]},
+                {"./x": ["a;alert(1)"]}, {"./x": ["same"], "./y": ["same"]},
+                {"./x": ["same", "same"]}, {"./x": {"default": "default"}},
+                {"./x": {3: "x"}}, {"./x": ["x", 5]}, {"name": "./x", "./y": ["Y"]},
+                {"": ["A"]}, {"./x": {"": "a"}}, {"./x": ["eval"]}, {"./x": ["arguments"]}):
+        with pytest.raises(ValueError):
+            entry_module(bad, "")
+    # Static entries also generate without Node, site packages or PATH.
+    provider = ROOT / "src/makimono/browser_entry.py"
+    script = ('import json,runpy,sys;'
+              'f=runpy.run_path(sys.argv[1])["entry_module"];'
+              'sys.stdout.write(f(json.loads(sys.argv[2]),sys.argv[3],data=json.loads(sys.argv[4])))')
+    result = CLI.run_command(CLI.Command([sys.executable, "-S", "-c", script,
+        str(provider), json.dumps(specifiers), body, json.dumps({"text": "日本語</script>🧬"})]),
+        env={**os.environ, "PATH": ""}, timeout=10, check=True)
+    assert result.stdout == source
+
+
 def test_real_browser_modules(tmp_path):
     """The browser distribution runs under Node here; real DOM/audio is consumer CI."""
     tool = os.environ.get("MAKIMONO_JS_ADOPT")
@@ -116,9 +144,15 @@ def test_real_browser_modules(tmp_path):
         print(stem, json.dumps(receipt[field]))
     # Import the actual emitted ESM, not a stand-in or installed Node ExcelJS.
     # Check Japanese text, numeric values, a formula, formatting and a merge.
-    source = entry_module("./exceljs.mjs", """
+    source = entry_module({"sheet": "./exceljs.mjs", "__proto__": "./exceljs.mjs",
+                           "unused": "./not-requested.mjs"}, """
 import assert from 'node:assert/strict';
-const {Workbook, default: ExcelJS} = await load();
+const sheetModule = await load('sheet');
+const {Workbook, default: ExcelJS} = sheetModule;
+assert.equal(await load('__proto__'), sheetModule);
+for (const name of ['constructor', 'missing', null, ['sheet']]) {
+    await assert.rejects(load(name), TypeError);
+}
 assert.equal(Workbook, ExcelJS.Workbook);
 const book = new Workbook();
 const sheet = book.addWorksheet(input.sheet);
@@ -156,21 +190,11 @@ def check_plotly_browser(output):
         {"type": "waterfall", "x": ["一", "二"], "y": [2, 4], "measure": ["relative", "relative"]},
         {"type": "sankey", "node": {"label": ["一", "二"]}, "link": {"source": [0], "target": [1], "value": [2]}},
     ]
-    # The same Python entry addresses two delivered engines by logical name.
-    # The unused path must never be requested; the route rejects unknown URLs.
-    source = entry_module({"chart": "./plotly.min.mjs", "sheet": "./exceljs.mjs",
-                           "__proto__": "./exceljs.mjs", "unused": "./not-requested.mjs"}, """
-const {default: Plotly, newPlot, react, purge} = await load('chart');
-const sheetModule = await load('sheet');
-const {Workbook} = sheetModule;
-if (await load('__proto__') !== sheetModule) throw Error('alias module identity changed');
-let rejected = 0;
-for (const name of ['constructor', 'missing', null, ['sheet']]) {
-    try { await load(name); } catch (error) {
-        if (!(error instanceof TypeError)) throw error;
-        rejected += 1;
-    }
-}
+    # Python declares both delivered engines and their public exports.
+    # No authored loader call or per-library runtime wrapper is necessary.
+    source = entry_module({"./plotly.min.mjs": {"default": "Plotly", "newPlot": "newPlot",
+                                               "react": "react", "purge": "purge"},
+                           "./exceljs.mjs": ("Workbook",)}, """
 const book = new Workbook();
 const sheet = book.addWorksheet(input.sheet);
 const row = sheet.addRow(input.row).values.slice(1);
@@ -192,7 +216,7 @@ await react(root, [{...input.traces[0], y: row}], layout, config);
 if (root.data[0].y.join(',') !== '3,5') throw Error('react did not update');
 const bounds = root.getBoundingClientRect();
 window.receipt = {version: Plotly.version, types: observations, updated: [...root.data[0].y],
-                  sheet: sheet.name, rejected,
+                  sheet: sheet.name, import_mode: 'static',
                   chart_width: bounds.width, viewport: innerWidth,
                   document_width: document.documentElement.scrollWidth};
 """, data={"traces": traces, "sheet": "測定値", "row": [3, 5]})
@@ -203,7 +227,7 @@ window.receipt = {version: Plotly.version, types: observations, updated: [...roo
         assert observed["version"] == "4.1.2"
         assert observed["types"] == [trace["type"] for trace in traces]
         assert observed["updated"] == [3, 5]
-        assert observed["sheet"] == "測定値" and observed["rejected"] == 4
+        assert observed["sheet"] == "測定値" and observed["import_mode"] == "static"
         assert 0 < observed["chart_width"] <= observed["width"]
         assert observed["document_width"] <= observed["width"]
     (output / "plotly.browser.json").write_text(json.dumps({
@@ -298,8 +322,7 @@ def check_fflate_browser(output, module):
             for name, data in files.items():
                 archive.writestr(name, data)
         original = base64.b64encode(stream.getvalue()).decode("ascii")
-    source = entry_module("./" + module, """
-const {zipSync, unzipSync} = await load();
+    source = entry_module({"./" + module: ("zipSync", "unzipSync")}, """
 const from64 = text => Uint8Array.from(atob(text), c => c.charCodeAt(0));
 const to64 = data => btoa(String.fromCharCode(...data));
 const restored = unzipSync(from64(input.archive));
@@ -326,8 +349,7 @@ def check_3dmol_browser(output, module):
         "HETATM    2  O1  LIG A   1       1.375   1.250   2.500  1.00  0.00           O  \n"
         "CONECT    1    2\nCONECT    2    1\nEND\n"
     )
-    source = entry_module("./" + module, """
-const {createViewer} = await load();
+    source = entry_module({"./" + module: ("createViewer",)}, """
 const root = document.getElementById('molecule');
 const viewer = createViewer(root, {backgroundColor: 'white'});
 const model = viewer.addModel(input.pdb, 'pdb', {keepH: true});
