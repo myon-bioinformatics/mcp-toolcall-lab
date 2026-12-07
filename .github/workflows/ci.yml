@@ -116,8 +116,31 @@ jobs:
         run: deno test --allow-env --allow-read deploy/wikipedia-mcp
       - name: Verify standalone public resolver without site packages
         run: python -S scripts/ci_checks.py public-resolver-smoke
+      - name: Check out the pinned JS adoption provider
+        if: matrix.python-version == '3.15'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: myon-bioinformatics/myon-bioinformatics
+          ref: 298d1123e4b417d49ecb61f50cb979939ff9332e
+          path: .js-adopt-provider
+          sparse-checkout: |
+            js_adopt.py
+            repo_cli.py
+            vendor/cli_args.py
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
       - name: Test
+        env:
+          MAKIMONO_JS_ADOPT: ${{ matrix.python-version == '3.15' && format('{0}/.js-adopt-provider/js_adopt.py', github.workspace) || '' }}
         run: uv run --locked --extra test pytest -q --junitxml=reports/pytest.xml
+      - name: Preserve generated browser modules and receipts
+        if: matrix.python-version == '3.15' && success()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: makimono-browser-modules
+          path: test-results/browser-modules/
+          if-no-files-found: error
+          retention-days: 14
       # pytest above already includes the Python chat contract. Reuse this Deno
       # setup for the existing reference checks once, not in both Python lanes.
       - name: Type-check the Deno chat reference
