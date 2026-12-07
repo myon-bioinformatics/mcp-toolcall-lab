@@ -9,6 +9,7 @@ on:
     branches: [main]
     paths:
       - "docs/guide.page.json"
+      - "docs/assets/makimono-*.png"
       - "src/makimono/**"
       - "vendor/**"
       - "scripts/build_portable_pages.py"
@@ -16,6 +17,7 @@ on:
   pull_request:
     paths:
       - "docs/guide.page.json"
+      - "docs/assets/makimono-*.png"
       - "src/makimono/**"
       - "vendor/**"
       - "scripts/build_portable_pages.py"
@@ -73,7 +75,6 @@ jobs:
       artifact_path: _site
       guide_page: docs/guide.page.json
       # guide_brand is an id in the CaChereCyCle icon store (`<brand>.icon`, `<brand>.favicon`), not a project
-      # name. The store still holds `mcp-toolcall-lab.*`; switch to `MAKIMONO` once the store and the pinned
-      # CaChereCyCle commit in the reusable workflow carry `MAKIMONO.icon` and `MAKIMONO.favicon`.
-      guide_brand: mcp-toolcall-lab
+      # name: the pinned CaChereCyCle commit in the reusable workflow carries `MAKIMONO.icon` and `MAKIMONO.favicon`.
+      guide_brand: MAKIMONO
       guide_features: src/makimono/catalog.py
