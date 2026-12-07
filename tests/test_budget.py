@@ -327,7 +327,7 @@ def test_cached_bytes_are_verified_and_receipt_labels_the_model(tmp_path, monkey
     assert receipt['sha256_verified'] and receipt['model_id'] == 'test'
     assert receipt['template_sha256'] is None
     model.write_bytes(raw[:-1] + b'!')
-    with pytest.raises(ValueError, match='SHA256 mismatch'):
+    with pytest.raises(ValueError, match='sha256 mismatch'):
         models.prepare('test', model)
 
 
@@ -481,9 +481,9 @@ def test_download_computes_sha256_and_writes_provenance(tmp_path, monkeypatch) -
 
     monkeypatch.setattr(fetch.urllib.request, "urlopen", fake_urlopen)
     dest = tmp_path / "model.gguf"
-    sha256, size = fetch._download("http://example.invalid/model.gguf", dest)
-    assert sha256 == expected_sha
-    assert size == len(content)
+    result = fetch.prepare_model_file("http://example.invalid/model.gguf", dest, sha256=expected_sha, size=len(content))
+    assert result["sha256"] == expected_sha
+    assert result["bytes"] == len(content)
     assert dest.read_bytes() == content
 
 
@@ -495,9 +495,9 @@ def test_download_retries_then_raises(monkeypatch) -> None:
         raise URLError("no route")
 
     monkeypatch.setattr(fetch.urllib.request, "urlopen", always_fails)
-    monkeypatch.setattr(fetch, "RETRIES", 2)
     try:
-        fetch._download("http://example.invalid/model.gguf", Path("/tmp/does-not-matter.gguf"))
+        fetch.prepare_model_file("http://example.invalid/model.gguf", Path("/tmp/does-not-matter.gguf"),
+                                 sha256="0" * 64, retries=2)
     except RuntimeError as exc:
         assert "failed after 2 attempts" in str(exc)
     else:

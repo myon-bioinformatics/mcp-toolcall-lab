@@ -87,49 +87,29 @@ The same guide covers [Pyodide room composition](docs/browser-modules.md#pyodide
 PSWB assembles the UI and shared Worker transport with the canonical MAKIMONO
 runtime source. Runtime acquisition and engine execution remain separate.
 
-### Rich Markdown in a PSWB view
+### Rich Markdown: provider source of truth
 
-[`makimono.rich_markdown.render_document`](src/makimono/rich_markdown.py)
-connects the packaged, hash-verified Markdown provider to
-[`pswlib.render_market.render_document`](https://github.com/myon-bioinformatics/PySaiyanWeBoo/blob/main/pswlib/render_market.py).
-Use the existing PSWB environment (`uv run --locked --only-group pages` with
-`PYTHONPATH=src`, or `uv run --locked --extra test`). The returned document
-can be passed directly to PSWB's existing `views` component:
+[`render_sources.json`](src/makimono/render_sources.json) is the build-time
+declaration of the rich Markdown capability: canonical repository, module,
+public exports and the exact source files needed by each selected provider.
+The recipe identifies required and optional providers. A host-local entry
+uses the host's own checkout, rather than recursively fetching PSWB or pinning
+it to the declaration that PSWB itself consumes.
 
-````python
-from makimono.rich_markdown import render_document
-import pysaiyanweboo as ui
+PSWB reads this definition during source staging and uses its existing
+gh_identity source verification and HTML build. Markdown owns document
+structure, fenced input and bounded TOON dispatch; the official codec owns
+TOON decoding; the math and figure providers own their respective data and
+validation. PSWB owns HTML placement, CSS and the host document. MAKIMONO
+does not import or wrap PSWB to render rich Markdown.
 
-source = """# Report
-
-| Item | Count |
-| --- | --- |
-| Example | 2 |
-
-```mathml
-<math><mfrac><mi>a</mi><mi>b</mi></mfrac></math>
-```
-"""
-document = render_document(source, title="Report", theme="github-like")
-views = ui.component_parts(
-    "views", [{"source": "tools/#report", "document": document}],
-    at="tools/index.html",
-)
-page = ui.render_document(
-    title="Tools", theme="github-like",
-    trusted_html=views["html"], css=views["css"],
-)
-page = ui.add_part(page, {"js": views["js"]})
-````
-
-The host can serve `page` at its chosen path and open `#report`; no Portfolio
-module, source document or route is required. Markdown owns the text and table
-parser; PSWB owns `pswb-blocks`, native `mathml`, cards and the document/view
-composition. Supply `ascii_artist=` or `dragowing=` explicitly to enable their
-fences. `cards=[("Heading", "Markdown body")]` and `interactive=True` follow
-the PSWB API; interactive charts require DRAgoWing and opt in to Plotly's remote
-script. Static rendering adds no remote scripts. Importing the adapter does
-not load PSWB or a browser runtime; PSWB is needed when rendering is called.
+The math entry records the current presentation MathML provider
+(`pswlib.mathml`); a separately established math library can replace that
+source definition without requiring PSWB to reimplement its algorithms.
+Only selected source files are staged; no registry-driven arbitrary imports,
+new dependency resolver or second renderer. Source definitions and retained
+vendor bytes have different purposes: existing vendor.lock.json still verifies
+the actual files used by MAKIMONO's other features.
 
 The experiments below describe existing capabilities and their limits; their
 presence does not make this repository the canonical owner of every operation.

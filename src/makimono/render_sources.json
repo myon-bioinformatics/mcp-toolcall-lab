@@ -1,0 +1,137 @@
+{
+  "schema": "makimono-render-sources/1",
+  "providers": {
+    "markdown": {
+      "repository": "myon-bioinformatics/markdown",
+      "placement": "source",
+      "module": "markdown",
+      "exports": [
+        "markdown_to_html",
+        "code_block",
+        "split_sections",
+        "extract_section",
+        "toon_fence_renderer"
+      ],
+      "commit": "90ed42eb3aed6094ee3d06b4637eea803a4efffe",
+      "files": [
+        {
+          "path": "markdown.py",
+          "blob_sha": "57a03b67dec96451e29c782c37f9f7f5c71313a4"
+        }
+      ]
+    },
+    "ascii_artist": {
+      "repository": "myon-bioinformatics/ascii_artist",
+      "placement": "source",
+      "module": "ascii_artist",
+      "exports": [
+        "figure_fence_html",
+        "figure_markdown",
+        "flow_fragment_css"
+      ],
+      "commit": "f3e4c952139f3f4e60b24a253324a55ddf90fe73",
+      "files": [
+        {
+          "path": "ascii_artist.py",
+          "blob_sha": "325d4b813e9ee189fc123e0b7f70043bad142757"
+        }
+      ]
+    },
+    "DRAgoWing": {
+      "repository": "myon-bioinformatics/DRAgoWing",
+      "placement": "source",
+      "module": "dragowing",
+      "exports": [
+        "figure_fence_html",
+        "figure_fence_spec",
+        "figure_markdown"
+      ],
+      "commit": "fd0f3dc19c16713f564c626d4b4369398636bdd8",
+      "files": [
+        {
+          "path": "dragowing.py",
+          "blob_sha": "37a2c7b2f07b1ac633729412fb261bd83207aace"
+        },
+        {
+          "path": "vendor/tools/stdlib_min/plotly_min.py",
+          "blob_sha": "c199ed7b832ad1439177885d1ac76cefe6478ae7"
+        }
+      ]
+    },
+    "toon": {
+      "repository": "toon-format/toon-python",
+      "placement": "source",
+      "module": "toon_format",
+      "exports": [
+        "loads",
+        "dumps"
+      ],
+      "commit": "536a508d486847cb01ec1869cf21d1f7556b0db0",
+      "files": [
+        {
+          "path": "src/toon_format/__init__.py",
+          "blob_sha": "b4efa9b8bf2e5cbcca27428d89a2834f13fe0dd8"
+        },
+        {
+          "path": "src/toon_format/_api.py",
+          "blob_sha": "f94aa68e87bb51690e8a39d85bd05dbd114199e0"
+        },
+        {
+          "path": "src/toon_format/_decoder.py",
+          "blob_sha": "dfe1b5b939be6b5a35c64fb5491f6da3636d375a"
+        },
+        {
+          "path": "src/toon_format/_encoder.py",
+          "blob_sha": "98e5eb4a2ae1d3d960078ab3682874f15256ce00"
+        },
+        {
+          "path": "src/toon_format/_errors.py",
+          "blob_sha": "53bab1d59068b39363b9219653106dd08de765f8"
+        },
+        {
+          "path": "src/toon_format/_text.py",
+          "blob_sha": "ba96fcd47026fc345c7a81b108db7e51297bf22c"
+        },
+        {
+          "path": "LICENSE",
+          "blob_sha": "679332713b53b3b339cdc3a9e4bc860bccdeea77"
+        }
+      ]
+    },
+    "mathml": {
+      "repository": "myon-bioinformatics/PySaiyanWeBoo",
+      "placement": "host",
+      "module": "pswlib.mathml",
+      "exports": [
+        "mathml_fence_html",
+        "formula"
+      ],
+      "source": "pswlib/mathml.py"
+    },
+    "pswb-blocks": {
+      "repository": "myon-bioinformatics/PySaiyanWeBoo",
+      "placement": "host",
+      "module": "pysaiyanweboo",
+      "exports": [
+        "page_fence_html",
+        "card",
+        "render_document"
+      ],
+      "source": "pysaiyanweboo.py"
+    }
+  },
+  "recipes": {
+    "rich-markdown": {
+      "required": [
+        "markdown",
+        "mathml",
+        "pswb-blocks"
+      ],
+      "optional": [
+        "ascii_artist",
+        "DRAgoWing",
+        "toon"
+      ]
+    }
+  }
+}

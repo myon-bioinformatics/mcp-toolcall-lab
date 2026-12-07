@@ -16,6 +16,7 @@ ENV LD_LIBRARY_PATH=/app
 # Fail before downloading the model, preserving loader diagnostics in CI.
 RUN /app/llama-server --version
 COPY scripts/fetch_tiny_cpu_gguf.py ./scripts/
+COPY src/makimono/__init__.py src/makimono/model_prepare.py src/makimono/_cacherecycle.py ./src/makimono/
 # Existing commit/size/SHA-pinned public model. No credentials or inference API.
 RUN python3 -S scripts/fetch_tiny_cpu_gguf.py /models/model.gguf
 COPY src ./src

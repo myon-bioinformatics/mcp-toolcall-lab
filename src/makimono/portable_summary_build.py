@@ -8,6 +8,7 @@ from __future__ import annotations
 import argparse, hashlib, json, os, re, socket, subprocess, tempfile, time, urllib.error, urllib.parse, urllib.request
 from contextlib import contextmanager; from datetime import datetime, UTC; from pathlib import Path; from typing import Any, Iterator
 
+from .model_prepare import IntegrityError, verify_model_file
 from .portable_execution import canonical_request, execute, request_sha256
 from .mock.common import append_jsonl
 
@@ -153,12 +154,13 @@ def declared_sources(fixture_path: Path = FIXTURE) -> list[dict[str, Any]]:
 
 
 def verify_model(model_path: Path) -> None:
-    if not model_path.is_file() or model_path.stat().st_size != MODEL["size_bytes"]:
+    if not model_path.is_file():
         raise SummaryBuildError("Model size does not match the pinned public GGUF.")
-    with model_path.open("rb") as handle:
-        digest = hashlib.file_digest(handle, "sha256").hexdigest()
-    if digest != MODEL["sha256"]:
-        raise SummaryBuildError("Model SHA-256 does not match the pinned public GGUF.")
+    try:
+        verify_model_file(model_path, sha256=MODEL["sha256"], size=MODEL["size_bytes"])
+    except IntegrityError as exc:
+        field = "size" if "size" in str(exc) else "SHA-256"
+        raise SummaryBuildError(f"Model {field} does not match the pinned public GGUF.") from exc
 
 
 def runtime_version_matches(output: str, runtime: dict[str, Any]) -> bool:
