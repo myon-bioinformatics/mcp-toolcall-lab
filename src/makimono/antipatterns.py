@@ -147,10 +147,6 @@ def write_observation(
     return record
 
 
-def load_mcp_log(path: Path) -> list[dict[str, Any]]:
-    return read_jsonl(path)
-
-
 def openai_request_had_tools(path: Path) -> bool | None:
     """True/False if the mock logged a completions request; None if no log."""
     events = read_jsonl(path)

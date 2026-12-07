@@ -9,17 +9,15 @@ from fastmcp import FastMCP
 from fastmcp.server.middleware import Middleware, MiddlewareContext
 
 from .catalog import TOOL_DESCRIPTIONS, dispatch_tool
+from .mock import common
 from .record import (
     EVENT_INITIALIZE,
     EVENT_INITIALIZED,
     EVENT_TOOLS_CALL,
     EVENT_TOOLS_LIST,
-    MESSAGE_ID_HEADER_KEYS,
     OUTCOME_EMPTY,
     OUTCOME_ERROR,
     OUTCOME_SUCCESS,
-    chat_id_from_headers,
-    id_from_headers,
     record_call,
     record_protocol_event,
     resolve_correlation,
@@ -161,11 +159,11 @@ class ObservabilityMiddleware(Middleware):
         if request_id:
             debug["request_id"] = request_id
         headers = _http_headers()
-        header_id = chat_id_from_headers(headers)
+        header_id = common.chat_id_from_headers(headers)
         if header_id:
             debug["chat_id"] = header_id
             debug["chat_id_source"] = "header"
-        message_id = id_from_headers(headers, MESSAGE_ID_HEADER_KEYS)
+        message_id = common.id_from_headers(headers, common.MESSAGE_ID_HEADER_KEYS)
         if message_id:
             debug["message_id"] = message_id
         record_protocol_event(event=event, debug=debug or None)

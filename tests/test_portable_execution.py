@@ -1,7 +1,8 @@
 """Portable contract tests need only stdlib Python + Node, not MCP or a model."""
 import hashlib, json, os, subprocess, sys, tempfile, unittest, zipfile
-from html.parser import HTMLParser; from pathlib import Path
+from html.parser import HTMLParser; from pathlib import Path; from unittest.mock import patch
 
+from makimono import portable_execution
 from makimono.adapters.engine_adapter import distill_engine_adapter, export_adapter_cache, extract_engine_spec
 from makimono.portable_execution import CONTRACT, execute, request_sha256
 
@@ -34,6 +35,63 @@ def stable(value):
     if 'adapter_receipt' in value:
         value['adapter_receipt'].pop('execution_ms', None)
     return value
+
+
+class PortableBridgeTests(unittest.TestCase):
+    """Exercise the real shared process runner with controlled local children."""
+
+    def test_checked_binary_bridge_preserves_input_and_summary_arguments(self):
+        value = request('source_selection', text='日本語🧪', keywords=[], sentence_ids=[])
+        script = ('import json,sys; value=json.load(sys.stdin);'
+                  'print(json.dumps({"schema":"lab-summary-receipt/1","received":value},ensure_ascii=False))')
+        command = Command((sys.executable, '-S', '-c', script))
+        with patch.object(_cli_args, 'node_command', return_value=command) as build_command:
+            result = execute(value, summary_dir=Path('summary artifacts'))
+        build_command.assert_called_once_with(portable_execution.CORE, '--native-only',
+                                              '--summary-dir', 'summary artifacts')
+        self.assertEqual(result, {'schema': 'lab-summary-receipt/1', 'received': value})
+
+    def test_failed_or_invalid_receipts_never_return_partial_success(self):
+        cases = {
+            'malformed JSON': "print('not JSON')",
+            'wrong schema': "print('{\"schema\":\"other\"}')",
+            'not an object': "print('[]')",
+            'invalid UTF-8': "import sys;sys.stdout.buffer.write(b'{\"schema\":\"lab-execution/1\",\"text\":\"\\xff\"}')",
+            'nonzero with valid receipt': "import sys;print('{\"schema\":\"lab-execution/1\",\"status\":\"ok\"}');sys.exit(3)",
+        }
+        for label, script in cases.items():
+            with self.subTest(label=label), patch.object(_cli_args, 'node_command',
+                    return_value=Command((sys.executable, '-S', '-c', script))):
+                result = execute(request())
+                self.assertEqual(result['error']['code'], 'bridge_failed')
+                self.assertIsNone(result['metrics'])
+                self.assertFalse(result['model_inference_performed'])
+
+    def test_missing_node_reports_bridge_failure(self):
+        with patch.dict(os.environ, {'CLI_ARGS_NODE': '/missing/makimono-node'}):
+            result = execute(request())
+        self.assertEqual(result['error']['code'], 'bridge_failed')
+        self.assertIsNone(result['metrics'])
+
+    def test_stdout_and_stderr_share_the_output_limit(self):
+        receipt = '{"schema":"lab-execution/1","status":"ok"}'
+        script = f'import sys;sys.stdout.write({receipt!r});sys.stdout.flush();sys.stderr.write("x"*128)'
+        with patch.object(_cli_args, 'node_command',
+                return_value=Command((sys.executable, '-S', '-c', script))), \
+                patch.object(portable_execution, 'NODE_RECEIPT_MAX_BYTES', 128):
+            result = execute(request())
+        self.assertEqual(result['error']['code'], 'bridge_failed')
+        self.assertIsNone(result['metrics'])
+
+    def test_timeout_rejects_a_partial_valid_receipt(self):
+        script = ('import threading;print(\'{"schema":"lab-execution/1","status":"ok"}\',flush=True);'
+                  'threading.Event().wait(2)')
+        with patch.object(_cli_args, 'node_command',
+                return_value=Command((sys.executable, '-S', '-c', script))), \
+                patch.object(portable_execution, 'NODE_BRIDGE_TIMEOUT', 0.1):
+            result = execute(request())
+        self.assertEqual(result['error']['code'], 'bridge_failed')
+        self.assertIsNone(result['metrics'])
 
 
 class PortableExecutionTests(unittest.TestCase):
@@ -278,7 +336,8 @@ console.log(JSON.stringify([ok,miss,mismatch,offline]));'''.replace('CORE', json
             self.assertEqual(json.loads(proc.stdout)['metrics']['tool_calls'], 2)
             self.assertTrue((extracted / 'LICENSE').is_file())
             self.assertTrue((extracted / 'vendor.lock.json').is_file())
-            self.assertEqual((extracted / 'vendor/njs_launch.py').read_bytes(), (ROOT / 'vendor/njs_launch.py').read_bytes())
+            self.assertEqual((extracted / 'vendor/cli_args.py').read_bytes(), (ROOT / 'vendor/cli_args.py').read_bytes())
+            self.assertFalse((extracted / 'vendor/njs_launch.py').exists())
             again = run_cli(ROOT / 'scripts/build_portable_pages.py', '--out', str(out), '--source-sha', sha, python_options=('-S',), env=ENV)
             self.assertNotEqual(again.returncode, 0)
             self.assertIn('stale build receipts', again.stderr)

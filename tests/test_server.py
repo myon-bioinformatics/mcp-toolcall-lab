@@ -38,12 +38,12 @@ run_command = _cli_args.run_command
 
 ROOT = Path(__file__).resolve().parents[1]
 from makimono.catalog import AVAILABLE_TOOLS, TOOL_DESCRIPTIONS
-from makimono.chat_sim import new_call_id as sim_call_id, new_chat_id as sim_chat_id, send_direct, send_via_chat
+from makimono.chat_sim import send_direct, send_via_chat
 from makimono.github_ops_server import create_mcp as create_mcp_github_ops_server, gh_ops
 from makimono.mcp_client import McpClient, normalize_catalog
 from makimono.mcp_http import McpStdlibSession, extract_sse_data
 from makimono.mock.common import (
-    append_jsonl, chat_id_from_headers as chat_id_from_headers_mock_common, close_http11_sse, id_from_headers, new_call_id, new_chat_id,
+    append_jsonl, chat_id_from_headers, close_http11_sse, id_from_headers, new_call_id, new_chat_id,
     read_jsonl,
 )
 from makimono.prompt_experiment import (
@@ -52,7 +52,7 @@ from makimono.prompt_experiment import (
     replay_fixtures, request_header, response_header, tool_result_messages, write_audit,
 )
 from makimono.record import (
-    chat_id_from_headers, mcp_tool_calls, new_call_id as record_call_id, new_chat_id as record_chat_id, read_jsonl as record_read_jsonl,
+    mcp_tool_calls,
     record_call, record_protocol_event, resolve_correlation, usable_session_id,
 )
 from makimono.server import _session_id, create_mcp
@@ -619,21 +619,23 @@ def test_live_server_takes_x_chat_id_then_reuses_session() -> None:
 # ═══ · mock common ═══════════════════════════════════════════════════════════════════════════════════════
 # Shared mock helpers — stdlib only, no FastMCP, no OpenAI decision logic.
 
-def test_mints_and_jsonl_reader_live_in_mock_common() -> None:
-    assert record_chat_id is new_chat_id
-    assert record_call_id is new_call_id
-    assert sim_chat_id is new_chat_id
-    assert sim_call_id is new_call_id
-    assert record_read_jsonl is read_jsonl
+def test_mock_helpers_have_one_canonical_import_path() -> None:
+    from makimono import chat_sim, mock, record
+
+    helpers = ("CHAT_ID_HEADER_KEYS", "MESSAGE_ID_HEADER_KEYS", "append_jsonl",
+               "chat_id_from_headers", "close_http11_sse", "id_from_headers",
+               "new_call_id", "new_chat_id", "read_jsonl")
+    for consumer in (chat_sim, mock, record):
+        assert not any(hasattr(consumer, name) for name in helpers)
     assert new_chat_id().startswith("chat_")
     assert new_call_id().startswith("call_")
 
 
 def test_header_lookup_is_case_insensitive() -> None:
-    assert chat_id_from_headers_mock_common({"X-Chat-Id": "chat_from_header"}) == "chat_from_header"
-    assert chat_id_from_headers_mock_common({"X-OpenWebUI-Chat-Id": "owui-real-chat"}) == "owui-real-chat"
+    assert chat_id_from_headers({"X-Chat-Id": "chat_from_header"}) == "chat_from_header"
+    assert chat_id_from_headers({"X-OpenWebUI-Chat-Id": "owui-real-chat"}) == "owui-real-chat"
     assert id_from_headers({"X-Message-Id": "m1"}, ("x-message-id",)) == "m1"
-    assert chat_id_from_headers_mock_common({"accept": "application/json"}) is None
+    assert chat_id_from_headers({"accept": "application/json"}) is None
 
 
 def test_append_jsonl_creates_parent_and_read_skips_junk(tmp_path: Path) -> None:
@@ -2041,7 +2043,7 @@ def test_representative_mcp_call_records_shared_trace(tmp_path, monkeypatch):
 
     assert result["result"]["content"][0]["text"] == "ok"
     assert session.calls[0][2]["meta"]["source"] == "jev-router"
-    [row] = record_read_jsonl(str(log))
+    [row] = read_jsonl(str(log))
     assert row["event"] == "mcp-client/tools/call"
     assert row["tool"] == "search_repository_metadata"
     assert row["arguments"] == {"query": "markdown"}
@@ -2060,7 +2062,7 @@ def test_failed_mcp_call_records_error_then_reraises(tmp_path, monkeypatch):
     with pytest.raises(RuntimeError, match="mcp unavailable"):
         client.call("search_repository_metadata", {"query": "markdown"})
 
-    [row] = record_read_jsonl(str(log))
+    [row] = read_jsonl(str(log))
     assert row["event"] == "mcp-client/tools/call"
     assert row["meta"]["source"] == "mcp-client"
     assert row["outcome"] == "error"
@@ -2075,7 +2077,7 @@ def test_caller_trace_is_not_counted_as_server_tool_call(tmp_path, monkeypatch):
     monkeypatch.setenv("MAKIMONO_LOG", str(log))
     McpClient(FakeSession_mcp_trace()).call("search_repository_metadata", {"query": "markdown"})
 
-    rows = record_read_jsonl(str(log))
+    rows = read_jsonl(str(log))
     assert rows[0]["event"] == "mcp-client/tools/call"
     assert mcp_tool_calls(rows) == []
 

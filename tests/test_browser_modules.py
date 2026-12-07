@@ -215,7 +215,7 @@ export class Recorder {
 
 
 def test_real_browser_modules(tmp_path):
-    """The browser distribution runs under Node here; real DOM/audio is consumer CI."""
+    """Exercise built ExcelJS in Node and Plotly/ExcelJS in a real browser."""
     tool = os.environ.get("MAKIMONO_JS_ADOPT")
     if not tool:
         pytest.skip("real npm asset lane not requested")

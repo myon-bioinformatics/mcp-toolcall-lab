@@ -112,7 +112,7 @@
     };
   }
 
-  // Same chat_<hex24> shape as record.py's new_chat_id() (f"chat_{uuid4().hex[:24]}"),
+  // Same chat_<hex24> shape as mock.common.new_chat_id() (f"chat_{uuid4().hex[:24]}"),
   // for display fidelity with the real stub -- not a spec-compliant UUIDv4
   // (no version/variant bits set), never sent anywhere (no server here to send it to).
   function randomHex(nChars) {

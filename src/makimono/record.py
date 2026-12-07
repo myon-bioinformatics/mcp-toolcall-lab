@@ -1,4 +1,4 @@
-"""JSONL call log shared by the package server and the generated standalone file.
+"""MCP call and protocol records shared by servers, clients and adapters.
 
 Id mints, header lookup, and the JSONL writer live in ``mock.common`` so the
 OpenAI demo can use the same helpers without importing this MCP log schema.
@@ -9,16 +9,7 @@ from __future__ import annotations
 import os
 from datetime import datetime, UTC; from typing import Any, Callable
 
-from .mock.common import (
-    CHAT_ID_HEADER_KEYS,
-    MESSAGE_ID_HEADER_KEYS,
-    append_jsonl,
-    chat_id_from_headers,
-    id_from_headers,
-    new_call_id,
-    new_chat_id,
-    read_jsonl,
-)
+from .mock import common
 
 OUTCOME_SUCCESS = "success"
 OUTCOME_EMPTY = "empty"
@@ -34,22 +25,15 @@ EVENT_TOOLS_CALL = "tools/call"
 EVENT_MCP_CALLER = "mcp-client/tools/call"
 
 __all__ = [
-    "CHAT_ID_HEADER_KEYS",
     "EVENT_INITIALIZE",
     "EVENT_INITIALIZED",
     "EVENT_MCP_CALLER",
     "EVENT_TOOLS_CALL",
     "EVENT_TOOLS_LIST",
-    "MESSAGE_ID_HEADER_KEYS",
     "OUTCOME_EMPTY",
     "OUTCOME_ERROR",
     "OUTCOME_SUCCESS",
-    "chat_id_from_headers",
-    "id_from_headers",
     "mcp_tool_calls",
-    "new_call_id",
-    "new_chat_id",
-    "read_jsonl",
     "record_call",
     "record_protocol_event",
     "resolve_correlation",
@@ -81,13 +65,13 @@ def resolve_correlation(
     previously minted id → mint a new ``chat_*`` and remember it for the session.
     """
     meta = dict(meta or {})
-    minted = mint or new_chat_id
+    minted = mint or common.new_chat_id
     session_id = usable_session_id(session_id)
     if meta.get("chat_id"):
         chat_id = str(meta["chat_id"])
         source = "meta"
     else:
-        header_id = chat_id_from_headers(headers)
+        header_id = common.chat_id_from_headers(headers)
         if header_id:
             chat_id = header_id
             source = "header"
@@ -107,14 +91,14 @@ def resolve_correlation(
     }
     if session_id:
         debug["session_id"] = session_id
-    message_id = id_from_headers(headers, MESSAGE_ID_HEADER_KEYS)
+    message_id = common.id_from_headers(headers, common.MESSAGE_ID_HEADER_KEYS)
     if message_id:
         debug["message_id"] = message_id
     if meta.get("call_id") is not None:
         debug["call_id"] = meta["call_id"]
         debug["call_id_source"] = "meta"
     else:
-        debug["call_id"] = new_call_id()
+        debug["call_id"] = common.new_call_id()
         debug["call_id_source"] = "minted"
     if meta.get("trace_id") is not None:
         debug["trace_id"] = meta["trace_id"]
@@ -174,7 +158,7 @@ def record_call(
             debug_row["result_n"] = len(result)
     if debug_row:
         _attach_debug_ids(row, debug_row)
-    append_jsonl(log_path, row)
+    common.append_jsonl(log_path, row)
 
 
 def record_protocol_event(
@@ -196,7 +180,7 @@ def record_protocol_event(
     debug_row = dict(debug) if debug else {}
     if debug_row:
         _attach_debug_ids(row, debug_row)
-    append_jsonl(log_path, row)
+    common.append_jsonl(log_path, row)
 
 
 def _attach_debug_ids(row: dict[str, Any], debug_row: dict[str, Any]) -> None:

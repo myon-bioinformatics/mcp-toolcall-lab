@@ -11,6 +11,8 @@ from pathlib import Path
 
 import pytest
 
+from makimono.vendor_support import load_cli_args
+
 ROOT = Path(__file__).resolve().parents[1]
 PYPROJECT = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))
 
@@ -30,6 +32,24 @@ def test_the_previous_package_name_is_not_importable_and_the_directory_is_gone()
     assert importlib.util.find_spec("mcp_toolcall_lab") is None
     assert not (ROOT / "src" / "mcp_toolcall_lab").exists()
     assert (ROOT / "src" / "makimono" / "__init__.py").is_file()
+
+
+def test_browser_entry_import_does_not_load_application_modules():
+    script = """
+import json, sys
+sys.path.insert(0, sys.argv[1])
+import makimono
+from makimono.browser_entry import entry_module
+assert entry_module('./provider.mjs', '').startswith('const load = ')
+for name in ('AVAILABLE_TOOLS', 'TOOL_DESCRIPTIONS', 'create_mcp', 'mcp', 'run_server'):
+    assert not hasattr(makimono, name), name
+print(json.dumps(sorted(name for name in sys.modules
+                        if name == 'makimono' or name.startswith('makimono.'))))
+"""
+    cli = load_cli_args()
+    result = cli.run_command(cli.Command([sys.executable, "-I", "-S", "-c", script,
+                                         str(ROOT / "src")]), timeout=10, check=True)
+    assert json.loads(result.stdout) == ["makimono", "makimono.browser_entry"]
 
 
 def test_frontends_help_names_the_new_module(capsys):

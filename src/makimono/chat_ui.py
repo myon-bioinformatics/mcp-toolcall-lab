@@ -23,11 +23,11 @@ from pathlib import Path; from typing import Any
 
 from makimono.antipatterns import (
     classify_observation,
-    load_mcp_log,
     openai_request_had_tools,
     write_observation,
 )
 from makimono.record import mcp_tool_calls
+from makimono.mock import common
 from makimono.frontends import (
     SAMPLE_PROMPT,
     ChatFrontend,
@@ -282,7 +282,7 @@ def classify_send_result(
         logged_in=bool(flags.get("logged_in")),
         assistant_visible=bool(flags.get("assistant_visible")),
         openai_saw_tools=openai_request_had_tools(openai_log),
-        mcp_calls=mcp_tool_calls(load_mcp_log(mcp_log)),
+        mcp_calls=mcp_tool_calls(common.read_jsonl(mcp_log)),
         ui_text=str(flags.get("ui_text_tail") or ""),
         expected_ui_fragment=frontend.sample_result_fragment,
     )
