@@ -87,6 +87,50 @@ The same guide covers [Pyodide room composition](docs/browser-modules.md#pyodide
 PSWB assembles the UI and shared Worker transport with the canonical MAKIMONO
 runtime source. Runtime acquisition and engine execution remain separate.
 
+### Rich Markdown in a PSWB view
+
+[`makimono.rich_markdown.render_document`](src/makimono/rich_markdown.py)
+connects the packaged, hash-verified Markdown provider to
+[`pswlib.render_market.render_document`](https://github.com/myon-bioinformatics/PySaiyanWeBoo/blob/main/pswlib/render_market.py).
+Use the existing PSWB environment (`uv run --locked --only-group pages` with
+`PYTHONPATH=src`, or `uv run --locked --extra test`). The returned document
+can be passed directly to PSWB's existing `views` component:
+
+````python
+from makimono.rich_markdown import render_document
+import pysaiyanweboo as ui
+
+source = """# Report
+
+| Item | Count |
+| --- | --- |
+| Example | 2 |
+
+```mathml
+<math><mfrac><mi>a</mi><mi>b</mi></mfrac></math>
+```
+"""
+document = render_document(source, title="Report", theme="github-like")
+views = ui.component_parts(
+    "views", [{"source": "tools/#report", "document": document}],
+    at="tools/index.html",
+)
+page = ui.render_document(
+    title="Tools", theme="github-like",
+    trusted_html=views["html"], css=views["css"],
+)
+page = ui.add_part(page, {"js": views["js"]})
+````
+
+The host can serve `page` at its chosen path and open `#report`; no Portfolio
+module, source document or route is required. Markdown owns the text and table
+parser; PSWB owns `pswb-blocks`, native `mathml`, cards and the document/view
+composition. Supply `ascii_artist=` or `dragowing=` explicitly to enable their
+fences. `cards=[("Heading", "Markdown body")]` and `interactive=True` follow
+the PSWB API; interactive charts require DRAgoWing and opt in to Plotly's remote
+script. Static rendering adds no remote scripts. Importing the adapter does
+not load PSWB or a browser runtime; PSWB is needed when rendering is called.
+
 The experiments below describe existing capabilities and their limits; their
 presence does not make this repository the canonical owner of every operation.
 Routing, compression, statistics and observation caches require their own
