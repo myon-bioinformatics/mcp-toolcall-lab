@@ -103,6 +103,12 @@ TOON decoding; the math and figure providers own their respective data and
 validation. PSWB owns HTML placement, CSS and the host document. MAKIMONO
 does not import or wrap PSWB to render rich Markdown.
 
+Build source with Markdown's `section`, `table`, `details` and `code_block`
+helpers. Its `markdown_to_html` also handles explicitly trusted authored
+`markdown="1"` containers together with specialist fence callbacks, preserving
+the completed callback HTML. The host then embeds that finished HTML; ordinary
+conversion continues to escape raw HTML unless the caller enables `raw_html`.
+
 The math entry records the current presentation MathML provider
 (`pswlib.mathml`); a separately established math library can replace that
 source definition without requiring PSWB to reimplement its algorithms.

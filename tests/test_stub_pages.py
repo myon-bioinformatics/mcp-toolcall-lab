@@ -85,6 +85,26 @@ assert Path(load_cli_args().__file__).resolve() == root / "cli_args.py"
 assert markdown_lib.load_markdown() is markdown_lib.load_markdown()
 assert markdown_lib.assert_markdown_provenance() == json.loads(sys.argv[2])
 assert markdown_lib.parse_sections("# Title\\nbody\\n")[0].body == "body"
+md = markdown_lib.load_markdown()
+assert callable(md.toon_fence_renderer)
+assert not (root / "rich_markdown.py").exists()
+source = '<section class="ui-card" markdown="1">\\n' + md.section("Installed card", [
+    md.table(["Item", "Count"], [["Example", 2]]),
+    md.code_block("a/b", "custom-math"),
+    md.details("Notes", "Built by Markdown.py"),
+], level=3) + '\\n</section>\\n'
+native = '<math><mi>&lt;script&gt; &amp; value</mi></math>'
+calls = []
+def equation(body):
+    calls.append(body)
+    return native
+fragment = md.markdown_to_html(source, raw_html=True,
+                               fence_renderers={"custom-math": equation})
+assert calls == ["a/b"]
+assert '<section class="ui-card">' in fragment and '<h3>Installed card</h3>' in fragment
+assert '<td>Example</td>' in fragment and '<summary>Notes</summary>' in fragment
+assert native in fragment and '&amp;lt;script' not in fragment
+assert 'markdown="1"' not in fragment and '<script>' not in fragment
 """
     result = run_command(Command([sys.executable, "-I", "-S", "-c", code, str(tmp_path),
                                   json.dumps(assert_markdown_provenance())]), cwd=tmp_path)

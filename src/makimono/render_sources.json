@@ -8,15 +8,18 @@
       "exports": [
         "markdown_to_html",
         "code_block",
+        "section",
+        "table",
+        "details",
         "split_sections",
         "extract_section",
         "toon_fence_renderer"
       ],
-      "commit": "90ed42eb3aed6094ee3d06b4637eea803a4efffe",
+      "commit": "ba15abf86a0f5058085871ec896f91a1eb07c287",
       "files": [
         {
           "path": "markdown.py",
-          "blob_sha": "57a03b67dec96451e29c782c37f9f7f5c71313a4"
+          "blob_sha": "cfd371490ff0a4c806ff83734fd0e94a012a7f90"
         }
       ]
     },

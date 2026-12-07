@@ -40,6 +40,7 @@ class RenderSourceDefinitionTests(unittest.TestCase):
                         self.assertRegex(item["blob_sha"], r"^[0-9a-f]{40}$")
                         self.assertTrue(all(part not in ("", ".", "..") for part in item["path"].split("/")))
         self.assertIn("toon_fence_renderer", providers["markdown"]["exports"])
+        self.assertTrue({"section", "table", "details"}.issubset(providers["markdown"]["exports"]))
         self.assertEqual(providers["mathml"]["module"], "pswlib.mathml")
         self.assertIn("formula", providers["mathml"]["exports"])
         self.assertIn("loads", providers["toon"]["exports"])
