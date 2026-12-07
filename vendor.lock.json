@@ -31,11 +31,11 @@
     {
       "repository": "myon-bioinformatics/markdown",
       "ref": "main",
-      "commit": "8537d47f74e5a54205570d46c557a45d89ef8400",
+      "commit": "1836ca70631278bb2478dac4b6e2ee2d0d34c959",
       "source": "markdown.py",
       "destination": "vendor/markdown.py",
-      "blob_sha": "622bd1c48bb570054c2405f577678958f9dce213",
-      "sha256": "ea68336a8f22dc54978157e170a48e378b886a482adc24727bb964e1d53f3cd6"
+      "blob_sha": "103dc6705e94faa2db73f5e4febdfd70de126330",
+      "sha256": "62fe19b959a744321f4e457a00e03e859573b63d6f774aaf36af340ecc65349e"
     },
     {
       "repository": "myon-bioinformatics/ascii_artist",
@@ -49,7 +49,7 @@
     {
       "repository": "myon-bioinformatics/markdown",
       "ref": "main",
-      "commit": "8537d47f74e5a54205570d46c557a45d89ef8400",
+      "commit": "1836ca70631278bb2478dac4b6e2ee2d0d34c959",
       "source": "LICENSE",
       "destination": "vendor/markdown-LICENSE",
       "blob_sha": "4ec4989b801bf1a3df6184d21f79e6e7ed5931f6",

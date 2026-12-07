@@ -90,26 +90,24 @@ runtime source. Runtime acquisition and engine execution remain separate.
 ### Rich Markdown in a PSWB view
 
 [`makimono.rich_markdown.render_document`](src/makimono/rich_markdown.py)
-connects the packaged, hash-verified Markdown provider to
-[`pswlib.render_market.render_document`](https://github.com/myon-bioinformatics/PySaiyanWeBoo/blob/main/pswlib/render_market.py).
+builds HTML with the packaged, hash-verified Markdown provider and passes
+the completed HTML to PSWB's `render_document` and existing view integration.
 Use the existing PSWB environment (`uv run --locked --only-group pages` with
 `PYTHONPATH=src`, or `uv run --locked --extra test`). The returned document
 can be passed directly to PSWB's existing `views` component:
 
 ````python
 from makimono.rich_markdown import render_document
+from makimono.markdown_lib import assert_markdown_provenance, load_markdown
 import pysaiyanweboo as ui
 
-source = """# Report
-
-| Item | Count |
-| --- | --- |
-| Example | 2 |
-
-```mathml
-<math><mfrac><mi>a</mi><mi>b</mi></mfrac></math>
-```
-"""
+assert_markdown_provenance()
+md = load_markdown()
+source = md.section("Report", [
+    md.table(["Item", "Count"], [["Example", 2]]),
+    md.code_block("<math><mfrac><mi>a</mi><mi>b</mi></mfrac></math>", "mathml"),
+    md.details("Notes", "This document was assembled with Markdown.py."),
+], level=1)
 document = render_document(source, title="Report", theme="github-like")
 views = ui.component_parts(
     "views", [{"source": "tools/#report", "document": document}],
@@ -123,13 +121,21 @@ page = ui.add_part(page, {"js": views["js"]})
 ````
 
 The host can serve `page` at its chosen path and open `#report`; no Portfolio
-module, source document or route is required. Markdown owns the text and table
-parser; PSWB owns `pswb-blocks`, native `mathml`, cards and the document/view
-composition. Supply `ascii_artist=` or `dragowing=` explicitly to enable their
-fences. `cards=[("Heading", "Markdown body")]` and `interactive=True` follow
-the PSWB API; interactive charts require DRAgoWing and opt in to Plotly's remote
-script. Static rendering adds no remote scripts. Importing the adapter does
+module, source document or route is required. Markdown.py owns source assembly,
+sections, tables, details and HTML conversion. Explicit fence callbacks retain
+their specialist renderers; PSWB embeds the finished HTML and supplies host
+styles and assets. Supply `ascii_artist=` or `dragowing=` explicitly to enable
+their fences. `interactive=True` requires DRAgoWing and opts in to Plotly's
+remote script. Static rendering adds no remote scripts. Importing the adapter does
 not load PSWB or a browser runtime; PSWB is needed when rendering is called.
+
+Author multi-block layouts in Markdown's existing trusted HTML containers, for
+example `<section class="ui-card" markdown="1">` followed by a heading, a figure
+fence and prose, then `</section>`. Pass `raw_html=True` to enable those authored
+containers; ordinary calls keep raw HTML escaped. `attr_list=True` separately
+enables Markdown's block attributes. Both switches are explicit trust choices
+for caller-authored source, and the figure callback HTML is preserved without
+being parsed or escaped a second time.
 
 The experiments below describe existing capabilities and their limits; their
 presence does not make this repository the canonical owner of every operation.

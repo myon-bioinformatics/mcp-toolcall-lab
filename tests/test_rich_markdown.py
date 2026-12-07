@@ -20,13 +20,26 @@ SOURCE = """# Arbitrary caller document
 | --- | --- |
 | Example | 2 |
 
-```pswb-blocks
-[{"type":"card","title":"Provider card","text":"Owned by PSWB"}]
-```
+<div class="ui-grid" markdown="1">
+<section class="ui-card" markdown="1">
+
+### Authored fraction {#fraction}
 
 ```mathml
 <math><mfrac><mi>a</mi><mi>b</mi></mfrac></math>
 ```
+
+Markdown caption &amp; text.
+
+</section>
+<section class="ui-card" markdown="1">
+
+### Authored notes
+
+**Built by Markdown.py**
+
+</section>
+</div>
 
 ```unregistered
 <script>not executable</script>
@@ -37,12 +50,15 @@ SOURCE = """# Arbitrary caller document
 @pytest.mark.parametrize("theme", ["github-like", "terminal"])
 def test_rich_document_embeds_in_existing_pswb_views(theme):
     document = render_document(SOURCE, theme=theme, title="Report <A>",
-                               cards=[("Caller card", "**Before the document**")])
+                               raw_html=True, attr_list=True)
     assert '<title>Report &lt;A&gt;</title>' in document
     assert f'data-ui-theme="{theme}"' in document
     assert '<table>' in document and '<td>Example</td>' in document
-    assert '<strong>Before the document</strong>' in document
-    assert 'Provider card' in document and 'Owned by PSWB' in document
+    assert '<div class="ui-grid">' in document
+    assert document.count('<section class="ui-card">') == 2
+    assert '<h3 id="fraction">Authored fraction</h3>' in document
+    assert '<strong>Built by Markdown.py</strong>' in document
+    assert '<p>Markdown caption &amp; text.</p>' in document
     assert '<mfrac><mi>a</mi><mi>b</mi></mfrac>' in document
     assert 'xmlns="http://www.w3.org/1998/Math/MathML"' in document
     assert '&lt;script&gt;not executable&lt;/script&gt;' in document
@@ -57,11 +73,40 @@ def test_rich_document_embeds_in_existing_pswb_views(theme):
     page = ui.add_part(page, {"js": views["js"]})
     assert '<section id="report"' in page and 'data-ui-view' in page
     assert '<template>' in page and '<mfrac><mi>a</mi><mi>b</mi></mfrac>' in page
-    assert '<td>Example</td>' in page and 'Provider card' in page
+    assert '<td>Example</td>' in page and 'Authored fraction' in page
     assert '<a href="#report">Report &lt;A&gt;</a>' in page
     assert page.count('<html ') == 1 and page.count('<body ') == 1
     assert '<script type="module">' in page
     assert 'https://cdn.plot.ly/' not in page
+
+
+def test_default_mode_escapes_authored_html():
+    source = '<section class="ui-card" markdown="1">\n<script>alert(1)</script>\n</section>'
+    document = render_document(source)
+    assert '<script>' not in document and '<section class="ui-card">' not in document
+    assert '&lt;script&gt;alert(1)&lt;/script&gt;' in document
+
+
+def test_pswb_receives_completed_html_not_markdown(monkeypatch):
+    from pswlib import render_market
+
+    def forbidden(*args, **kwargs):
+        pytest.fail("Markdown assembly must not be delegated to PSWB")
+
+    original = ui.render_document
+    built = []
+
+    def embed(*args, **kwargs):
+        built.append(kwargs['trusted_html'])
+        return original(*args, **kwargs)
+
+    monkeypatch.setattr(render_market, "render_document", forbidden)
+    monkeypatch.setattr(ui, "render_document", embed)
+    render_document(SOURCE, raw_html=True, attr_list=True)
+    assert len(built) == 1
+    assert '<h1>Arbitrary caller document</h1>' in built[0]
+    assert '<table>' in built[0] and '<mfrac>' in built[0]
+    assert 'markdown="1"' not in built[0] and '```mathml' not in built[0]
 
 
 @pytest.mark.parametrize("body", [
