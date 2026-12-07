@@ -62,8 +62,9 @@ export const purge = (...args) => Plotly.purge(...args);
 """,
     },
     # ⚛️ Native ESM (official npm members), delivered unchanged; the tarball and Git blobs are pinned here.
+    # A consumer acquires each file with js_adopt add-npm from this origin and files (its name, --as, --dest).
     "3dmol": {
-        "origin": {"source": "npm", "package": "3dmol", "version": "2.5.5",
+        "origin": {"source": "npm", "package": "3dmol", "version": "2.5.5", "license": "BSD-3-Clause",
                    "tarball_integrity": "sha512-kqNHouGqq3YfW58174tdERvm0XYTmP0tavQKOqIw1ouc2OJ7epkXEFrtEkVXV0clBZT2Ze2xHRC/qxX0u0qCdw=="},
         "files": {"3dmol": ("build/3Dmol.es6-min.js", "assets/3dmol.mjs"),
                   "3dmol-license": ("LICENSE", "assets/3dmol.LICENSE.txt")},
@@ -72,7 +73,7 @@ export const purge = (...args) => Plotly.purge(...args);
         "output": "3dmol.mjs", "native": True,
     },
     "fflate": {
-        "origin": {"source": "npm", "package": "fflate", "version": "0.8.3",
+        "origin": {"source": "npm", "package": "fflate", "version": "0.8.3", "license": "MIT",
                    "tarball_integrity": "sha512-tbZNuJrLwGUp3zshBtdy4W+ORxZuIh8a5ilyIEQDC5rY1f3U20JMry0Ll3WBzU58EZKsEuJFXhb5gwv8CsPvgA=="},
         "files": {"fflate": ("esm/browser.js", "assets/fflate.mjs"),
                   "fflate-license": ("LICENSE", "assets/fflate.LICENSE.txt")},
