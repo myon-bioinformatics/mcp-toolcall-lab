@@ -9,11 +9,34 @@ from makimono.catalog import dispatch_tool
 from makimono.portable_execution import CONTRACT, execute, request_sha256
 from makimono.record import record_call
 from makimono.portable_summary_build import build_summaries
-from write_portfolio_redirect import write_redirect
 import sys
 
 ROOT = Path(__file__).resolve().parents[1]
 STATIC = ROOT / 'src/makimono/static'
+
+
+PORTFOLIO_TARGET = 'https://myon-bioinformatics.github.io/tools/'
+PORTFOLIO_VIEWS = ('wiki', 'pixiv', 'niconico', 'pokemon', 'diagnostics', 'protocol')
+
+
+def _write_redirect(out: Path) -> None:
+    out.mkdir(parents=True, exist_ok=True)
+    (out / 'index.html').write_text(
+        '<!doctype html><html lang="en"><head><meta charset="utf-8">'
+        '<meta name="viewport" content="width=device-width,initial-scale=1">'
+        '<link rel="icon" type="image/png" href="execution/assets/makimono-favicon.png">'
+        '<link rel="apple-touch-icon" href="execution/assets/makimono-favicon.png">'
+        '<title>Tool lab moved to portfolio</title></head><body>'
+        '<img src="execution/assets/makimono-icon.png" width="150" height="150" alt="MAKIMONO icon">'
+        f'<p>Wiki, Pixiv, Pokémon and the public report moved to <a href="{PORTFOLIO_TARGET}#mcp">the portfolio</a>.</p>'
+        '<script>'
+        f'const target = new URL({PORTFOLIO_TARGET!r});'
+        'const fragment = location.hash.slice(1);'
+        'const view = fragment.split("?")[0];'
+        f'target.hash = {json.dumps(PORTFOLIO_VIEWS)}.includes(view) ? fragment : "mcp";'
+        'location.replace(target.href);'
+        '</script>'
+        '</body></html>\n', encoding='utf-8')
 
 
 def write_json(path: Path, value: object) -> None:
@@ -37,7 +60,7 @@ def build(out: Path, source_sha: str, *, model_path: Path | None = None, llama_s
     for private in (reviewed_corpus, result_cache, model_path, llama_server):
         if private is not None and Path(private).resolve().is_relative_to(out.resolve()):
             raise ValueError('Model, executable, reviewed corpus and result cache must stay outside the public output directory.')
-    write_redirect(out)
+    _write_redirect(out)
     target.mkdir(parents=True, exist_ok=True)
     (target / 'results').mkdir(exist_ok=True)
     # The CLI package is directly reusable, not a Pages-specific fork. No models
