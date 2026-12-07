@@ -83,6 +83,7 @@ Generated modules and related assets can be emitted at build time and restored
 from a verified cache when the existing contract permits it. The declared
 source/build inputs and the expected output bytes are distinct evidence. No general package resolver or synchronization system is implemented here.
 The first optional asset recipes are [Tone.js and ExcelJS browser ES modules](docs/browser-modules.md); the existing player and independent Office oracle remain with their providers.
+Python can also [call a trusted local ES-module function through Node](docs/node-esm.md), using the locked CLI provider rather than another launcher.
 The same guide covers [Pyodide room composition](docs/browser-modules.md#pyodide-room-composition):
 PSWB assembles the UI and shared Worker transport with the canonical MAKIMONO
 runtime source. Runtime acquisition and engine execution remain separate.
