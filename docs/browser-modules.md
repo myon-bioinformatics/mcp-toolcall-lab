@@ -70,11 +70,62 @@ a formula evaluator, or a Python-specific wrapper. Browser callers can use
 `const {Workbook} = await import("./exceljs.mjs")`. The workbook operations
 belong to ExcelJS. Site-specific UI and file selection stay with PSWB/consumers.
 
+### Plotly: official full minified distribution as ESM
+
+DRAgoWing's current Python `plotly_min` serializes the native Plotly figure
+schema and draws its own stdlib SVG subset. It is not Plotly.js. Keep that
+Python provider; serve the full upstream Plotly.js 4.1.2 minified browser
+distribution as a single `plotly.min.mjs` instead of adopting another
+Python chart engine. The full distribution is intentional: the existing
+consumers also use Sankey, waterfall, heatmap and 3D traces, which a basic
+partial bundle would not preserve.
+
+Acquire the reviewed official release commit and license through the same
+`js_adopt` provider, not a second fetcher:
+
+```sh
+mkdir -p /tmp/plotly-adopt
+python -S "$ADOPT" --root /tmp/plotly-adopt add plotly/plotly.js bea2af3a45cc1b8753120b00f7f719f03e6ae528 dist/plotly.min.js --name plotly --dest assets/plotly --license MIT
+python -S "$ADOPT" --root /tmp/plotly-adopt add plotly/plotly.js bea2af3a45cc1b8753120b00f7f719f03e6ae528 LICENSE --name plotly-license --dest assets/plotly --license MIT
+python -S tools/build/browser-modules/build.py plotly /tmp/assets --adopt-root /tmp/plotly-adopt --adopt-tool "$ADOPT"
+```
+
+The builder checks the independently pinned original Git blobs as well as
+the js-adopt receipt, then delegates ESM conversion/minification to the
+existing pinned esbuild. It emits `plotly.min.mjs`, `plotly.LICENSE.txt`
+and `plotly.build.json`. Python does not need Node to construct an entry:
+
+```python
+from mcp_toolcall_lab.browser_entry import entry_module
+
+figure = {"data": [{"type": "scatter", "x": [1, 2], "y": [3, 5]}],
+          "layout": {"title": {"text": "測定値"}}}
+source = entry_module(
+    "./plotly.min.mjs",
+    """
+const {newPlot} = await load();
+await newPlot(document.getElementById("chart"), input.data, input.layout);
+""",
+    data=figure,
+)
+```
+
+Pass a DRAgoWing figure's `to_dict()` in place of the dictionary when
+available; PSWB's existing `module_script()` embeds the entry into HTML.
+The module exports the full Plotly default object plus `newPlot`,
+`react` and `purge`; it does not replace the upstream renderer or
+require Node at browser runtime. Some Plotly trace types require additional
+assets or WebGL; the closed ESM check is not a universal offline guarantee.
+
 Each output comes with its existing provider or adoption receipt, exact
-SHA-256, raw and gzip sizes. CI builds both twice, requires a closed ESM
+SHA-256, raw and gzip sizes. CI builds all three twice, requires a closed ESM
 with declared exports, and checks real ExcelJS workbook writeBuffer/load
-using the emitted browser module in Node. This is not a real browser audio
-or visual test. Existing PSWB/BTK consumer acceptance remains necessary.
+using the emitted browser module in Node. In the same existing optional
+build lane, real Chromium exercises the Plotly artifact with Python-authored
+JSON, six supported trace types, react/purge, two widths and two themes;
+its requests are intercepted with exact local artifact bytes. This is not
+real audio acceptance or complete Plotly trace coverage. Existing PSWB/BTK
+consumer acceptance and CCCC retention remain necessary.
 The CI artifact is not a permanent asset store: reusable asset retention,
 sync and restoration belong to CCCC and the existing locks. No new asset
 registry or runtime npm installation is introduced.

@@ -1,7 +1,7 @@
 """Generate optional, single-file browser ES modules from selected providers.
 
 The Tone entry is extracted from PSWB at a13b029d159bc381e8fea7b4c0ab09d3f5c9834c.
-ExcelJS uses its upstream browser distribution, not Ironmate's Node oracle.
+ExcelJS and Plotly use verified upstream browser distributions, not Python or Node reimplementations.
 Run npm ci --ignore-scripts in this directory before building. No runtime
 installation, acquisition, player, spreadsheet engine or Pages UI lives here.
 """
@@ -29,15 +29,39 @@ export function start() {
 }
 """
 TONE_EXPORTS = ("Synth", "start", "now", "getContext")
-EXCELJS_VERSION = "4.4.0"
-# The exact npm release is already recorded in Ironmate's package-lock.json
-# at 83e3466785ea9408de9ffa755b8183341b092abc. Only the upstream browser
-# bundle is adopted here; no ExcelJS dependency tree is installed.
-EXCELJS_INTEGRITY = "sha512-XctvKaEMaj1Ii9oDOqbW/6e1gXknSY4g/aLCDicOXqBE4M0nRWkUu0PTp++UPNzoFY12BNHMfs/VadKIS6llvg=="
-EXCELJS_ENTRY = """import ExcelJS from './assets/exceljs.min.js';
+# Exact ExcelJS npm identity comes from Ironmate's existing package-lock.
+# Plotly 4.1.2 is the version declared by DRAgoWing's plotly_min.py.
+# The official release commit and original Git blobs are fixed independently
+# of the js-adopt receipt; no npm Plotly dependency tree is installed.
+ADOPTED = {
+    "exceljs": {
+        "origin": {"source": "npm", "package": "exceljs", "version": "4.4.0",
+                   "tarball_integrity": "sha512-XctvKaEMaj1Ii9oDOqbW/6e1gXknSY4g/aLCDicOXqBE4M0nRWkUu0PTp++UPNzoFY12BNHMfs/VadKIS6llvg=="},
+        "files": {"exceljs": ("dist/exceljs.min.js", "assets/exceljs.min.js"),
+                  "exceljs-license": ("LICENSE", "assets/exceljs.LICENSE.txt")},
+        "output": "exceljs.mjs", "exports": ("Workbook", "default"),
+        "entry": """import ExcelJS from './assets/exceljs.min.js';
 export default ExcelJS;
 export const Workbook = ExcelJS.Workbook;
-"""
+""",
+    },
+    "plotly": {
+        "origin": {"source": None, "repository": "plotly/plotly.js",
+                   "ref": "bea2af3a45cc1b8753120b00f7f719f03e6ae528"},
+        "files": {"plotly": ("dist/plotly.min.js", "assets/plotly/plotly.min.js"),
+                  "plotly-license": ("LICENSE", "assets/plotly/LICENSE")},
+        "git_blobs": {"plotly": "4619cea89acb93064feb7cacca19798b352a7b77",
+                      "plotly-license": "13ffac3c942fd6f6e8af7d4e58860bb306db3e2f"},
+        "output": "plotly.min.mjs", "exports": ("default", "newPlot", "react", "purge"),
+        "entry": """import Plotly from './assets/plotly/plotly.min.js';
+export default Plotly;
+export const newPlot = (...args) => Plotly.newPlot(...args);
+export const react = (...args) => Plotly.react(...args);
+export const purge = (...args) => Plotly.purge(...args);
+""",
+    },
+}
+
 
 
 def _node(*argv, cwd=HERE, stdin=None):
@@ -104,59 +128,73 @@ def build_tone(out):
     return _write_report(out / "tone-studio.build.json", report)
 
 
-def exceljs_sources(lock):
-    """Select the two exact upstream files from an existing js-adopt receipt."""
-    expected = {"exceljs": ("dist/exceljs.min.js", "assets/exceljs.min.js"),
-                "exceljs-license": ("LICENSE", "assets/exceljs.LICENSE.txt")}
+def adopted_sources(name, lock):
+    """Select exact declared upstream files from a canonical js-adopt receipt."""
+    provider = ADOPTED[name]
+    expected = provider["files"]
     if lock.get("schema") != "js-adopt/1" or not isinstance(lock.get("files"), list):
         raise ValueError("expected js-adopt/1")
     selected = {}
     for row in lock["files"]:
-        name = row.get("name")
-        if name not in expected:
+        key = row.get("name")
+        if key not in expected:
             continue
-        if (name in selected or row.get("source") != "npm" or row.get("package") != "exceljs"
-                or row.get("version") != EXCELJS_VERSION or row.get("tarball_integrity") != EXCELJS_INTEGRITY
-                or (row.get("path"), row.get("destination")) != expected[name]):
-            raise ValueError("ExcelJS adoption differs from the declared npm release")
-        selected[name] = row
+        if (key in selected or any(row.get(k) != v for k, v in provider["origin"].items())
+                or (row.get("path"), row.get("destination")) != expected[key]):
+            raise ValueError(f"{name} adoption differs from the declared release")
+        selected[key] = row
     if set(selected) != set(expected):
-        raise ValueError("missing ExcelJS adoption files")
+        raise ValueError(f"missing {name} adoption files")
     return selected
 
 
-def build_exceljs(out, adopt_root, adopt_tool):
-    """Convert the verified original browser UMD to a one-file ES module."""
+def verify_original_blobs(name, root, sources):
+    """Verify independently pinned Git object identities before bundling."""
+    blobs = ADOPTED[name].get("git_blobs", {})
+    for key, expected in blobs.items():
+        raw = (root / sources[key]["destination"]).read_bytes()
+        digest = hashlib.sha1(b"blob " + str(len(raw)).encode("ascii") + b"\0" + raw).hexdigest()
+        if digest != expected:
+            raise ValueError(f"{name} original Git blob mismatch: {key}")
+
+
+def build_adopted(name, out, adopt_root, adopt_tool):
+    """Convert a verified upstream browser distribution into one closed ESM."""
+    provider = ADOPTED[name]
     adopt_root, adopt_tool = Path(adopt_root).resolve(), Path(adopt_tool).resolve()
-    sources = exceljs_sources(json.loads((adopt_root / "js.lock.json").read_text(encoding="utf-8")))
+    sources = adopted_sources(name, json.loads((adopt_root / "js.lock.json").read_text(encoding="utf-8")))
     _cli.run_command(_cli.Command([sys.executable, "-S", str(adopt_tool),
                                   "--root", str(adopt_root), "check"]),
                      timeout=120, check=True)
+    verify_original_blobs(name, adopt_root, sources)
     out = Path(out).resolve()
     out.mkdir(parents=True, exist_ok=True)
-    target = out / "exceljs.mjs"
-    _bundle(EXCELJS_ENTRY, target, cwd=adopt_root, exports=("Workbook", "default"))
-    (out / "exceljs.LICENSE.txt").write_bytes((adopt_root / sources["exceljs-license"]["destination"]).read_bytes())
-    node, (bundle, original) = _measure(target, adopt_root / sources["exceljs"]["destination"])
-    return _write_report(out / "exceljs.build.json", {
-        "schema": "makimono-exceljs-build/1", "node": node,
+    target = out / provider["output"]
+    _bundle(provider["entry"], target, cwd=adopt_root, exports=provider["exports"])
+    (out / f"{name}.LICENSE.txt").write_bytes((adopt_root / sources[f"{name}-license"]["destination"]).read_bytes())
+    node, (bundle, original) = _measure(target, adopt_root / sources[name]["destination"])
+    report = {
+        "schema": f"makimono-{name}-build/1", "node": node,
         "esbuild": json.loads((HERE / "package.json").read_text())["devDependencies"]["esbuild"],
-        "exports": ["Workbook", "default"], "bundle": bundle, "original": original,
+        "exports": list(provider["exports"]), "bundle": bundle, "original": original,
         "sources": sources, "lock_sha256": hashlib.sha256((HERE / "package-lock.json").read_bytes()).hexdigest(),
-    })
+    }
+    if "git_blobs" in provider:
+        report["git_blobs"] = provider["git_blobs"]
+    return _write_report(out / f"{name}.build.json", report)
 
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("tool", choices=("tone", "exceljs"))
+    parser.add_argument("tool", choices=("tone", *ADOPTED))
     parser.add_argument("out", type=Path)
     parser.add_argument("--adopt-root", type=Path)
     parser.add_argument("--adopt-tool", type=Path)
     args = parser.parse_args(argv)
-    if args.tool == "exceljs":
+    if args.tool in ADOPTED:
         if args.adopt_root is None or args.adopt_tool is None:
-            parser.error("exceljs requires --adopt-root and --adopt-tool")
-        result = build_exceljs(args.out, args.adopt_root, args.adopt_tool)
+            parser.error(f"{args.tool} requires --adopt-root and --adopt-tool")
+        result = build_adopted(args.tool, args.out, args.adopt_root, args.adopt_tool)
     else:
         if args.adopt_root is not None or args.adopt_tool is not None:
             parser.error("tone does not use an adoption workspace")

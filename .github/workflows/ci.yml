@@ -129,10 +129,13 @@ jobs:
             vendor/cli_args.py
           sparse-checkout-cone-mode: false
           persist-credentials: false
+      - name: Install Chromium for existing optional browser tests
+        if: matrix.python-version == '3.15'
+        run: uv run --locked --extra test --extra browser-test python -m playwright install --with-deps chromium
       - name: Test
         env:
           MAKIMONO_JS_ADOPT: ${{ matrix.python-version == '3.15' && format('{0}/.js-adopt-provider/js_adopt.py', github.workspace) || '' }}
-        run: uv run --locked --extra test pytest -q --junitxml=reports/pytest.xml
+        run: uv run --locked --extra test ${{ matrix.python-version == '3.15' && '--extra browser-test' || '' }} pytest -q --junitxml=reports/pytest.xml
       - name: Preserve generated browser modules and receipts
         if: matrix.python-version == '3.15' && success()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
