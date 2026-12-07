@@ -54,12 +54,19 @@ export const Workbook = ExcelJS.Workbook;
         "git_blobs": {"plotly": "4619cea89acb93064feb7cacca19798b352a7b77",
                       "plotly-license": "13ffac3c942fd6f6e8af7d4e58860bb306db3e2f"},
         "license": "MIT",
-        "output": "plotly.min.mjs", "exports": ("default", "newPlot", "react", "purge"),
+        "output": "plotly.min.mjs", "exports": ("default", "newPlot", "react", "purge", "renderFigure"),
         "entry": """import Plotly from './assets/plotly/plotly.min.js';
 export default Plotly;
 export const newPlot = (...args) => Plotly.newPlot(...args);
 export const react = (...args) => Plotly.react(...args);
 export const purge = (...args) => Plotly.purge(...args);
+// Connect a figure document to the upstream renderer. The caller supplies
+// the host's presentation options; this adapter owns only Plotly's arguments.
+export function renderFigure(root, figure, options = {}) {
+    const layout = {...figure.layout, ...options.layout};
+    const config = {...figure.config, ...options.config};
+    return react(root, figure.data, layout, config);
+}
 """,
     },
 }

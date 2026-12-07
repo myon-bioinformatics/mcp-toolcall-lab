@@ -330,7 +330,8 @@ def check_plotly_browser(output):
         await_(js.react(js.root, [{"type": "bar", "y": [8, 5, 3]}], js.layout, js.config)),
     ]
     source = entry_module({"./plotly.min.mjs": {"default": "Plotly", "newPlot": "newPlot",
-                                               "react": "react", "purge": "purge"},
+                                               "react": "react", "purge": "purge",
+                                               "renderFigure": "renderFigure"},
                            "./exceljs.mjs": ("Workbook",)}, body,
         data={"traces": traces, "sheet": "測定値", "row": [3, 5]}, consts={
             "book": new(js.Workbook),
@@ -358,8 +359,11 @@ for (const trace of input.traces) {
     purge(root);
 }
 await newPlot(root, [input.traces[0]], layout, config);
-await react(root, [{...input.traces[0], y: row}], layout, config);
-if (root.data[0].y.join(',') !== '3,5') throw Error('react did not update');
+await renderFigure(root, {data: [{...input.traces[0], y: row}], layout, config},
+                   {layout: {title: {text: '測定値'}}, config: {displayModeBar: false}});
+if (root.data[0].y.join(',') !== '3,5') throw Error('renderFigure did not update');
+if (root.layout.title.text !== '測定値') throw Error('caller layout options were lost');
+if (Object.hasOwn(globalThis, 'Plotly')) throw Error('Plotly escaped the module');
 const bounds = root.getBoundingClientRect();
 window.receipt = {version: Plotly.version, types: observations, updated: [...root.data[0].y],
                   sheet: sheet.name, import_mode: 'static', symbolic_body: true,

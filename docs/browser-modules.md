@@ -262,8 +262,12 @@ source = entry_module(
 Pass a DRAgoWing figure's `to_dict()` in place of the dictionary when
 available; PSWB's existing `module_script()` embeds the entry into HTML.
 The module exports the full Plotly default object plus `newPlot`,
-`react` and `purge`; it does not replace the upstream renderer or
-require Node at browser runtime. Some Plotly trace types require additional
+`react`, `purge` and `renderFigure(root, figure, options)`. The last
+connects a figure document to `react`; the host may explicitly supply
+`options.layout` and `options.config`. It does not load libraries,
+choose themes, replace the upstream renderer or require Node at browser
+runtime. This gives a generic UI a callable renderer without a global
+`window.Plotly`. Some Plotly trace types require additional
 assets or WebGL; the closed ESM check is not a universal offline guarantee.
 
 Each output comes with its existing provider or adoption receipt, exact
