@@ -1,12 +1,10 @@
 # GitHub-ops MCP server (read-only v1)
 
-`src/makimono/github_ops_server.py` is a separate FastMCP server that
-exposes vendored [`gh_ops.py`](../vendor/gh_ops.py) — stdlib-only GitHub REST
-operations from `myon-bioinformatics/browser-test-kit` (`scripts/gh_ops.py`,
-[#9](https://github.com/myon-bioinformatics/browser-test-kit/issues/9),
-[#10](https://github.com/myon-bioinformatics/browser-test-kit/pull/10),
-merged as `dce1533`) — as MCP tools. Most tools are thin wrappers around
-`gh_ops`. The exception is `resolve_public`: it is an intentionally small,
+`src/makimono/github_ops_server.py` is a separate FastMCP server that exposes
+read-only GitHub observations as MCP tools. GitHub reads come from the vendored
+[`gh_identity.py`](../vendor/gh_identity.py) (GHI), the fleet's one read-only
+GitHub observer; the vendored [`gh_ops.py`](../vendor/gh_ops.py) (the parent's
+write tool) supplies only its offline `url_*` builders and `scrub`. The exception is `resolve_public`: it is an intentionally small,
 stdlib-only anonymous resolver owned by this lab because it combines GitHub
 UI/API/raw URLs with GitHub Pages and records direct HTTP observations.
 
@@ -43,11 +41,10 @@ fastmcp call http://127.0.0.1:8010/mcp pr_status repo=myon-bioinformatics/MAKIMO
 
 ## Auth
 
-The token comes **only** from the `GITHUB_TOKEN` / `GH_TOKEN` environment
-variables — exactly how `gh_ops.Client()` already resolves it when
-constructed with no explicit token. No tool below takes a `token` argument,
+The token comes **only** from the `GH_TOKEN` / `GITHUB_TOKEN` environment
+variables (or an authenticated `gh`), exactly as GHI resolves it. No tool below takes a `token` argument,
 returns one, or logs one; `tests/test_server.py` asserts no tool's
-schema has a `token` property. `_safe()` catches `gh_ops.GhOpsError`,
+schema has a `token` property. `_safe()` catches GHI's `Error`, `gh_ops.GhOpsError`,
 `ValueError`, and `KeyError`, scrubs their messages, and returns
 `{"ok": False, "error": ...}`. An unexpected exception (for example, a
 malformed successful HTTP response that violates the expected response shape)
@@ -60,12 +57,12 @@ even if a response body contains one.
 
 | Tool | Wraps | Notes |
 | --- | --- | --- |
-| `pr_status(repo, number)` | `gh_ops.pr_status` | One-line PR state, mergeability, head/base, sizes. |
-| `pr_for_branch(repo, branch, state="all")` | `gh_ops.pr_for_branch` | `ok` is False when no PR has that head. |
-| `open_prs(owner, org=False, repos=[], limit=50)` | `gh_ops.open_prs` | Search-based by default; `repos=[...]` reads each repo's own `/pulls` instead, for tokens/proxies without search access. `limit` is 1–100. |
-| `issue_comments_digest(repo, number, since=None, last=None, author=None, preview=110, show=[])` | `gh_ops.issue_comments` | Preview rows for every comment; full bodies **only** for the indexes listed in `show`. The `save`-to-file option is not exposed — this server has no reason to write to the host filesystem. `last` is 1–100 when set; `preview` is 1–1000 characters. |
-| `check_runs(repo, sha, min_checks=1)` | `gh_ops.checks_status` | A single non-waiting read (GHI's state, count, by_conclusion and per-run checks, plus ok/reason). Unlike `gh_ops`'s own `checks-wait` CLI command, this never polls or sleeps inside the tool call. `min_checks` is 1–100. |
-| `workflow_runs(repo, sha=None, workflow=None, limit=30)` | `gh_ops.runs` | Exactly one of `sha`/`workflow` must be set (enforced by `gh_ops.runs` itself). `limit` is 1–100. |
+| `pr_status(repo, number)` | GHI `pr_status` | One compact look at a PR: state, draft, merged, mergeable_state, head/base, recent runs, unfinished or failed checks, latest conversation. |
+| `pr_for_branch(repo, branch, state="all")` | GHI `pull_requests` | Rows whose head branch is `branch` (an `owner:` prefix is ignored). `ok` is False when there is none. |
+| `open_prs(owner, org=False, repos=[], limit=50)` | GHI `search` / `pull_requests` | Search (`is:pr is:open user:`/`org:`) by default; `repos=[...]` reads each repository's own `/pulls` instead, for tokens/proxies without search access. `limit` is 1–100. |
+| `issue_comments(repo, number, since=None, last=None, author=None)` | GHI `comments` | Preview rows only (no bodies); `author`/`since` filter, then `last` (1–100) keeps the most recent rows. |
+| `check_runs(repo, sha, min_checks=1)` | GHI `checks_for_sha` | A single non-waiting read: state, counts by conclusion and each run. `min_checks` is 1–100. |
+| `workflow_runs(repo, sha=None, workflow=None, limit=30)` | GHI `run_history` / `workflow_run_discovery` | Exactly one of `sha`/`workflow`. `limit` is 1–100. |
 | `url_pr(repo, number, tab=None)` | `gh_ops.url_pr` | Pure string building; no network. |
 | `url_compare(repo, base, head)` | `gh_ops.url_compare` | Pure string building; no network. |
 | `url_blame(repo, ref, path, line=None)` | `gh_ops.url_blame` | Pure string building; no network. |
@@ -78,20 +75,11 @@ even if a response body contains one.
 
 ## Out of scope for v1 (follow-ups)
 
-`gh_ops.py` also has write operations and one blocking read, none of them
-wired up here:
-
-- **Writes**: `pr_merge`, `pr_body_replace`, `pr_body_set`, `pr_edit`,
-  `workflow_dispatch`, `file_put`, `sync_main` (git, not REST). Any of these
-  as an MCP tool needs its own review of confirmation/dry-run UX before a
-  model can trigger a real GitHub mutation.
-- **`checks_wait`**: polls with `time.sleep` until checks complete or a
-  timeout; exposing it as an MCP tool would block the calling turn for up to
-  its `timeout` (default 600s), which the task's "never block for minutes
-  inside a tool" rule rules out for v1. `check_runs` above covers the
-  same read without the wait loop.
-- **`workflow_state`** and the offline **`comments_file`** digest were not
-  requested for v1; both are thin enough to add later if needed.
+`gh_ops.py` is the parent's write tool; none of its writes are wired up here.
+Any write as an MCP tool needs its own review of confirmation/dry-run UX before a
+model can trigger a real GitHub mutation. Waiting reads (GHI `wait-checks`) are
+not exposed either: a tool call must not block for minutes; `check_runs` is the
+same read without the wait loop.
 
 ## Provenance / refresh
 
@@ -119,9 +107,8 @@ the reviewed parent commit, source blob, and SHA-256.
 uv run pytest -q tests/test_server.py tests/test_fleet.py
 ```
 
-No network: every REST-backed tool test stubs `gh_ops.Client`'s transport
-(the same `Stub`/`client_for`/`reply` shape as
-`browser-test-kit`'s `tests/python/test_gh_ops.py`) and calls the tool
+No network: every REST-backed tool test replaces GHI's `request` with fixed
+routes and calls the tool
 through FastMCP's in-memory `Client(transport=mcp)`, the same in-process
 pattern `tests/test_schema.py` uses via `mcp.list_tools()`. Coverage
 includes each tool, the URL builders' exact strings, a stubbed 403 surfacing

@@ -1,17 +1,13 @@
-"""FastMCP server exposing vendored ``gh_ops.py`` GitHub REST operations as MCP tools.
+"""FastMCP server exposing read-only GitHub observations as MCP tools.
 
-``vendor/gh_ops.py`` (see ``vendor.lock.json`` and ``docs/github-ops-mcp.md``) is a stdlib-only client for a handful of GitHub
-REST endpoints, built for the ``browser-test-kit`` repo's own PR/CI workflow
-(myon-bioinformatics/browser-test-kit#10, merged as ``dce1533``). Most tools below are thin wrappers over those functions. The exception is
-``resolve_public``: it intentionally owns a small anonymous resolver that
-combines GitHub UI/API/raw candidates with GitHub Pages and direct HTTP
+GitHub reads come from the vendored ``vendor/gh_identity.py`` (GHI), the fleet's one
+read-only GitHub observer; ``vendor/gh_ops.py`` (the parent's write tool) is used here
+only for its offline URL builders and ``scrub``. See ``vendor.lock.json`` and
+``docs/github-ops-mcp.md``. ``resolve_public`` intentionally owns a small anonymous
+resolver that combines GitHub UI/API/raw candidates with GitHub Pages and direct HTTP
 evidence. It never reads or accepts a token.
 
-v1 is read-only. ``gh_ops`` also has write operations (``pr_merge``,
-``pr_body_replace``, ``pr_body_set``, ``pr_edit``, ``workflow_dispatch``,
-``file_put``, ``sync_main``) and a wait loop (``checks_wait``); none of them
-are exposed here -- see ``docs/github-ops-mcp.md`` for why, and the follow-up
-list.
+Read-only: no write operation and no wait loop is exposed here.
 
 ``fleet_query`` is the one tool that is not about GitHub REST: it reads the
 parent's published ``fleet.jsonld`` (a public GitHub Pages document) through the
@@ -19,9 +15,8 @@ vendored ``vendor/vendor_fleet_plan.py`` ``query`` function. It is thin in the
 same sense as the ``gh_ops`` wrappers: the graph, its codebook and the query
 logic live in the parent; this server only exposes them.
 
-Auth: the token comes only from the ``GITHUB_TOKEN`` / ``GH_TOKEN``
-environment variables, exactly as ``gh_ops.Client()`` already reads them when
-constructed with no explicit token. No tool below accepts a token argument,
+Auth: the token comes only from the ``GH_TOKEN`` / ``GITHUB_TOKEN``
+environment variables (or an authenticated ``gh``), exactly as GHI reads them. No tool below accepts a token argument,
 returns one, or logs one. Known operational/input errors are scrubbed before
 they leave this module; unexpected exceptions remain FastMCP tool errors.
 """
@@ -38,6 +33,7 @@ from .github_public_resolver import resolve_public_github
 
 from .vendor_support import REPO_ROOT, load_cli_args
 GH_OPS_PATH = REPO_ROOT / "vendor" / "gh_ops.py"
+GHI_PATH = REPO_ROOT / "vendor" / "gh_identity.py"
 FLEET_PLAN_PATH = REPO_ROOT / "vendor" / "vendor_fleet_plan.py"
 FLEET_GRAPH_URL = "https://myon-bioinformatics.github.io/myon-bioinformatics/fleet.jsonld"
 
@@ -61,6 +57,7 @@ def load_gh_ops() -> ModuleType:
 
 
 gh_ops = load_gh_ops()
+ghi = load_cli_args().load_vendored("lab_vendored_gh_identity", GHI_PATH)
 
 
 def fleet_plan_py_path() -> Path | None:
@@ -78,31 +75,51 @@ def load_fleet_plan() -> ModuleType:
     return load_cli_args().load_vendored("lab_vendored_vendor_fleet_plan", path)
 
 
-def _client() -> Any:
-    """A fresh ``gh_ops.Client`` per call, reading GITHUB_TOKEN/GH_TOKEN only from the environment."""
-    return gh_ops.Client()
-
-
 def _safe(fn, *args: Any, **kwargs: Any) -> dict[str, Any]:
-    """Run one gh_ops function; turn known operational/input errors into a result.
+    """Run one read; known GitHub/input errors become ``ok: False`` (scrubbed), others stay tool errors.
 
-    ``gh_ops.Client.request`` already scrubs the token out of HTTP-error
-    messages (a 401/403/404 becomes ``GhOpsError`` with hint text, never the
-    raw token); ``scrub`` runs again here as a second pass over the exception
-    text so a stubbed or future error path can't leak a token into a tool
-    result either. Known GitHub/input errors become ``ok: False``; unexpected
-    exceptions remain FastMCP tool errors so programming defects or malformed
+    Unexpected exceptions remain FastMCP tool errors so programming defects or malformed
     upstream responses are not disguised as normal results.
     """
     try:
-        return fn(*args, **kwargs)
-    except gh_ops.GhOpsError as error:
+        result = fn(*args, **kwargs)
+    except (ghi.Error, gh_ops.GhOpsError, ValueError, KeyError) as error:
         return {"ok": False, "error": gh_ops.scrub(str(error))}
-    except (ValueError, KeyError) as error:
-        # Bad input (e.g. a malformed repo string, an out-of-range --show index)
-        # is a checked condition, not a crash -- same exit-1-vs-2 split gh_ops's
-        # own CLI makes, just without the process exit.
-        return {"ok": False, "error": gh_ops.scrub(str(error))}
+    return {"ok": True, **result} if "ok" not in result else result
+
+
+def _pr_for_branch(repo: str, branch: str, state: str) -> dict[str, Any]:
+    name = branch.split(":", 1)[-1]
+    found = ghi.pull_requests(repo, state=state)
+    rows = [row for row in found["pull_requests"] if row["head_ref"] == name]
+    return {**found, "ok": bool(rows), "branch": branch, "pull_requests": rows}
+
+
+def _open_prs(owner: str, org: bool, repos: tuple[str, ...], limit: int) -> dict[str, Any]:
+    if repos:
+        rows = [dict(row, repository=f"{owner}/{name}") for name in repos
+                for row in ghi.pull_requests(f"{owner}/{name}", state="open", max_items=limit)["pull_requests"]]
+        rows = sorted(rows, key=lambda row: row.get("updated_at") or "", reverse=True)[:limit]
+        return {"ok": bool(rows), "owner": owner, "source": "repositories", "pull_requests": rows}
+    found = ghi.search(f"is:pr is:open {'org' if org else 'user'}:{owner}", kind="pr", max_items=limit)
+    return {**found, "ok": bool(found.get("items"))}
+
+
+def _comments(repo: str, number: int, since: str | None, last: int | None, author: str | None) -> dict[str, Any]:
+    found = ghi.comments(repo, number)
+    rows = [row for row in found["comments"]
+            if (author is None or row.get("author") == author) and (since is None or (row.get("created_at") or "") >= since)]
+    if last is not None:
+        rows = rows[-last:]
+    return {**found, "shown": len(rows), "comments": rows}
+
+
+def _workflow_runs(repo: str, sha: str | None, workflow: str | None, limit: int) -> dict[str, Any]:
+    if (sha is None) == (workflow is None):
+        raise ValueError("give exactly one of sha or workflow")
+    if workflow is not None:
+        return ghi.workflow_run_discovery(repo, workflow, max_items=limit)
+    return ghi.run_history(repo, head_sha=sha, max_items=limit)
 
 
 def create_mcp() -> FastMCP:
@@ -129,27 +146,27 @@ def create_mcp() -> FastMCP:
 
     @mcp.tool(
         description=(
-            "One-line PR state: open/closed, draft, merged, mergeable/mergeable_state, "
-            "head/base refs and SHA, commit/file/line counts, and the PR's web URL."
+            "One compact look at a PR (GHI pr_status): state, draft, merged, mergeable_state, head/base, "
+            "recent workflow runs, unfinished or failed checks and the latest conversation."
         )
     )
     def pr_status(repo: str, number: int) -> dict[str, Any]:
-        return _safe(gh_ops.pr_status, repo, number, client=_client())
+        return _safe(ghi.pr_status, repo, number)
 
     @mcp.tool(
         description=(
-            "PRs whose head is `branch` (`owner:branch` for a fork, else the repo owner). "
+            "PRs whose head branch is `branch` (an `owner:` prefix is ignored; GHI pull_requests). "
             "`ok` is False when there is none -- answers \"is there already a PR for this "
             "branch, and was it merged?\" before creating one."
         )
     )
     def pr_for_branch(repo: str, branch: str, state: str = "all") -> dict[str, Any]:
-        return _safe(gh_ops.pr_for_branch, repo, branch, state=state, client=_client())
+        return _safe(_pr_for_branch, repo, branch, state)
 
     @mcp.tool(
         description=(
             "Open PRs across every repository of `owner`, most recently updated first. "
-            "Uses GitHub issue search (`is:pr is:open`, `org=True` for `org:OWNER`, "
+            "Uses GHI search (`is:pr is:open`, `org=True` for `org:OWNER`, "
             "else `user:OWNER`) unless "
             "`repos` is given, in which case each named repository is read through its own "
             "/repos/OWNER/NAME/pulls endpoint instead -- for tokens/proxies that allow "
@@ -162,53 +179,28 @@ def create_mcp() -> FastMCP:
         repos: list[str] | None = None,
         limit: Annotated[int, Field(ge=1, le=100)] = 50,
     ) -> dict[str, Any]:
-        return _safe(
-            gh_ops.open_prs,
-            owner,
-            org=org,
-            repos=tuple(repos or ()),
-            limit=limit,
-            client=_client(),
-        )
+        return _safe(_open_prs, owner, org, tuple(repos or ()), limit)
 
     @mcp.tool(
         description=(
-            "Digest an issue/PR conversation: one row per comment (index, created_at, author, "
-            "character count, a whitespace-collapsed preview, and its URL) -- never the whole "
-            "thread. Full bodies are returned only for the indexes listed in `show`; `last` "
-            "keeps only the most recent N rows and `author` filters by login, both applied "
-            "before `show` is resolved against the *full*, unfiltered comment list (see "
-            "gh_ops.issue_comments's `_digest`). Bounded, read-only: no `save`-to-file option "
-            "is exposed here."
+            "An issue/PR conversation as rows (GHI comments): id, author, created_at, character count, "
+            "a whitespace-collapsed preview and URL -- never the whole thread. `author` and `since` "
+            "filter, then `last` keeps the most recent N. Read-only."
         )
     )
-    def issue_comments_digest(
+    def issue_comments(
         repo: str,
         number: int,
         since: str | None = None,
         last: Annotated[int | None, Field(ge=1, le=100)] = None,
         author: str | None = None,
-        preview: Annotated[int, Field(ge=1, le=1000)] = 110,
-        show: list[int] | None = None,
     ) -> dict[str, Any]:
-        return _safe(
-            gh_ops.issue_comments,
-            repo,
-            number,
-            since=since,
-            last=last,
-            author=author,
-            preview=preview,
-            show=tuple(show or ()),
-            client=_client(),
-        )
+        return _safe(_comments, repo, number, since, last, author)
 
     @mcp.tool(
         description=(
-            "Check-run summary for one commit SHA: state, count and by_conclusion counts, a "
-            "reason when not green, and each run's id/name/status/conclusion/annotations_count. "
-            "A single read -- unlike gh_ops's own `checks-wait` CLI command, this never polls or "
-            "sleeps, so it returns immediately whatever the current state is."
+            "Check-run summary for one commit SHA (GHI checks): state, counts by conclusion and each run. "
+            "A single read: it never polls or sleeps."
         )
     )
     def check_runs(
@@ -216,12 +208,12 @@ def create_mcp() -> FastMCP:
         sha: str,
         min_checks: Annotated[int, Field(ge=1, le=100)] = 1,
     ) -> dict[str, Any]:
-        return _safe(gh_ops.checks_status, repo, sha, min_checks=min_checks, client=_client())
+        return _safe(ghi.checks_for_sha, repo, sha, min_checks)
 
     @mcp.tool(
         description=(
             "List workflow runs for exactly one of a head SHA or a workflow file name "
-            "(e.g. ci.yml). Each row has id, name, event, head_sha, status, conclusion, url."
+            "(e.g. ci.yml), via GHI run_history / workflow_run_discovery."
         )
     )
     def workflow_runs(
@@ -230,7 +222,7 @@ def create_mcp() -> FastMCP:
         workflow: str | None = None,
         limit: Annotated[int, Field(ge=1, le=100)] = 30,
     ) -> dict[str, Any]:
-        return _safe(gh_ops.runs, repo, sha=sha, workflow=workflow, limit=limit, client=_client())
+        return _safe(_workflow_runs, repo, sha, workflow, limit)
 
     @mcp.tool(
         description=(
