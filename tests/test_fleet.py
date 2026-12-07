@@ -137,7 +137,7 @@ def test_ci_verifies_vendor_lock_without_auto_update_jobs():
     ]
     assert not any("vendor_sync.py" in step.get("run", "") for step in test_job["steps"])
     assert any(
-        step.get("run") == "uv run --locked --extra test pytest -q --junitxml=reports/pytest.xml"
+        step.get("run") == "uv run --locked --extra test ${{ matrix.python-version == '3.15' && '--extra browser-test' || '' }} pytest -q --junitxml=reports/pytest.xml"
         for step in test_job["steps"]
     )
 
@@ -196,7 +196,7 @@ def test_main_ci_reuses_the_chat_contract_without_a_separate_runner() -> None:
     workflow = (workflows / "ci.yml").read_text(encoding="utf-8")
     test = workflow.split("\n  test:\n", 1)[1].split("\n  actionlint:\n", 1)[0]
     assert test.count("uses: denoland/setup-deno@") == 1
-    assert "run: uv run --locked --extra test pytest -q --junitxml=reports/pytest.xml" in test
+    assert "run: uv run --locked --extra test ${{ matrix.python-version == '3.15' && '--extra browser-test' || '' }} pytest -q --junitxml=reports/pytest.xml" in test
     for command in ("deno check deploy/wikipedia-mcp/main.ts",
                     "deno test --allow-env --allow-read deploy/wikipedia-mcp",
                     "deno check deploy/chat-stub/main.ts deploy/chat-stub/test_main.ts",

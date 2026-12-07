@@ -1,9 +1,9 @@
 """Test the actual optional ESM build in one existing CI lane, not the default runtime."""
-import hashlib, json, os, runpy, sys, tempfile
+import base64, hashlib, io, json, os, runpy, sys, tempfile, zipfile
 from pathlib import Path
 
 import pytest
-from makimono.browser_entry import entry_module
+from makimono.browser_entry import JSExpr, entry_module
 from makimono.vendor_support import load_cli_args
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -11,23 +11,28 @@ BUILDER = ROOT / "tools/build/browser-modules"
 CLI = load_cli_args()
 
 
-def test_exceljs_receipt_contract():
+@pytest.mark.parametrize("name", ["exceljs", "plotly"])
+def test_adopted_receipt_contract(name, tmp_path):
     module = runpy.run_path(str(BUILDER / "build.py"))
-    select = module["exceljs_sources"]
+    provider = module["ADOPTED"][name]
+    select = module["adopted_sources"]
     rows = [
-        {"name": name, "source": "npm", "package": "exceljs", "version": module["EXCELJS_VERSION"],
-         "tarball_integrity": module["EXCELJS_INTEGRITY"], "path": path, "destination": destination}
-        for name, path, destination in [
-            ("exceljs", "dist/exceljs.min.js", "assets/exceljs.min.js"),
-            ("exceljs-license", "LICENSE", "assets/exceljs.LICENSE.txt"),
-        ]
+        {"name": key, **provider["origin"], "path": path, "destination": destination}
+        for key, (path, destination) in provider["files"].items()
     ]
-    assert set(select({"schema": "js-adopt/1", "files": rows})) == {"exceljs", "exceljs-license"}
-    for bad in (rows[:1], rows + rows[:1], [{**rows[0], "version": "4.4.1"}, rows[1]],
-                [{**rows[0], "tarball_integrity": "changed"}, rows[1]],
-                [{**rows[0], "destination": "wrong.js"}, rows[1]]):
+    assert set(select(name, {"schema": "js-adopt/1", "files": rows})) == set(provider["files"])
+    for bad in (rows[:1], rows + rows[:1], [{**rows[0], "destination": "wrong.js"}, rows[1]],
+                [{**rows[0], **{key: "changed" for key in provider["origin"]}}, rows[1]]):
         with pytest.raises(ValueError):
-            select({"schema": "js-adopt/1", "files": bad})
+            select(name, {"schema": "js-adopt/1", "files": bad})
+    if name == "plotly":
+        sources = select(name, {"schema": "js-adopt/1", "files": rows})
+        for row in rows:
+            path = tmp_path / row["destination"]
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_bytes(b"changed")
+        with pytest.raises(ValueError, match="original Git blob mismatch"):
+            module["verify_original_blobs"](name, tmp_path, sources)
 
 
 def test_python_entry_module_without_node(tmp_path):
@@ -54,6 +59,83 @@ def test_python_entry_module_without_node(tmp_path):
     assert result.stdout == source
 
 
+def test_named_entry_module_contract():
+    source = entry_module({"sheet": "./exceljs.mjs", "__proto__": "./</script>.mjs"},
+                          "export const observed = input;", data={"values": [3, 5]})
+    assert source.startswith("const modules = JSON.parse(")
+    assert "Object.hasOwn(modules, name)" in source
+    assert "return import(modules[name]);" in source
+    assert "</script>" not in source
+    for bad in ({}, {"": "./x.mjs"}, {"x": ""}, {"x": 1}, {1: "./x.mjs"}, [], None):
+        with pytest.raises(ValueError):
+            entry_module(bad, "")
+
+
+def test_static_entry_module_contract():
+    specifiers = {"./exceljs.mjs": ("Workbook",),
+                  "./plotly.min.mjs": {"default": "Plotly", "newPlot": "newPlot", "a-b": "alias"}}
+    body = "export const result = input;"
+    source = entry_module(specifiers, body, data={"text": "日本語</script>🧬"})
+    assert source.startswith('import { Workbook } from "./exceljs.mjs";\n'
+                             'import { default as Plotly, newPlot, "a-b" as alias } from "./plotly.min.mjs";\n')
+    assert "await load" not in source and "</script>" not in source
+    assert source.endswith(body + "\n")
+    assert "</script>" not in entry_module({"./</script>.mjs": {"</script>": "safe"}}, "")
+    for bad in ({}, {"./x": ()}, {"./x": ["input"]}, {"./x": ["await"]},
+                {"./x": ["a;alert(1)"]}, {"./x": ["same"], "./y": ["same"]},
+                {"./x": ["same", "same"]}, {"./x": {"default": "default"}},
+                {"./x": {3: "x"}}, {"./x": ["x", 5]}, {"name": "./x", "./y": ["Y"]},
+                {"": ["A"]}, {"./x": {"": "a"}}, {"./x": ["eval"]}, {"./x": ["arguments"]}):
+        with pytest.raises(ValueError):
+            entry_module(bad, "")
+    # Static entries also generate without Node, site packages or PATH.
+    provider = ROOT / "src/makimono/browser_entry.py"
+    script = ('import json,runpy,sys;'
+              'f=runpy.run_path(sys.argv[1])["entry_module"];'
+              'sys.stdout.write(f(json.loads(sys.argv[2]),sys.argv[3],data=json.loads(sys.argv[4])))')
+    result = CLI.run_command(CLI.Command([sys.executable, "-S", "-c", script,
+        str(provider), json.dumps(specifiers), body, json.dumps({"text": "日本語</script>🧬"})]),
+        env={**os.environ, "PATH": ""}, timeout=10, check=True)
+    assert result.stdout == source
+
+
+def test_const_entry_module_contract():
+    specifiers = {"./provider.mjs": ("Workbook",)}
+    consts = {"label": "日本語</script>🧬", "options": {"__proto__": {"value": 7}, "enabled": True},
+              "book": JSExpr("new Workbook()"), "sheet": JSExpr("book.addWorksheet(label)"),
+              "value": JSExpr("await Promise.resolve(8)"), "object": JSExpr("{value}")}
+    body = "export const result = sheet;"
+    source = entry_module(specifiers, body, consts=consts)
+    assert "</script>" not in source
+    assert source.index("const input") < source.index("const label") < source.index("const book")
+    assert "const book = (\nnew Workbook()\n);" in source
+    assert "const sheet = (\nbook.addWorksheet(label)\n);" in source
+    assert "const value = (\nawait Promise.resolve(8)\n);" in source
+    assert "const object = (\n{value}\n);" in source
+    assert source.endswith(body + "\n")
+    for module, bindings in (
+        ("./x", {"load": 1}), ({"named": "./x"}, {"modules": 1}),
+        ({"named": "./x"}, {"Object": 1}), ({"named": "./x"}, {"TypeError": 1}),
+        (specifiers, {"Workbook": 1}), ("./x", {"input": 1}), ("./x", {"JSON": 1}),
+        ("./x", {"await": 1}), ("./x", {"a-b": 1}), ("./x", {3: 1}),
+        ("./x", [("a", 1)]), ("./x", {"x": float("nan")}), ("./x", {"x": float("inf")}),
+        ("./x", {"x": object()}), ({"./x": ["JSON"]}, None),
+    ):
+        with pytest.raises((ValueError, TypeError)):
+            entry_module(module, "", consts=bindings)
+    for expression in ("", " ", 3, '"</SCRIPT>"', '"<!--"'):
+        with pytest.raises(ValueError):
+            JSExpr(expression)
+    provider = ROOT / "src/makimono/browser_entry.py"
+    script = ("import runpy,sys;m=runpy.run_path(sys.argv[1]);"
+              "sys.stdout.write(m['entry_module']({'./provider.mjs':('Workbook',)},'',"
+              "consts={'label':'日本語','book':m['JSExpr']('new Workbook()')}))")
+    result = CLI.run_command(CLI.Command([sys.executable, "-S", "-c", script, str(provider)]),
+                             env={**os.environ, "PATH": ""}, timeout=10, check=True)
+    assert result.stdout == entry_module(specifiers, "", consts={"label": "日本語",
+                                                                "book": JSExpr("new Workbook()")})
+
+
 def test_real_browser_modules(tmp_path):
     """The browser distribution runs under Node here; real DOM/audio is consumer CI."""
     tool = os.environ.get("MAKIMONO_JS_ADOPT")
@@ -72,18 +154,25 @@ def test_real_browser_modules(tmp_path):
     ]:
         run(sys.executable, "-S", tool, "--root", adopt, "add-npm", "exceljs", "4.4.0",
             path, "--name", name, "--as", filename, "--dest", "assets", "--license", "MIT")
+    # Official Plotly release; no npm package installation or generated upstream code.
+    for path, name in (("dist/plotly.min.js", "plotly"), ("LICENSE", "plotly-license")):
+        run(sys.executable, "-S", tool, "--root", adopt, "add", "plotly/plotly.js",
+            "bea2af3a45cc1b8753120b00f7f719f03e6ae528", path, "--name", name,
+            "--dest", "assets/plotly", "--license", "MIT")
     # Rebuild twice from the same installed/verified inputs, without downloading again.
     output = ROOT / "test-results/browser-modules"
     repeat = tmp_path / "repeat"
     for out in (output, repeat):
-        for name in ("tone", "exceljs"):
-            extra = ("--adopt-root", adopt, "--adopt-tool", tool) if name == "exceljs" else ()
+        for name in ("tone", "exceljs", "plotly"):
+            extra = ("--adopt-root", adopt, "--adopt-tool", tool) if name != "tone" else ()
             run(sys.executable, "-S", BUILDER / "build.py", name, out, *extra)
     for name in ("tone-studio.min.js", "tone-studio.LICENSE.txt", "tone-studio.build.json",
-                 "exceljs.mjs", "exceljs.LICENSE.txt", "exceljs.build.json"):
+                 "exceljs.mjs", "exceljs.LICENSE.txt", "exceljs.build.json",
+                 "plotly.min.mjs", "plotly.LICENSE.txt", "plotly.build.json"):
         assert (output / name).read_bytes() == (repeat / name).read_bytes(), name
     for stem, filename, field in [
         ("tone-studio", "tone-studio.min.js", "subset"), ("exceljs", "exceljs.mjs", "bundle"),
+        ("plotly", "plotly.min.mjs", "bundle"),
     ]:
         receipt = json.loads((output / (stem + ".build.json")).read_text())
         data = (output / filename).read_bytes()
@@ -92,9 +181,15 @@ def test_real_browser_modules(tmp_path):
         print(stem, json.dumps(receipt[field]))
     # Import the actual emitted ESM, not a stand-in or installed Node ExcelJS.
     # Check Japanese text, numeric values, a formula, formatting and a merge.
-    source = entry_module("./exceljs.mjs", """
+    source = entry_module({"sheet": "./exceljs.mjs", "__proto__": "./exceljs.mjs",
+                           "unused": "./not-requested.mjs"}, """
 import assert from 'node:assert/strict';
-const {Workbook, default: ExcelJS} = await load();
+const sheetModule = await load('sheet');
+const {Workbook, default: ExcelJS} = sheetModule;
+assert.equal(await load('__proto__'), sheetModule);
+for (const name of ['constructor', 'missing', null, ['sheet']]) {
+    await assert.rejects(load(name), TypeError);
+}
 assert.equal(Workbook, ExcelJS.Workbook);
 const book = new Workbook();
 const sheet = book.addWorksheet(input.sheet);
@@ -116,3 +211,224 @@ assert.equal(result.getCell('E1').isMerged, true);
     entry.write_text(source, encoding="utf-8")
     run("node", str(entry), cwd=output)
     entry.unlink()
+    # The actual Plotly distribution requires a DOM. Do not pretend a Node
+    # import or a fake window validates rendering. Existing optional Playwright
+    # is enabled for this one CI lane; no browser runtime is imported by Python.
+    check_plotly_browser(output)
+
+
+def check_plotly_browser(output):
+    bundle = (output / "plotly.min.mjs").read_bytes()
+    traces = [
+        {"type": "scatter", "x": ["一", "二"], "y": [2, 4]},
+        {"type": "bar", "x": ["一", "二"], "y": [2, 4]},
+        {"type": "heatmap", "x": ["一", "二"], "y": ["甲", "乙"], "z": [[1, None], [3, 4]], "showscale": False},
+        {"type": "pie", "labels": ["一", "二"], "values": [2, 4], "textinfo": "label"},
+        {"type": "waterfall", "x": ["一", "二"], "y": [2, 4], "measure": ["relative", "relative"]},
+        {"type": "sankey", "node": {"label": ["一", "二"]}, "link": {"source": [0], "target": [1], "value": [2]}},
+    ]
+    # Python declares both delivered engines and their public exports.
+    # No authored loader call or per-library runtime wrapper is necessary.
+    source = entry_module({"./plotly.min.mjs": {"default": "Plotly", "newPlot": "newPlot",
+                                               "react": "react", "purge": "purge"},
+                           "./exceljs.mjs": ("Workbook",)}, """
+for (const trace of input.traces) {
+    await newPlot(root, [trace], layout, config);
+    if (!root.querySelector('.main-svg') || root._fullData[0].type !== trace.type)
+        throw Error('missing rendered trace ' + trace.type);
+    if (trace.type === 'heatmap' && root.data[0].z[0][1] !== null)
+        throw Error('missing value changed');
+    observations.push(root._fullData[0].type);
+    purge(root);
+}
+await newPlot(root, [input.traces[0]], layout, config);
+await react(root, [{...input.traces[0], y: row}], layout, config);
+if (root.data[0].y.join(',') !== '3,5') throw Error('react did not update');
+const bounds = root.getBoundingClientRect();
+window.receipt = {version: Plotly.version, types: observations, updated: [...root.data[0].y],
+                  sheet: sheet.name, import_mode: 'static',
+                  label, proto_ok: Object.hasOwn(metadata, '__proto__') &&
+                      metadata.__proto__.value === 7 && Object.getPrototypeOf(metadata) === Object.prototype,
+                  initializer_value: initialized,
+                  chart_width: bounds.width, viewport: innerWidth,
+                  document_width: document.documentElement.scrollWidth};
+""", data={"traces": traces, "sheet": "測定値", "row": [3, 5]}, consts={
+        "book": JSExpr("new Workbook()"),
+        "sheet": JSExpr("book.addWorksheet(input.sheet)"),
+        "row": JSExpr("sheet.addRow(input.row).values.slice(1)"),
+        "root": JSExpr("document.getElementById('chart')"),
+        "observations": [],
+        "layout": {"height": 280, "margin": {"l": 45, "r": 20, "t": 25, "b": 40}, "showlegend": False},
+        "config": {"displayModeBar": False, "responsive": True},
+        "label": "日本語</script>🧬",
+        "metadata": {"__proto__": {"value": 7}},
+        "initialized": JSExpr("await Promise.resolve(row[0] + row[1])"),
+    })
+
+    evidence = observe_module(output, ("plotly.min.mjs", "exceljs.mjs"), source,
+        '<main id="chart" aria-label="Plotly chart"></main>', "#chart{width:100%;min-width:0}")
+    for observed in evidence:
+        assert observed["version"] == "4.1.2"
+        assert observed["types"] == [trace["type"] for trace in traces]
+        assert observed["updated"] == [3, 5]
+        assert observed["sheet"] == "測定値" and observed["import_mode"] == "static"
+        assert observed["label"] == "日本語</script>🧬" and observed["proto_ok"]
+        assert observed["initializer_value"] == 8
+        assert 0 < observed["chart_width"] <= observed["width"]
+        assert observed["document_width"] <= observed["width"]
+    (output / "plotly.browser.json").write_text(json.dumps({
+        "schema": "makimono-plotly-browser/1", "bundle_sha256": hashlib.sha256(bundle).hexdigest(),
+        "exceljs_bundle_sha256": hashlib.sha256((output / "exceljs.mjs").read_bytes()).hexdigest(),
+        "cases": evidence}, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+
+
+def observe_module(output, module, source, markup, css="", *, software_gl=False):
+    """Observe the exact delivered module in the existing Chromium test lane."""
+    from playwright.sync_api import sync_playwright
+    import pysaiyanweboo as ui
+
+    origin = "http://module-fixture.test"
+    names = (module,) if isinstance(module, str) else module
+    bundles = {origin + "/nested/" + name: (output / name).read_bytes() for name in names}
+    args = ["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader"] if software_gl else []
+    cases = []
+    with sync_playwright() as pw, pw.chromium.launch(args=args) as browser:
+        for width in (320, 1280):
+            for theme in ("modern", "github-like"):
+                page = browser.new_page(viewport={"width": width, "height": 720})
+                errors, external = [], []
+                page.on("pageerror", lambda error: errors.append(str(error)))
+                document = ui.render_document(theme=theme, css=ui.core_css(theme) + "\n" + css,
+                    trusted_html=markup + ui.module_script(source))
+                def route(request):
+                    url = request.request.url
+                    if url == origin + "/nested/index.html":
+                        request.fulfill(body=document, content_type="text/html; charset=utf-8")
+                    elif url in bundles:
+                        request.fulfill(body=bundles[url], content_type="text/javascript")
+                    elif url == origin + "/favicon.ico":
+                        request.fulfill(status=204, body=b"")
+                    else:
+                        external.append(url)
+                        request.abort()
+                page.route("**/*", route)
+                page.goto(origin + "/nested/index.html")
+                page.wait_for_function("window.receipt !== undefined", timeout=30_000)
+                observed = page.evaluate("window.receipt")
+                assert not errors and not external, (errors, external)
+                cases.append({"theme": theme, "width": width, **observed})
+                page.close()
+    return cases
+
+
+@pytest.mark.parametrize("name,version,member,license_id", [
+    ("fflate", "0.8.3", "esm/browser.js", "MIT"),
+    ("3dmol", "2.5.5", "build/3Dmol.es6-min.js", "BSD-3-Clause"),
+])
+def test_native_browser_modules(name, version, member, license_id):
+    """Adopt official ESM byte-for-byte without any JS build."""
+    tool = os.environ.get("MAKIMONO_JS_ADOPT")
+    if not tool:
+        pytest.skip("real npm asset lane not requested")
+    output = ROOT / "test-results/browser-modules/native" / name
+    output.mkdir(parents=True, exist_ok=True)
+    for path, key, target in ((member, name, name + ".mjs"),
+                              ("LICENSE", name + "-license", name + ".LICENSE.txt")):
+        CLI.run_command(CLI.Command([sys.executable, "-S", str(Path(tool).resolve()),
+            "--root", str(output), "add-npm", name, version, path,
+            "--name", key, "--as", target, "--dest", "assets", "--license", license_id]),
+            timeout=180, check=True, max_output_bytes=2_000_000, env={**os.environ, "PATH": ""})
+    CLI.run_command(CLI.Command([sys.executable, "-S", str(Path(tool).resolve()),
+        "--root", str(output), "check"]), timeout=120, check=True, env={**os.environ, "PATH": ""})
+    lock = json.loads((output / "js.lock.json").read_text(encoding="utf-8"))
+    rows = {row["name"]: row for row in lock["files"]}
+    assert set(rows) == {name, name + "-license"} and len(lock["files"]) == 2
+    row = rows[name]
+    module = "assets/" + name + ".mjs"
+    assert (row["package"], row["version"], row["path"], row["destination"]) == (name, version, member, module)
+    assert row["tarball_integrity"] == rows[name + "-license"]["tarball_integrity"]
+    data = (output / module).read_bytes()
+    assert len(data) == row["bytes"]
+    assert hashlib.sha256(data).hexdigest() == row["sha256"]
+    if name == "fflate":
+        assert row["tarball_integrity"] == "sha512-tbZNuJrLwGUp3zshBtdy4W+ORxZuIh8a5ilyIEQDC5rY1f3U20JMry0Ll3WBzU58EZKsEuJFXhb5gwv8CsPvgA=="
+        cases = check_fflate_browser(output, module)
+    else:
+        cases = check_3dmol_browser(output, module)
+    (output / "browser.json").write_text(json.dumps({
+        "schema": "makimono-native-browser/1", "module": name,
+        "sha256": row["sha256"], "cases": cases,
+    }, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+
+
+def check_fflate_browser(output, module):
+    files = {"日本語/🧬.txt": "核酸\n".encode(), "bytes.bin": bytes(range(256)), "empty": b""}
+    with io.BytesIO() as stream:
+        with zipfile.ZipFile(stream, "w", compression=zipfile.ZIP_DEFLATED) as archive:
+            for name, data in files.items():
+                archive.writestr(name, data)
+        original = base64.b64encode(stream.getvalue()).decode("ascii")
+    source = entry_module({"./" + module: ("zipSync", "unzipSync")}, """
+const restored = unzipSync(from64(input.archive));
+const read = Object.fromEntries(Object.entries(restored).map(([key, value]) => [key, to64(value)]));
+const archive = zipSync(Object.fromEntries(Object.entries(input.files).map(([key, value]) => [key, from64(value)])));
+window.receipt = {read, archive: to64(archive)};
+""", data={"archive": original, "files": {name: base64.b64encode(data).decode("ascii")
+                                        for name, data in files.items()}}, consts={
+        "from64": JSExpr("text => Uint8Array.from(atob(text), c => c.charCodeAt(0))"),
+        "to64": JSExpr("data => btoa(String.fromCharCode(...data))"),
+    })
+    cases = observe_module(output, module, source, "<main>ZIP</main>")
+    for row in cases:
+        assert {name: base64.b64decode(data) for name, data in row.pop("read").items()} == files
+        with zipfile.ZipFile(io.BytesIO(base64.b64decode(row.pop("archive")))) as archive:
+            assert set(archive.namelist()) == set(files)
+            assert archive.testzip() is None
+            assert {name: archive.read(name) for name in files} == files
+        row.update(files=len(files), exact_roundtrip=True)
+    return cases
+
+
+def check_3dmol_browser(output, module):
+    # Explicit synthetic PDB; this is a delivery/render contract, not a force field.
+    pdb = (
+        "HETATM    1  C1  LIG A   1       0.125   1.250   2.500  1.00  0.00           C  \n"
+        "HETATM    2  O1  LIG A   1       1.375   1.250   2.500  1.00  0.00           O  \n"
+        "CONECT    1    2\nCONECT    2    1\nEND\n"
+    )
+    source = entry_module({"./" + module: ("createViewer",)}, """
+viewer.setStyle({}, {stick: {}, sphere: {scale: 0.3}});
+viewer.zoomTo();
+viewer.render();
+const atoms = () => model.selectedAtoms({}).map(a => [a.serial, a.elem, a.x, a.y, a.z]);
+const before = atoms();
+const view = Array.from(viewer.getView());
+viewer.rotate(45, 'y');
+viewer.render();
+const canvas = root.querySelector('canvas');
+if (!canvas) throw Error('no molecular canvas');
+const rect = canvas.getBoundingClientRect();
+window.receipt = {before, after: atoms(), rotated: JSON.stringify(view) !== JSON.stringify(Array.from(viewer.getView())),
+    canvas_width: rect.width, canvas_height: rect.height, viewport: innerWidth,
+    document_width: document.documentElement.scrollWidth, png: viewer.pngURI()};
+""", data={"pdb": pdb}, consts={
+        "root": JSExpr("document.getElementById('molecule')"),
+        "viewer": JSExpr("createViewer(root, {backgroundColor: 'white'})"),
+        "model": JSExpr("viewer.addModel(input.pdb, 'pdb', {keepH: true})"),
+    })
+    cases = observe_module(output, module, source, '<main id="molecule" aria-label="Molecule"></main>',
+        "#molecule{position:relative;width:100%;height:280px;min-width:0}", software_gl=True)
+    expected = [[1, "C", .125, 1.25, 2.5], [2, "O", 1.375, 1.25, 2.5]]
+    for row in cases:
+        assert row["before"] == row["after"] == expected
+        assert row["rotated"]
+        assert 0 < row["canvas_width"] <= row["viewport"] and row["canvas_height"] > 0
+        assert row["document_width"] <= row["viewport"]
+        image = row.pop("png")
+        assert image.startswith("data:image/png;base64,")
+        png = base64.b64decode(image.split(",", 1)[1])
+        assert png.startswith(b"\x89PNG\r\n\x1a\n")
+        (output / f"3dmol-{row['width']}-{row['theme']}.png").write_bytes(png)
+        row["fixture"] = "synthetic two-atom PDB"
+        row["render_mode"] = "software WebGL requested"
+    return cases

@@ -406,7 +406,7 @@ def test_python_junit_workflow_keeps_failed_producer_visible():
     assert "astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2" in producer
     assert "actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0" in producer
     assert "node-version: ${{ matrix.node-version }}" in producer
-    assert "run: uv run --locked --extra test pytest -q --junitxml=reports/pytest.xml" in producer
+    assert "run: uv run --locked --extra test ${{ matrix.python-version == '3.15' && '--extra browser-test' || '' }} pytest -q --junitxml=reports/pytest.xml" in producer
     assert "continue-on-error" not in producer
     assert "|| true" not in producer
     assert "if: always()" in producer
