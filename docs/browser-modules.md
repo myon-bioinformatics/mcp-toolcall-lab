@@ -211,13 +211,10 @@ consumer boundary. Both consumers retain their real-audio browser checks.
 The generated module, licenses and receipt are build outputs.
 
 ExcelJS uses the parent `js_adopt.py` on `main` (🔁, as CI checks it out).
-Set ADOPT to its actual checkout path. Acquire the two upstream files in a fresh workspace, then build:
+Set ADOPT to its actual checkout path. The builder stages only the declared upstream files in a temporary workspace using js_adopt, verifies the receipt and builds the module. To rebuild from an existing verified workspace, explicitly pass `--adopt-root DIR`. Consumers do not repeat release URLs or package definitions:
 
 ```sh
-mkdir -p /tmp/exceljs-adopt
-python -S "$ADOPT" --root /tmp/exceljs-adopt add-npm exceljs 4.4.0 dist/exceljs.min.js --name exceljs --dest assets --license MIT
-python -S "$ADOPT" --root /tmp/exceljs-adopt add-npm exceljs 4.4.0 LICENSE --name exceljs-license --as exceljs.LICENSE.txt --dest assets --license MIT
-python -S tools/build/browser-modules/build.py exceljs /tmp/assets --adopt-root /tmp/exceljs-adopt --adopt-tool "$ADOPT"
+python -S tools/build/browser-modules/build.py exceljs /tmp/assets --adopt-tool "$ADOPT"
 ```
 
 `exceljs.mjs` exports `Workbook` and the upstream default object. It is
@@ -241,10 +238,7 @@ Acquire the reviewed official release commit and license through the same
 `js_adopt` provider, not a second fetcher:
 
 ```sh
-mkdir -p /tmp/plotly-adopt
-python -S "$ADOPT" --root /tmp/plotly-adopt add plotly/plotly.js bea2af3a45cc1b8753120b00f7f719f03e6ae528 dist/plotly.min.js --name plotly --dest assets/plotly --license MIT
-python -S "$ADOPT" --root /tmp/plotly-adopt add plotly/plotly.js bea2af3a45cc1b8753120b00f7f719f03e6ae528 LICENSE --name plotly-license --dest assets/plotly --license MIT
-python -S tools/build/browser-modules/build.py plotly /tmp/assets --adopt-root /tmp/plotly-adopt --adopt-tool "$ADOPT"
+python -S tools/build/browser-modules/build.py plotly /tmp/assets --adopt-tool "$ADOPT"
 ```
 
 The builder checks the independently pinned original Git blobs as well as

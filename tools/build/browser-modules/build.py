@@ -3,7 +3,7 @@
 The Tone entry is extracted from PSWB at a13b029d159bc381e8fea7b4c0ab09d3f5c9834c.
 ExcelJS and Plotly use verified upstream browser distributions, not Python or Node reimplementations.
 Run npm ci --ignore-scripts in this directory before building. No runtime
-installation, acquisition, player, spreadsheet engine or Pages UI lives here.
+installation, independent downloader, player, spreadsheet engine or Pages UI lives here.
 """
 from __future__ import annotations
 
@@ -39,6 +39,7 @@ ADOPTED = {
                    "tarball_integrity": "sha512-XctvKaEMaj1Ii9oDOqbW/6e1gXknSY4g/aLCDicOXqBE4M0nRWkUu0PTp++UPNzoFY12BNHMfs/VadKIS6llvg=="},
         "files": {"exceljs": ("dist/exceljs.min.js", "assets/exceljs.min.js"),
                   "exceljs-license": ("LICENSE", "assets/exceljs.LICENSE.txt")},
+        "license": "MIT",
         "output": "exceljs.mjs", "exports": ("Workbook", "default"),
         "entry": """import ExcelJS from './assets/exceljs.min.js';
 export default ExcelJS;
@@ -52,6 +53,7 @@ export const Workbook = ExcelJS.Workbook;
                   "plotly-license": ("LICENSE", "assets/plotly/LICENSE")},
         "git_blobs": {"plotly": "4619cea89acb93064feb7cacca19798b352a7b77",
                       "plotly-license": "13ffac3c942fd6f6e8af7d4e58860bb306db3e2f"},
+        "license": "MIT",
         "output": "plotly.min.mjs", "exports": ("default", "newPlot", "react", "purge"),
         "entry": """import Plotly from './assets/plotly/plotly.min.js';
 export default Plotly;
@@ -128,6 +130,28 @@ def build_tone(out):
     return _write_report(out / "tone-studio.build.json", report)
 
 
+def prepare_adopted(name, root, adopt_tool):
+    """Stage the declared upstream files via js_adopt, never a second fetcher."""
+    provider = ADOPTED[name]
+    origin = provider["origin"]
+    root, adopt_tool = Path(root).resolve(), Path(adopt_tool).resolve()
+    root.mkdir(parents=True, exist_ok=True)
+    if origin["source"] == "npm":
+        command = ("add-npm", origin["package"], origin["version"])
+    elif origin["source"] is None:
+        command = ("add", origin["repository"], origin["ref"])
+    else:
+        raise ValueError("unsupported adoption source")
+    for key, (path, destination) in provider["files"].items():
+        target = Path(destination)
+        _cli.run_command(
+            _cli.Command([sys.executable, "-S", str(adopt_tool), "--root", str(root),
+                          *command, path, "--name", key, "--as", target.name,
+                          "--dest", target.parent.as_posix(), "--license", provider["license"]]),
+            cwd=root, timeout=180, check=True, max_output_bytes=4_000_000,
+        )
+
+
 def adopted_sources(name, lock):
     """Select exact declared upstream files from a canonical js-adopt receipt."""
     provider = ADOPTED[name]
@@ -192,9 +216,14 @@ def main(argv=None):
     parser.add_argument("--adopt-tool", type=Path)
     args = parser.parse_args(argv)
     if args.tool in ADOPTED:
-        if args.adopt_root is None or args.adopt_tool is None:
-            parser.error(f"{args.tool} requires --adopt-root and --adopt-tool")
-        result = build_adopted(args.tool, args.out, args.adopt_root, args.adopt_tool)
+        if args.adopt_tool is None:
+            parser.error(f"{args.tool} requires --adopt-tool")
+        if args.adopt_root is None:
+            with tempfile.TemporaryDirectory(prefix="makimono-adopt-") as directory:
+                prepare_adopted(args.tool, directory, args.adopt_tool)
+                result = build_adopted(args.tool, args.out, directory, args.adopt_tool)
+        else:
+            result = build_adopted(args.tool, args.out, args.adopt_root, args.adopt_tool)
     else:
         if args.adopt_root is not None or args.adopt_tool is not None:
             parser.error("tone does not use an adoption workspace")

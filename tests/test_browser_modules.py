@@ -35,6 +35,31 @@ def test_adopted_receipt_contract(name, tmp_path):
             module["verify_original_blobs"](name, tmp_path, sources)
 
 
+@pytest.mark.parametrize("name", ["exceljs", "plotly"])
+def test_prepare_adopted_uses_declared_paths_and_canonical_provider(name, tmp_path):
+    module = runpy.run_path(str(BUILDER / "build.py"))
+    prepare = module["prepare_adopted"]
+    provider = module["ADOPTED"][name]
+    from unittest.mock import patch
+    root = tmp_path / "moved 日本語"
+    tool = tmp_path / "adopt.py"
+    with patch.object(prepare.__globals__["_cli"], "run_command") as run:
+        prepare(name, root, tool)
+    assert run.call_count == len(provider["files"])
+    for call, (key, (source, destination)) in zip(run.call_args_list, provider["files"].items(), strict=True):
+        target = Path(destination)
+        origin = provider["origin"]
+        command = ("add-npm", origin["package"], origin["version"]) if origin["source"] == "npm" else (
+            "add", origin["repository"], origin["ref"])
+        assert call.args[0].argv == (
+            sys.executable, "-S", str(tool.resolve()), "--root", str(root.resolve()),
+            *command, source, "--name", key, "--as", target.name, "--dest", target.parent.as_posix(),
+            "--license", provider["license"])
+        assert call.kwargs["cwd"] == root.resolve()
+        assert call.kwargs["check"] and call.kwargs["timeout"] == 180
+        assert call.kwargs["max_output_bytes"] == 4_000_000
+
+
 def test_python_entry_module_without_node(tmp_path):
     data = {"text": '日本語🧬</script>"\\', "__proto__": {"value": 7}}
     source = entry_module("./provider.mjs", "export const observed = input;", data=data)
@@ -226,17 +251,9 @@ def test_real_browser_modules(tmp_path):
     run("npm", "ci", "--prefix", BUILDER, "--ignore-scripts")
     adopt = tmp_path / "adopt"
     adopt.mkdir()
-    for path, name, filename in [
-        ("dist/exceljs.min.js", "exceljs", "exceljs.min.js"),
-        ("LICENSE", "exceljs-license", "exceljs.LICENSE.txt"),
-    ]:
-        run(sys.executable, "-S", tool, "--root", adopt, "add-npm", "exceljs", "4.4.0",
-            path, "--name", name, "--as", filename, "--dest", "assets", "--license", "MIT")
-    # Official Plotly release; no npm package installation or generated upstream code.
-    for path, name in (("dist/plotly.min.js", "plotly"), ("LICENSE", "plotly-license")):
-        run(sys.executable, "-S", tool, "--root", adopt, "add", "plotly/plotly.js",
-            "bea2af3a45cc1b8753120b00f7f719f03e6ae528", path, "--name", name,
-            "--dest", "assets/plotly", "--license", "MIT")
+    prepare = runpy.run_path(str(BUILDER / "build.py"))["prepare_adopted"]
+    for name in ("exceljs", "plotly"):
+        prepare(name, adopt, tool)
     # Rebuild twice from the same installed/verified inputs, without downloading again.
     output = ROOT / "test-results/browser-modules"
     repeat = tmp_path / "repeat"
