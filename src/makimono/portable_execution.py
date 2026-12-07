@@ -10,7 +10,7 @@ from pathlib import Path; from typing import Any
 
 from .adapters.engine_adapter import execute_via_adapter, load_adapter_cache
 from .mock.common import append_jsonl
-from .vendor_support import load_cli_args
+from .esm import NodeArgumentError, call_node
 
 CONTRACT = "lab-execution/1"
 MAX_REQUEST_BYTES = 2 * 1024 * 1024
@@ -46,20 +46,25 @@ def execute(request: Any, *, adapter_path: str | Path | None = None, summary_dir
     if operation in ("trace_summary", "source_selection"):
         if native_only:
             return failure("runtime_unavailable", "Python native-only mode does not duplicate the JavaScript analyzers.")
-        arguments = ["--native-only"]
+        options = {"nativeOnly": True}
         if summary_dir is not None:
-            arguments.extend(["--summary-dir", str(summary_dir)])
+            directory = str(summary_dir)
+            if not directory or directory.startswith("--"):
+                return failure("invalid_input", "Expected a local summary directory.")
+            options["summaryDir"] = directory
         try:
-            cli = load_cli_args()
-            completed = cli.run_command_bytes(
-                cli.node_command(CORE, *arguments), stdin=encoded,
-                timeout=NODE_BRIDGE_TIMEOUT, max_output_bytes=NODE_RECEIPT_MAX_BYTES,
-            )
-            result = json.loads(completed.stdout)
+            # Keep the request's 2 MiB budget separate from the ESM argument
+            # array framing and the trusted host options.
+            overhead = len(canonical_request(options).encode("utf-8")) + 3
+            result = call_node(CORE, "execute", [request, options],
+                               max_input_bytes=MAX_REQUEST_BYTES + overhead,
+                               timeout=NODE_BRIDGE_TIMEOUT, max_output_bytes=NODE_RECEIPT_MAX_BYTES)
             if not isinstance(result, dict) or result.get("schema") not in ({CONTRACT, "lab-summary-receipt/1"} if summary_dir is not None else {CONTRACT}):
                 return failure("bridge_failed", "Invalid Node receipt.")
             return result
-        except (OSError, subprocess.SubprocessError, ValueError, RuntimeError):
+        except NodeArgumentError:
+            return failure("invalid_input", "Request must be safely representable as JSON arguments.")
+        except (OSError, subprocess.SubprocessError, ValueError, RuntimeError, TypeError):
             return failure("bridge_failed", "Node log-analysis process failed or exceeded its 15-second / 4-MiB output limits.")
     if operation != "adapter_lookup":
         return failure("invalid_input", "Unknown operation; no execution was performed.")
