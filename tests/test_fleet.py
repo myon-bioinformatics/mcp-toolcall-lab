@@ -88,6 +88,8 @@ def test_vendor_lock_lists_expected_sources():
         ("myon-bioinformatics/cli_args", "LICENSE", "vendor/cli_args-LICENSE"),
         ("myon-bioinformatics/TalkCompress", "shared/llama_tokenizer.py", "src/makimono/_llama_tokenizer.py"),
         ("myon-bioinformatics/TalkCompress", "LICENSE", "src/makimono/_llama_tokenizer-LICENSE"),
+        ("myon-bioinformatics/CaChereCyCle", "cacherecycle.py", "src/makimono/_cacherecycle.py"),
+        ("myon-bioinformatics/CaChereCyCle", "LICENSE", "src/makimono/_cacherecycle-LICENSE"),
     }
     actual = {(e["repository"], e["source"], e["destination"]) for e in lock["files"]}
     assert actual == expected
