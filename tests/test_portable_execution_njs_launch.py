@@ -6,7 +6,7 @@ from pathlib import Path; from typing import NamedTuple, Union
 
 import pytest
 
-from mcp_toolcall_lab import portable_execution as pe
+from makimono import portable_execution as pe
 
 ROOT = Path(__file__).resolve().parents[1]
 CORE = pe.CORE
@@ -567,18 +567,18 @@ def _pytest_on_mutated_portable_execution(
     with tempfile.TemporaryDirectory() as directory:
         overlay = Path(directory)
         shutil.copytree(ROOT / "vendor", overlay / "vendor")
-        source = (ROOT / "src/mcp_toolcall_lab/portable_execution.py").read_text(encoding="utf-8")
+        source = (ROOT / "src/makimono/portable_execution.py").read_text(encoding="utf-8")
         if replacements is not None:
             for old, new in replacements:
                 if source.count(old) != 1:
                     raise AssertionError(f"mutation anchor must appear once: {old!r}")
                 source = source.replace(old, new, 1)
-        target_dir = overlay / "src/mcp_toolcall_lab"
+        target_dir = overlay / "src/makimono"
         target_dir.mkdir(parents=True)
-        shutil.copytree(ROOT / "src/mcp_toolcall_lab/static", target_dir / "static")
-        shutil.copytree(ROOT / "src/mcp_toolcall_lab/adapters", target_dir / "adapters")
-        shutil.copytree(ROOT / "src/mcp_toolcall_lab/mock", target_dir / "mock")
-        shutil.copy2(ROOT / "src/mcp_toolcall_lab/vendor_support.py", target_dir / "vendor_support.py")
+        shutil.copytree(ROOT / "src/makimono/static", target_dir / "static")
+        shutil.copytree(ROOT / "src/makimono/adapters", target_dir / "adapters")
+        shutil.copytree(ROOT / "src/makimono/mock", target_dir / "mock")
+        shutil.copy2(ROOT / "src/makimono/vendor_support.py", target_dir / "vendor_support.py")
         (target_dir / "__init__.py").write_text("", encoding="utf-8")
         (target_dir / "portable_execution.py").write_text(source, encoding="utf-8")
         isolated = overlay / "isolated"

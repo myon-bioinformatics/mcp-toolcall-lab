@@ -35,7 +35,7 @@ Brier-score aggregation must not silently pool different `prob_source`
 values. New values should therefore be documented when their backend lands.
 
 `answer_with_trace()` times one `Backend.answer()` call and appends a
-single JSONL row to the same `MCP_TOOLCALL_LOG`-gated trace file
+single JSONL row to the same `MAKIMONO_LOG`-gated trace file
 `record.py` writes MCP tool calls to, under `event: "jev/backend_answer"` —
 one trace file, multiple event kinds, same correlation context rather than a
 second logging path.
@@ -85,8 +85,8 @@ convention (see `tests/conftest.py`, `docs/jev-shim.md`).
 ## Usage
 
 ```python
-from mcp_toolcall_lab.jev_backend import DEFAULT_FIXTURE_DIR, FixtureBackend, TypeSafeMockBackend, answer_with_trace
-from mcp_toolcall_lab.jev_typesafe import noul_question
+from makimono.jev_backend import DEFAULT_FIXTURE_DIR, FixtureBackend, TypeSafeMockBackend, answer_with_trace
+from makimono.jev_typesafe import noul_question
 
 fixture_backend = FixtureBackend.from_path(DEFAULT_FIXTURE_DIR / "sample_answers.json")
 answer_with_trace(fixture_backend, "is_actionable", noul_question(), state="some state")

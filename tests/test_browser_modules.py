@@ -1,10 +1,10 @@
 """Test the actual optional ESM build in one existing CI lane, not the default runtime."""
-import hashlib, json, os, runpy, sys, tempfile
+import base64, hashlib, io, json, os, runpy, sys, tempfile, zipfile
 from pathlib import Path
 
 import pytest
-from mcp_toolcall_lab.browser_entry import entry_module
-from mcp_toolcall_lab.vendor_support import load_cli_args
+from makimono.browser_entry import entry_module
+from makimono.vendor_support import load_cli_args
 
 ROOT = Path(__file__).resolve().parents[1]
 BUILDER = ROOT / "tools/build/browser-modules"
@@ -46,7 +46,7 @@ def test_python_entry_module_without_node(tmp_path):
         entry_module("", "")
     # A separate no-site Python process generates the same source with an empty
     # PATH. This deliberately does not import the package or start an engine.
-    provider = ROOT / "src/mcp_toolcall_lab/browser_entry.py"
+    provider = ROOT / "src/makimono/browser_entry.py"
     script = (
         "import json, runpy, sys;"
         "f=runpy.run_path(sys.argv[1])['entry_module'];"
@@ -135,9 +135,6 @@ assert.equal(result.getCell('E1').isMerged, true);
 
 
 def check_plotly_browser(output):
-    from playwright.sync_api import sync_playwright
-    import pysaiyanweboo as ui
-
     bundle = (output / "plotly.min.mjs").read_bytes()
     traces = [
         {"type": "scatter", "x": ["一", "二"], "y": [2, 4]},
@@ -147,16 +144,7 @@ def check_plotly_browser(output):
         {"type": "waterfall", "x": ["一", "二"], "y": [2, 4], "measure": ["relative", "relative"]},
         {"type": "sankey", "node": {"label": ["一", "二"]}, "link": {"source": [0], "target": [1], "value": [2]}},
     ]
-    evidence = []
-    with sync_playwright() as pw:
-        browser = pw.chromium.launch()
-        try:
-            for width in (320, 1280):
-                for theme in ("modern", "github-like"):
-                    page = browser.new_page(viewport={"width": width, "height": 720})
-                    errors, external = [], []
-                    page.on("pageerror", lambda error: errors.append(str(error)))
-                    source = entry_module("./plotly.min.mjs", """
+    source = entry_module("./plotly.min.mjs", """
 const {default: Plotly, newPlot, react, purge} = await load();
 const root = document.getElementById('chart');
 const observations = [];
@@ -179,36 +167,166 @@ window.receipt = {version: Plotly.version, types: observations, updated: [...roo
                   chart_width: bounds.width, viewport: innerWidth,
                   document_width: document.documentElement.scrollWidth};
 """, data=traces)
-                    document = ui.render_document(theme=theme, css=ui.core_css(theme) + "\n#chart{width:100%;min-width:0}",
-                        trusted_html='<main id="chart" aria-label="Plotly chart"></main>' + ui.module_script(source))
-                    # Real Chromium DOM with exact generated artifact bytes served
-                    # by Playwright routing. No CDN requests or fake Plotly object.
-                    origin = "http://plotly-fixture.test"
-                    def route(request):
-                        url = request.request.url
-                        if url == origin + "/nested/index.html":
-                            request.fulfill(body=document, content_type="text/html; charset=utf-8")
-                        elif url == origin + "/nested/plotly.min.mjs":
-                            request.fulfill(body=bundle, content_type="text/javascript")
-                        elif url == origin + "/favicon.ico":
-                            request.fulfill(status=204, body=b"")
-                        else:
-                            external.append(url)
-                            request.abort()
-                    page.route("**/*", route)
-                    page.goto(origin + "/nested/index.html")
-                    page.wait_for_function("window.receipt !== undefined", timeout=30_000)
-                    observed = page.evaluate("window.receipt")
-                    assert observed["version"] == "4.1.2"
-                    assert observed["types"] == [trace["type"] for trace in traces]
-                    assert observed["updated"] == [3, 5]
-                    assert 0 < observed["chart_width"] <= width
-                    assert observed["document_width"] <= width
-                    assert not errors and not external, (errors, external)
-                    evidence.append({"theme": theme, "width": width, **observed})
-                    page.close()
-        finally:
-            browser.close()
-    (output / "plotly.browser.json").write_text(
-        json.dumps({"schema": "makimono-plotly-browser/1", "bundle_sha256": hashlib.sha256(bundle).hexdigest(),
-                    "cases": evidence}, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+
+    evidence = observe_module(output, "plotly.min.mjs", source,
+        '<main id="chart" aria-label="Plotly chart"></main>', "#chart{width:100%;min-width:0}")
+    for observed in evidence:
+        assert observed["version"] == "4.1.2"
+        assert observed["types"] == [trace["type"] for trace in traces]
+        assert observed["updated"] == [3, 5]
+        assert 0 < observed["chart_width"] <= observed["width"]
+        assert observed["document_width"] <= observed["width"]
+    (output / "plotly.browser.json").write_text(json.dumps({
+        "schema": "makimono-plotly-browser/1", "bundle_sha256": hashlib.sha256(bundle).hexdigest(),
+        "cases": evidence}, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+
+
+def observe_module(output, module, source, markup, css="", *, software_gl=False):
+    """Observe the exact delivered module in the existing Chromium test lane."""
+    from playwright.sync_api import sync_playwright
+    import pysaiyanweboo as ui
+
+    bundle = (output / module).read_bytes()
+    args = ["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader"] if software_gl else []
+    cases = []
+    with sync_playwright() as pw, pw.chromium.launch(args=args) as browser:
+        for width in (320, 1280):
+            for theme in ("modern", "github-like"):
+                page = browser.new_page(viewport={"width": width, "height": 720})
+                errors, external = [], []
+                page.on("pageerror", lambda error: errors.append(str(error)))
+                document = ui.render_document(theme=theme, css=ui.core_css(theme) + "\n" + css,
+                    trusted_html=markup + ui.module_script(source))
+                origin = "http://module-fixture.test"
+                def route(request):
+                    url = request.request.url
+                    if url == origin + "/nested/index.html":
+                        request.fulfill(body=document, content_type="text/html; charset=utf-8")
+                    elif url == origin + "/nested/" + module:
+                        request.fulfill(body=bundle, content_type="text/javascript")
+                    elif url == origin + "/favicon.ico":
+                        request.fulfill(status=204, body=b"")
+                    else:
+                        external.append(url)
+                        request.abort()
+                page.route("**/*", route)
+                page.goto(origin + "/nested/index.html")
+                page.wait_for_function("window.receipt !== undefined", timeout=30_000)
+                observed = page.evaluate("window.receipt")
+                assert not errors and not external, (errors, external)
+                cases.append({"theme": theme, "width": width, **observed})
+                page.close()
+    return cases
+
+
+@pytest.mark.parametrize("name,version,member,license_id", [
+    ("fflate", "0.8.3", "esm/browser.js", "MIT"),
+    ("3dmol", "2.5.5", "build/3Dmol.es6-min.js", "BSD-3-Clause"),
+])
+def test_native_browser_modules(name, version, member, license_id):
+    """Adopt official ESM byte-for-byte without any JS build."""
+    tool = os.environ.get("MAKIMONO_JS_ADOPT")
+    if not tool:
+        pytest.skip("real npm asset lane not requested")
+    output = ROOT / "test-results/browser-modules/native" / name
+    output.mkdir(parents=True, exist_ok=True)
+    for path, key, target in ((member, name, name + ".mjs"),
+                              ("LICENSE", name + "-license", name + ".LICENSE.txt")):
+        CLI.run_command(CLI.Command([sys.executable, "-S", str(Path(tool).resolve()),
+            "--root", str(output), "add-npm", name, version, path,
+            "--name", key, "--as", target, "--dest", "assets", "--license", license_id]),
+            timeout=180, check=True, max_output_bytes=2_000_000, env={**os.environ, "PATH": ""})
+    CLI.run_command(CLI.Command([sys.executable, "-S", str(Path(tool).resolve()),
+        "--root", str(output), "check"]), timeout=120, check=True, env={**os.environ, "PATH": ""})
+    lock = json.loads((output / "js.lock.json").read_text(encoding="utf-8"))
+    rows = {row["name"]: row for row in lock["files"]}
+    assert set(rows) == {name, name + "-license"} and len(lock["files"]) == 2
+    row = rows[name]
+    module = "assets/" + name + ".mjs"
+    assert (row["package"], row["version"], row["path"], row["destination"]) == (name, version, member, module)
+    assert row["tarball_integrity"] == rows[name + "-license"]["tarball_integrity"]
+    data = (output / module).read_bytes()
+    assert len(data) == row["bytes"]
+    assert hashlib.sha256(data).hexdigest() == row["sha256"]
+    if name == "fflate":
+        assert row["tarball_integrity"] == "sha512-tbZNuJrLwGUp3zshBtdy4W+ORxZuIh8a5ilyIEQDC5rY1f3U20JMry0Ll3WBzU58EZKsEuJFXhb5gwv8CsPvgA=="
+        cases = check_fflate_browser(output, module)
+    else:
+        cases = check_3dmol_browser(output, module)
+    (output / "browser.json").write_text(json.dumps({
+        "schema": "makimono-native-browser/1", "module": name,
+        "sha256": row["sha256"], "cases": cases,
+    }, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+
+
+def check_fflate_browser(output, module):
+    files = {"日本語/🧬.txt": "核酸\n".encode(), "bytes.bin": bytes(range(256)), "empty": b""}
+    with io.BytesIO() as stream:
+        with zipfile.ZipFile(stream, "w", compression=zipfile.ZIP_DEFLATED) as archive:
+            for name, data in files.items():
+                archive.writestr(name, data)
+        original = base64.b64encode(stream.getvalue()).decode("ascii")
+    source = entry_module("./" + module, """
+const {zipSync, unzipSync} = await load();
+const from64 = text => Uint8Array.from(atob(text), c => c.charCodeAt(0));
+const to64 = data => btoa(String.fromCharCode(...data));
+const restored = unzipSync(from64(input.archive));
+const read = Object.fromEntries(Object.entries(restored).map(([key, value]) => [key, to64(value)]));
+const archive = zipSync(Object.fromEntries(Object.entries(input.files).map(([key, value]) => [key, from64(value)])));
+window.receipt = {read, archive: to64(archive)};
+""", data={"archive": original, "files": {name: base64.b64encode(data).decode("ascii")
+                                        for name, data in files.items()}})
+    cases = observe_module(output, module, source, "<main>ZIP</main>")
+    for row in cases:
+        assert {name: base64.b64decode(data) for name, data in row.pop("read").items()} == files
+        with zipfile.ZipFile(io.BytesIO(base64.b64decode(row.pop("archive")))) as archive:
+            assert set(archive.namelist()) == set(files)
+            assert archive.testzip() is None
+            assert {name: archive.read(name) for name in files} == files
+        row.update(files=len(files), exact_roundtrip=True)
+    return cases
+
+
+def check_3dmol_browser(output, module):
+    # Explicit synthetic PDB; this is a delivery/render contract, not a force field.
+    pdb = (
+        "HETATM    1  C1  LIG A   1       0.125   1.250   2.500  1.00  0.00           C  \n"
+        "HETATM    2  O1  LIG A   1       1.375   1.250   2.500  1.00  0.00           O  \n"
+        "CONECT    1    2\nCONECT    2    1\nEND\n"
+    )
+    source = entry_module("./" + module, """
+const {createViewer} = await load();
+const root = document.getElementById('molecule');
+const viewer = createViewer(root, {backgroundColor: 'white'});
+const model = viewer.addModel(input.pdb, 'pdb', {keepH: true});
+viewer.setStyle({}, {stick: {}, sphere: {scale: 0.3}});
+viewer.zoomTo();
+viewer.render();
+const atoms = () => model.selectedAtoms({}).map(a => [a.serial, a.elem, a.x, a.y, a.z]);
+const before = atoms();
+const view = Array.from(viewer.getView());
+viewer.rotate(45, 'y');
+viewer.render();
+const canvas = root.querySelector('canvas');
+if (!canvas) throw Error('no molecular canvas');
+const rect = canvas.getBoundingClientRect();
+window.receipt = {before, after: atoms(), rotated: JSON.stringify(view) !== JSON.stringify(Array.from(viewer.getView())),
+    canvas_width: rect.width, canvas_height: rect.height, viewport: innerWidth,
+    document_width: document.documentElement.scrollWidth, png: viewer.pngURI()};
+""", data={"pdb": pdb})
+    cases = observe_module(output, module, source, '<main id="molecule" aria-label="Molecule"></main>',
+        "#molecule{position:relative;width:100%;height:280px;min-width:0}", software_gl=True)
+    expected = [[1, "C", .125, 1.25, 2.5], [2, "O", 1.375, 1.25, 2.5]]
+    for row in cases:
+        assert row["before"] == row["after"] == expected
+        assert row["rotated"]
+        assert 0 < row["canvas_width"] <= row["viewport"] and row["canvas_height"] > 0
+        assert row["document_width"] <= row["viewport"]
+        image = row.pop("png")
+        assert image.startswith("data:image/png;base64,")
+        png = base64.b64decode(image.split(",", 1)[1])
+        assert png.startswith(b"\x89PNG\r\n\x1a\n")
+        (output / f"3dmol-{row['width']}-{row['theme']}.png").write_bytes(png)
+        row["fixture"] = "synthetic two-atom PDB"
+        row["render_mode"] = "software WebGL requested"
+    return cases

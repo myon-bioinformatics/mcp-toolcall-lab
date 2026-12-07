@@ -19,7 +19,7 @@ from unittest.mock import Mock, patch
 import pytest
 
 
-from mcp_toolcall_lab.vendor_support import load_cli_args
+from makimono.vendor_support import load_cli_args
 
 
 _cli_args = load_cli_args()
@@ -27,9 +27,9 @@ Command = _cli_args.Command
 run_command = _cli_args.run_command
 
 ROOT = Path(__file__).resolve().parents[1]
-from mcp_toolcall_lab import portable_summary_build as summary, portable_summary_corpus as corpus
-from mcp_toolcall_lab.portable_execution import canonical_request, execute, request_sha256
-from mcp_toolcall_lab.portable_summary_corpus import SummaryCorpus, make_case, normalize_selection_request, summarize_case_coverage
+from makimono import portable_summary_build as summary, portable_summary_corpus as corpus
+from makimono.portable_execution import canonical_request, execute, request_sha256
+from makimono.portable_summary_corpus import SummaryCorpus, make_case, normalize_selection_request, summarize_case_coverage
 
 
 # ═══ · portable summary build ════════════════════════════════════════════════════════════════════════════
@@ -47,7 +47,7 @@ def fake_response(text='Offline unit-test response, never a public fixture.'):
 
 def fetch_static_in_node(directory, requests):
     """Actual browser verifier + local fixture transport; no browser/network."""
-    core = (ROOT / 'src/mcp_toolcall_lab/static/portable_execution.mjs').as_uri()
+    core = (ROOT / 'src/makimono/static/portable_execution.mjs').as_uri()
     script = '''import {readFileSync} from 'node:fs'; import {join} from 'node:path';
 import {fetchSourceSummary} from CORE;
 const input=JSON.parse(readFileSync(0,'utf8'));
@@ -883,7 +883,7 @@ def test_cli_local_ingest_export_archive_no_publish(tmp_path, selection_request)
     source.write_text(json.dumps(selection_request))
     root = tmp_path / "corpus"
     import sys
-    cmd = [sys.executable, "-m", "mcp_toolcall_lab.portable_summary_corpus", "--corpus", str(root)]
+    cmd = [sys.executable, "-m", "makimono.portable_summary_corpus", "--corpus", str(root)]
     result = json.loads(subprocess.check_output(cmd + ["ingest", str(source), "--request-id", "browser-export"], text=True))
     assert result["published"] is False and result["review"] is None
     exported = tmp_path / "cases.jsonl"
@@ -1174,7 +1174,7 @@ def test_artifact_validator_uses_shared_runtime_matcher(selection_request):
 # ═══ · portable summary fetch ════════════════════════════════════════════════════════════════════════════
 # Static-summary verification only. Synthetic test stubs are never exported.
 
-CORE = ROOT / 'src/mcp_toolcall_lab/static/portable_execution.mjs'
+CORE = ROOT / 'src/makimono/static/portable_execution.mjs'
 SCRIPT = '''
 import {readFileSync} from 'node:fs';
 import {canonicalRequest, sha256, executeSource, fetchSourceSummary} from CORE;
@@ -1429,9 +1429,9 @@ class PortableSummaryFetchTests(unittest.TestCase):
 
     def test_local_artifacts_and_python_bridge_fail_closed(self):
         fixture = node({'scenarios': ['local_fixture']})[0]['fixture']
-        cli = ROOT / 'src/mcp_toolcall_lab/static/portable_cli.mjs'
+        cli = ROOT / 'src/makimono/static/portable_cli.mjs'
         env = {**os.environ, 'PYTHONPATH': str(ROOT / 'src')}
-        env.pop('MCP_TOOLCALL_LOG', None)
+        env.pop('MAKIMONO_LOG', None)
         with tempfile.TemporaryDirectory() as directory:
             base = Path(directory)
             for name, content in fixture['files'].items():
@@ -1440,7 +1440,7 @@ class PortableSummaryFetchTests(unittest.TestCase):
                 target.write_text(content, encoding='utf-8')
             commands = [
                 ['node', str(cli)],
-                [sys.executable, '-S', '-m', 'mcp_toolcall_lab.portable_execution'],
+                [sys.executable, '-S', '-m', 'makimono.portable_execution'],
             ]
 
             def run(command, request=None, extra=None):
@@ -1529,7 +1529,7 @@ def offline_child(tmp_path, monkeypatch):
     wrapper.write_text('''import hashlib, json, os, runpy, sys
 from contextlib import contextmanager
 from unittest.mock import patch
-from mcp_toolcall_lab import portable_summary_build as generation
+from makimono import portable_summary_build as generation
 class OfflineClient:
     def request(self,path,body):
         assert path == '/v1/chat/completions'
@@ -1745,7 +1745,7 @@ def test_unreviewed_zip_metadata_is_rejected_before_any_copy(tmp_path, metadata)
 
 
 def test_capture_actual_pinned_pages_results_then_reload_without_inference(tmp_path, offline_child):
-    from mcp_toolcall_lab.portable_summary_build import declared_sources
+    from makimono.portable_summary_build import declared_sources
     model, runtime, ledger, _, run = offline_child
     reviewed = tmp_path / 'reviewed.jsonl'
     cases = [make_case(choice['source_selection_request'], choice['id'], review=handoff.REVIEW)

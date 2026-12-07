@@ -27,7 +27,7 @@ antipatterns:
     note: chat MCP picker did not attach mcpServers tools to the turn.
 
   - id: MCP_NOT_CALLED
-    when: Send succeeded (and tools may have been advertised) but MCP_TOOLCALL_LOG is empty
+    when: Send succeeded (and tools may have been advertised) but MAKIMONO_LOG is empty
     note: model/mock did not issue a tool_call, or LibreChat dropped it.
 
   - id: MCP_ERROR

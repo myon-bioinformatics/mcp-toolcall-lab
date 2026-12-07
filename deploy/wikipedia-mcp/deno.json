@@ -1,5 +1,5 @@
 {
-  "name": "mcp-toolcall-lab-wikipedia",
+  "name": "makimono-wikipedia",
   "exports": "./main.ts",
   "lock": false,
   "tasks": {

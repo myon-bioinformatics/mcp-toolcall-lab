@@ -18,7 +18,7 @@ on:
       - "docker/Dockerfile.mcp"
       - "vendor/markdown.py"
       - "vendor.lock.json"
-      - "src/mcp_toolcall_lab/**"
+      - "src/makimono/**"
       - "tests/real_chat_ui/**"
       - ".github/workflows/librechat-docker-smoke.yml"
 
@@ -62,7 +62,7 @@ jobs:
       - name: Playwright — input, Send, classify MCP
         env:
           LIBRECHAT_BASE_URL: http://127.0.0.1:3080
-          MCP_TOOLCALL_LOG: ${{ github.workspace }}/test-results/mcp-toolcalls.jsonl
+          MAKIMONO_LOG: ${{ github.workspace }}/test-results/mcp-toolcalls.jsonl
           OPENAI_MOCK_LOG: ${{ github.workspace }}/test-results/openai-mock.jsonl
           ANTIPATTERN_LOG: ${{ github.workspace }}/test-results/antipatterns.jsonl
           LIBRECHAT_CHAT_MESSAGE: Find municipalities named Exampleville

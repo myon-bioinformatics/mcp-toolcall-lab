@@ -1,4 +1,4 @@
-"""CI helper commands for mcp-toolcall-lab declarative workflows."""
+"""CI helper commands for makimono declarative workflows."""
 from __future__ import annotations
 
 import argparse
@@ -19,7 +19,7 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 if str(ROOT / "src") not in sys.path:
     sys.path.insert(0, str(ROOT / "src"))
-from mcp_toolcall_lab.vendor_support import load_cli_args
+from makimono.vendor_support import load_cli_args
 
 _cli_args = load_cli_args()
 PNG_MAGIC = b"\x89PNG\r\n\x1a\n"
@@ -44,14 +44,14 @@ def validate_pages_mcp_url(endpoint: str) -> None:
     if endpoint and not endpoint.startswith("https://"):
         print(
             "::error title=Invalid Wikipedia MCP endpoint::"
-            "Optional MCP_TOOLCALL_LAB_PAGES_MCP_URL must be HTTPS; leave it empty for direct Wikipedia access",
+            "Optional MAKIMONO_PAGES_MCP_URL must be HTTPS; leave it empty for direct Wikipedia access",
             file=sys.stderr,
         )
         raise SystemExit(1)
 
 
 def cmd_public_resolver_smoke() -> int:
-    path = ROOT / "src" / "mcp_toolcall_lab" / "github_public_resolver.py"
+    path = ROOT / "src" / "makimono" / "github_public_resolver.py"
     _cli_args.run_command(_cli_args.Command([sys.executable, "-m", "py_compile", str(path)]), check=True, capture=False, cwd=ROOT)
     module = _cli_args.load_vendored("github_public_resolver_smoke", path)
 
@@ -182,8 +182,8 @@ def cmd_wait_health(*, urls: list[str], attempts: int, sleep_seconds: float) -> 
 def cmd_docker_logs(*, compose: str, use_browser_extra: bool) -> int:
     prefix = ["uv", "run", "--locked", "--extra", "test", "--extra", "browser-test", "python"] if use_browser_extra else [_python_in_env()]
     env = {} if use_browser_extra else {"PYTHONPATH": str(ROOT / "src")}
-    _cli_args.run_command(_cli_args.Command([*prefix, "-m", "mcp_toolcall_lab.docker_logs", "capture", "--compose", compose, "--out", "test-results/docker-logs"]), check=True, capture=False, cwd=ROOT, env=_cli_args.build_env(env))
-    _cli_args.run_command(_cli_args.Command([*prefix, "-m", "mcp_toolcall_lab.docker_logs", "timeline", "--dir", "test-results", "--out", "test-results/timeline.jsonl"]), check=True, capture=False, cwd=ROOT, env=_cli_args.build_env(env))
+    _cli_args.run_command(_cli_args.Command([*prefix, "-m", "makimono.docker_logs", "capture", "--compose", compose, "--out", "test-results/docker-logs"]), check=True, capture=False, cwd=ROOT, env=_cli_args.build_env(env))
+    _cli_args.run_command(_cli_args.Command([*prefix, "-m", "makimono.docker_logs", "timeline", "--dir", "test-results", "--out", "test-results/timeline.jsonl"]), check=True, capture=False, cwd=ROOT, env=_cli_args.build_env(env))
     return 0
 
 
@@ -224,10 +224,10 @@ def cmd_stub_build_pages(*, endpoint: str) -> int:
     py = _python_in_env()
     env = {"PYTHONPATH": str(ROOT / "src")}
     _cli_args.run_command(_cli_args.Command([
-        py, "-m", "mcp_toolcall_lab.stub_front", "pages", "--out", "_site",
+        py, "-m", "makimono.stub_front", "pages", "--out", "_site",
         "--last-run", "test-results/last-run.json", "--observations", "test-results/antipatterns.jsonl",
     ]), check=True, capture=False, cwd=ROOT, env=_cli_args.build_env(env))
-    _cli_args.run_command(_cli_args.Command([py, "-m", "mcp_toolcall_lab.mcp_toolcall_lab_repository_diagnostics", "_site"]), check=True, capture=False, cwd=ROOT, env=_cli_args.build_env(env))
+    _cli_args.run_command(_cli_args.Command([py, "-m", "makimono.makimono_repository_diagnostics", "_site"]), check=True, capture=False, cwd=ROOT, env=_cli_args.build_env(env))
     return 0
 
 
@@ -456,7 +456,7 @@ def main(argv: list[str] | None = None) -> int:
     sub.add_parser("verify-pages-outputs", help="Ensure generated Pages files exist and are non-empty.")
 
     sb = sub.add_parser("stub-build-pages", help="Validate MCP endpoint URL and build _site pages.")
-    sb.add_argument("--endpoint", default=os.environ.get("MCP_TOOLCALL_LAB_PAGES_MCP_URL", ""), help="Optional HTTPS MCP URL.")
+    sb.add_argument("--endpoint", default=os.environ.get("MAKIMONO_PAGES_MCP_URL", ""), help="Optional HTTPS MCP URL.")
 
     sub.add_parser("stub-capture-static", help="Capture static stub Pages screenshots in Chromium and WebKit.")
     sub.add_parser("stub-pixiv-live", help="Probe live Pixiv proxy endpoint with strict classification.")

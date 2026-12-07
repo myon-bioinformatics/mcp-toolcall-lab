@@ -1,6 +1,6 @@
 {
-  "repository": "https://github.com/myon-bioinformatics/mcp-toolcall-lab",
-  "source": "mcp_toolcall_lab.server.create_mcp list_tools",
+  "repository": "https://github.com/myon-bioinformatics/MAKIMONO",
+  "source": "makimono.server.create_mcp list_tools",
   "tools": [
     {
       "name": "fetch_wikipedia_article",

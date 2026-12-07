@@ -10,7 +10,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 
-SOURCE = Path(__file__).resolve().parents[1] / "src/mcp_toolcall_lab/wave_lab.py"
+SOURCE = Path(__file__).resolve().parents[1] / "src/makimono/wave_lab.py"
 PRESET = {"schema": "wave-lab/1", "frequency_hz": 2, "amplitude": .9, "phase_deg": 0}
 
 

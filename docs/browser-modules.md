@@ -15,7 +15,7 @@ generated module below. The asset is supplied by the caller; the helper
 does not build, acquire or run it.
 
 ```python
-from mcp_toolcall_lab.browser_entry import entry_module
+from makimono.browser_entry import entry_module
 
 source = entry_module(
     "./exceljs.mjs",
@@ -96,7 +96,7 @@ existing pinned esbuild. It emits `plotly.min.mjs`, `plotly.LICENSE.txt`
 and `plotly.build.json`. Python does not need Node to construct an entry:
 
 ```python
-from mcp_toolcall_lab.browser_entry import entry_module
+from makimono.browser_entry import entry_module
 
 figure = {"data": [{"type": "scatter", "x": [1, 2], "y": [3, 5]}],
           "layout": {"title": {"text": "測定値"}}}
@@ -129,3 +129,35 @@ consumer acceptance and CCCC retention remain necessary.
 The CI artifact is not a permanent asset store: reusable asset retention,
 sync and restoration belong to CCCC and the existing locks. No new asset
 registry or runtime npm installation is introduced.
+
+## Native ESM: no Node build
+
+[3Dmol.js 2.5.5](https://github.com/3dmol/3Dmol.js/releases/tag/2.5.5)
+provides `build/3Dmol.es6-min.js`.
+[fflate 0.8.3](https://github.com/101arrowz/fflate/blob/dcb3714a6c25db3a2748641019c5277413d09714/package.json)
+provides `esm/browser.js`. Use existing js-adopt, not a second build recipe:
+
+```sh
+mkdir -p /tmp/native-modules
+python -S "$ADOPT" --root /tmp/native-modules add-npm 3dmol 2.5.5 build/3Dmol.es6-min.js --name 3dmol --as 3dmol.mjs --dest assets --license BSD-3-Clause
+python -S "$ADOPT" --root /tmp/native-modules add-npm 3dmol 2.5.5 LICENSE --name 3dmol-license --as 3dmol.LICENSE.txt --dest assets --license BSD-3-Clause
+python -S "$ADOPT" --root /tmp/native-modules add-npm fflate 0.8.3 esm/browser.js --name fflate --as fflate.mjs --dest assets --license MIT
+python -S "$ADOPT" --root /tmp/native-modules add-npm fflate 0.8.3 LICENSE --name fflate-license --as fflate.LICENSE.txt --dest assets --license MIT
+python -S "$ADOPT" --root /tmp/native-modules check
+```
+
+Pass the unchanged local module to `makimono.browser_entry.entry_module`.
+Initial acquisition checks npm tarball integrity; the resulting adoption
+receipt fixes the exact bytes. The fflate tarball integrity is independently
+checked; 3Dmol's first acquisition still requires a reviewed receipt.
+The existing Chromium test lane exercises both through the shared entry,
+at 320/1280 px and two themes. Python zipfile is the independent ZIP
+interoperability witness; 3Dmol uses a two-atom synthetic PDB with expected
+serials, elements, coordinates and rotation, plus a PNG receipt. Acquisition
+uses Python -S with empty PATH, not Node. No actual scientific accuracy or GPU
+performance claim follows from this synthetic test.
+
+SSIS owns scientific input/geometry/force-field validation. DRAgoWing owns
+general figure contracts and measurement visualization. 3Dmol owns molecular
+representations, surfaces and rendering. MAKIMONO only connects the existing
+assets; no new renderer, compression algorithm, runtime or registry.

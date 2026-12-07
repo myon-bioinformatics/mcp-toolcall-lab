@@ -7,7 +7,7 @@
   "sha256": "2e8040ceae7815abe0dcb3540b9995eaa1fa0d2ca9e797d0a635ae4433c68c2d",
   "size_bytes": 105454432,
   "sha256_verified_against_pin": true,
-  "observed_in": "https://github.com/myon-bioinformatics/mcp-toolcall-lab/actions/runs/35433174462",
-  "verified_in": "https://github.com/myon-bioinformatics/mcp-toolcall-lab/actions/runs/35433482811",
+  "observed_in": "https://github.com/myon-bioinformatics/MAKIMONO/actions/runs/35433174462",
+  "verified_in": "https://github.com/myon-bioinformatics/MAKIMONO/actions/runs/35433482811",
   "notes": "Hashed on the GitHub-hosted runner after download. Pin lives in scripts/fetch_tiny_cpu_gguf.py DEFAULT_*. Run 35433482811 re-fetched against that pin, started llama.cpp, and passed /v1/chat/completions (cpu_llm_backend=real-gguf)."
 }

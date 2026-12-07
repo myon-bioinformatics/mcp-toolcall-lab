@@ -41,11 +41,11 @@ Requires Python 3.12+ and Node 26+. No Python/npm packages are installed by this
 slice. From the repository root (or the extracted `runtime.zip` root):
 
 ```sh
-PYTHONPATH=src python -S -m mcp_toolcall_lab.portable_execution < request.json
-node src/mcp_toolcall_lab/static/portable_cli.mjs < request.json
+PYTHONPATH=src python -S -m makimono.portable_execution < request.json
+node src/makimono/static/portable_cli.mjs < request.json
 # The adapter is a caller-selected, locally trusted artifact, not user JSON code.
-PYTHONPATH=src python -S -m mcp_toolcall_lab.portable_execution --adapter adapter.json < adapter-request.json
-node src/mcp_toolcall_lab/static/portable_cli.mjs --adapter adapter.json < adapter-request.json
+PYTHONPATH=src python -S -m makimono.portable_execution --adapter adapter.json < adapter-request.json
+node src/makimono/static/portable_cli.mjs --adapter adapter.json < adapter-request.json
 ```
 
 `NODE` and `PYTHON` select locally trusted executable names/paths for the bridges;
@@ -76,7 +76,7 @@ one source file, so there is no mirrored log-analysis algorithm to drift.
   receipts over 4 MiB; these are not OS-level isolation/resource guarantees.
 - Log SHA-256, request SHA-256, input bytes and line annotations identify the
   supplied evidence. They do not authenticate the producer or verify log truth.
-- When `MCP_TOOLCALL_LOG` is set, the Python CLI appends `portable/execution`
+- When `MAKIMONO_LOG` is set, the Python CLI appends `portable/execution`
   through the existing writer without copying raw input. It does not emit a
   false `tools/call` event. Node direct analysis has no implicit file writes.
 - Trace analysis stays in the browser. Adapter lookup sends the request SHA-256
@@ -163,8 +163,8 @@ CLI hosts. `--summary-dir` selects local static artifacts out of band and never
 performs network or model execution:
 
 ```sh
-PYTHONPATH=src python -S -m mcp_toolcall_lab.portable_execution --summary-dir exported/execution < source-selection.json
-node src/mcp_toolcall_lab/static/portable_cli.mjs --summary-dir exported/execution < source-selection.json
+PYTHONPATH=src python -S -m makimono.portable_execution --summary-dir exported/execution < source-selection.json
+node src/makimono/static/portable_cli.mjs --summary-dir exported/execution < source-selection.json
 ```
 
 The Docker BuildKit result cache is local to that builder. Fresh hosted runners

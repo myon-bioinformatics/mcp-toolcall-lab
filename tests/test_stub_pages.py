@@ -14,18 +14,18 @@ import pytest
 
 
 ROOT = Path(__file__).resolve().parents[1]
-from mcp_toolcall_lab.antipatterns import (
+from makimono.antipatterns import (
     AUTH_BLOCKED, CPU_LLM_UNREACHABLE, KNOWN_IDS, MCP_NOT_CALLED, MCP_PICKER_OFF, MCP_UNREACHABLE, UI_NO_RESULT, VERDICT_ANTIPATTERN, VERDICT_PASS,
     classify_observation, classify_stub_turn, write_observation,
 )
-from mcp_toolcall_lab.catalog import AVAILABLE_TOOLS as AVAILABLE_TOOLS_frontends, TOOL_DESCRIPTIONS
-from mcp_toolcall_lab.chat_ui import describe, wait_for_assistant
-from mcp_toolcall_lab.frontends import FRONTENDS, LIBRECHAT, OPENWEBUI, PRODUCT_CLIENTS, REFERENCE_CLIENTS, STUB, catalog, get_frontend
-from mcp_toolcall_lab.markdown_lib import (
+from makimono.catalog import AVAILABLE_TOOLS as AVAILABLE_TOOLS_frontends, TOOL_DESCRIPTIONS
+from makimono.chat_ui import describe, wait_for_assistant
+from makimono.frontends import FRONTENDS, LIBRECHAT, OPENWEBUI, PRODUCT_CLIENTS, REFERENCE_CLIENTS, STUB, catalog, get_frontend
+from makimono.markdown_lib import (
     assert_markdown_provenance, load_markdown, markdown_py_path, parse_sections as parse_sections_markdown_lib,
 )
-from mcp_toolcall_lab.pixiv_dictionary_tool import PixivDictionaryFetchError
-from mcp_toolcall_lab.stub_front import (
+from makimono.pixiv_dictionary_tool import PixivDictionaryFetchError
+from makimono.stub_front import (
     AVAILABLE_TOOLS, BUILD_META_KEYS, BUILD_META_NAME, CASE_HEADING_HIT, CASE_HEADING_MISS, CASE_MCP_EMPTY, CASE_MCP_SUCCESS, DEFAULT_CORPUS,
     LIBRECHAT_INPUT, LIBRECHAT_SEND, MCP_PATTERNS, OWUI_INPUT, OWUI_RESPONSE, OWUI_SEND, PAGES_FORBIDDEN_NAMES, PAGES_HASH_JS_NAME,
     PAGES_HASH_JS_SOURCE, PAGES_PIXIV_JS_NAME, PAGES_PIXIV_JS_SOURCE, PAGES_SUMMARY_KEYS, PAGES_WIKI_BROWSER_NOTE, PAGES_WIKI_JS_NAME,
@@ -36,14 +36,14 @@ from mcp_toolcall_lab.stub_front import (
 )
 
 
-from mcp_toolcall_lab.vendor_support import load_cli_args
+from makimono.vendor_support import load_cli_args
 
 
 _cli_args = load_cli_args()
 Command = _cli_args.Command
 run_cli = _cli_args.run_cli
 run_command = _cli_args.run_command
-fleet = load_cli_args().load_vendored("mcp_toolcall_lab_fleet_check", Path(__file__).resolve().parents[1] / "vendor/fleet_check.py")
+fleet = load_cli_args().load_vendored("makimono_fleet_check", Path(__file__).resolve().parents[1] / "vendor/fleet_check.py")
 
 # $NODE or node on PATH; no version floor: these only syntax-check and run plain browser JS.
 NODE = fleet.node(minimum=0)
@@ -65,10 +65,10 @@ def test_installed_layout_includes_the_locked_markdown_provider(tmp_path) -> Non
 
     config = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))
     includes = config["tool"]["hatch"]["build"]["targets"]["wheel"]["force-include"]
-    package = tmp_path / "mcp_toolcall_lab"
-    shutil.copytree(ROOT / "src/mcp_toolcall_lab", package, ignore=shutil.ignore_patterns("__pycache__"))
+    package = tmp_path / "makimono"
+    shutil.copytree(ROOT / "src/makimono", package, ignore=shutil.ignore_patterns("__pycache__"))
     for rel in ("vendor/cli_args.py", "vendor/markdown.py", "vendor/markdown-LICENSE", "vendor.lock.json"):
-        expected = "mcp_toolcall_lab/cli_args.py" if rel == "vendor/cli_args.py" else "mcp_toolcall_lab/" + rel
+        expected = "makimono/cli_args.py" if rel == "vendor/cli_args.py" else "makimono/" + rel
         assert includes[rel] == expected
         target = tmp_path / includes[rel]
         target.parent.mkdir(parents=True, exist_ok=True)
@@ -77,9 +77,9 @@ def test_installed_layout_includes_the_locked_markdown_provider(tmp_path) -> Non
 import json, sys
 from pathlib import Path
 sys.path.insert(0, sys.argv[1])
-from mcp_toolcall_lab import markdown_lib
-from mcp_toolcall_lab.vendor_support import REPO_ROOT, load_cli_args
-root = Path(sys.argv[1]) / "mcp_toolcall_lab"
+from makimono import markdown_lib
+from makimono.vendor_support import REPO_ROOT, load_cli_args
+root = Path(sys.argv[1]) / "makimono"
 assert REPO_ROOT == root
 assert Path(load_cli_args().__file__).resolve() == root / "cli_args.py"
 assert markdown_lib.load_markdown() is markdown_lib.load_markdown()
@@ -149,7 +149,7 @@ _FAKE_REVISION = {
     "ref": "main",
     "committedAt": "2026-09-19T16:50:27Z",
     "subject": "Simplify Pages report",
-    "commitUrl": "https://github.com/myon-bioinformatics/mcp-toolcall-lab/commit/abcdef1234567890abcdef1234567890abcdef12",
+    "commitUrl": "https://github.com/myon-bioinformatics/MAKIMONO/commit/abcdef1234567890abcdef1234567890abcdef12",
     "dirty": False,
 }
 
@@ -161,7 +161,7 @@ def test_write_pages_is_static(tmp_path: Path) -> None:
     # merely mentions the shared-UI repository would trip the "no CDN chain" check below.
     index = write_pages(tmp_path / "site", last_run=last, revision=_FAKE_REVISION)
     html = index.read_text(encoding="utf-8")
-    assert "mcp-toolcall-lab stub" in html
+    assert "MAKIMONO stub" in html
     assert "mcp-mock:8000/mcp" in html
     assert "Commit " in html
     assert 'id="build-meta"' in html
@@ -238,7 +238,7 @@ _VENDOR_OWNED_NAMES = (
 
 def test_lab_source_does_not_reimplement_vendor_converters() -> None:
     """Ownership split: Markdown↔HTML/CSS/Kramdown IAL stay in vendor/."""
-    src_root = ROOT / "src" / "mcp_toolcall_lab"
+    src_root = ROOT / "src" / "makimono"
     offenders: list[str] = []
     for path in src_root.rglob("*"):
         if not path.is_file() or path.suffix not in {".py", ".js", ".css"}:
@@ -315,7 +315,7 @@ def test_classify_stub_turn_pass_and_miss() -> None:
 
 def test_stub_pages_compose_uses_service_dns() -> None:
     compose = (ROOT / "docker" / "stub-pages" / "docker-compose.yml").read_text(encoding="utf-8")
-    assert "name: mcp-toolcall-lab-pages" in compose
+    assert "name: makimono-pages" in compose
     assert "STUB_MCP_URL: http://mcp-mock:8000/mcp" in compose
     assert "STUB_CPU_LLM_URL: http://cpu-llm:8080/v1" in compose
     assert "host.docker.internal" not in compose
@@ -329,7 +329,7 @@ def test_stub_pages_compose_uses_service_dns() -> None:
     assert "stub-pages-smoke.py" in workflow or "stub_pages_smoke.py" in workflow
     assert "scripts/ci_checks.py docker-logs" in workflow
     ci_checks = (ROOT / "scripts" / "ci_checks.py").read_text(encoding="utf-8")
-    assert "mcp_toolcall_lab.docker_logs" in ci_checks
+    assert "makimono.docker_logs" in ci_checks
     assert "test-results/docker-logs" in ci_checks
     assert "_site/mcp-toolcalls.jsonl" not in workflow
     assert "_site/antipatterns.jsonl" not in workflow
@@ -385,7 +385,7 @@ def test_write_pages_does_not_embed_the_static_try_it_demo(tmp_path: Path) -> No
     assert f'src="{STUB_DEMO_JS_NAME}"' not in html
     assert STUB_DEMO_DATA_NAME not in html
     assert "Corpus headings" not in html
-    assert "mcpToolcallLabStubDemo" not in html
+    assert "makimonoStubDemo" not in html
     assert PAGES_HASH_JS_NAME in names
     assert PAGES_WIKI_JS_NAME in names
     assert f'src="{PAGES_HASH_JS_NAME}?v=' in html
@@ -468,7 +468,7 @@ def test_local_wiki_uses_terminal_stylesheet() -> None:
 
 def test_pixiv_page_response_success_reports_cache_status(monkeypatch) -> None:
     monkeypatch.setattr(
-        "mcp_toolcall_lab.stub_front.dispatch_tool",
+        "makimono.stub_front.dispatch_tool",
         lambda name, arguments: {
             "canonical_title": arguments["title"],
             "markdown": "# sample\nbody",
@@ -492,7 +492,7 @@ def test_pixiv_page_response_maps_upstream_http_403_to_bad_gateway(monkeypatch) 
     def boom(name, arguments):
         raise PixivDictionaryFetchError("blocked", stage="upstream_http", upstream_status=403)
 
-    monkeypatch.setattr("mcp_toolcall_lab.stub_front.dispatch_tool", boom)
+    monkeypatch.setattr("makimono.stub_front.dispatch_tool", boom)
     status, body, headers = pixiv_page_response(title="NARUTO")
     assert status == 502
     assert headers["X-Pixiv-Stage"] == "upstream_http"
@@ -506,7 +506,7 @@ def test_pixiv_page_response_maps_upstream_http_429_to_service_unavailable(monke
     def boom(name, arguments):
         raise PixivDictionaryFetchError("rate limited", stage="upstream_http", upstream_status=429)
 
-    monkeypatch.setattr("mcp_toolcall_lab.stub_front.dispatch_tool", boom)
+    monkeypatch.setattr("makimono.stub_front.dispatch_tool", boom)
     status, _body, headers = pixiv_page_response(title="NARUTO")
     assert status == 503
     assert headers["X-Pixiv-Upstream-Status"] == "429"
@@ -516,7 +516,7 @@ def test_pixiv_page_response_maps_upstream_network_to_bad_gateway(monkeypatch) -
     def boom(name, arguments):
         raise PixivDictionaryFetchError("timed out", stage="upstream_network")
 
-    monkeypatch.setattr("mcp_toolcall_lab.stub_front.dispatch_tool", boom)
+    monkeypatch.setattr("makimono.stub_front.dispatch_tool", boom)
     status, _body, headers = pixiv_page_response(title="NARUTO")
     assert status == 502
     assert headers["X-Pixiv-Stage"] == "upstream_network"
@@ -527,7 +527,7 @@ def test_pixiv_page_response_maps_input_stage_to_bad_request(monkeypatch) -> Non
     def boom(name, arguments):
         raise PixivDictionaryFetchError("article title is required", stage="input")
 
-    monkeypatch.setattr("mcp_toolcall_lab.stub_front.dispatch_tool", boom)
+    monkeypatch.setattr("makimono.stub_front.dispatch_tool", boom)
     status, _body, headers = pixiv_page_response(title="anything")
     assert status == 400
     assert headers["X-Pixiv-Stage"] == "input"
@@ -537,7 +537,7 @@ def test_pixiv_page_response_maps_convert_error_to_internal_error(monkeypatch) -
     def boom(name, arguments):
         raise PixivDictionaryFetchError("bad markdown", stage="convert")
 
-    monkeypatch.setattr("mcp_toolcall_lab.stub_front.dispatch_tool", boom)
+    monkeypatch.setattr("makimono.stub_front.dispatch_tool", boom)
     status, _body, headers = pixiv_page_response(title="NARUTO")
     assert status == 500
     assert headers["X-Pixiv-Stage"] == "convert"
@@ -547,7 +547,7 @@ def test_pixiv_page_response_maps_unexpected_exception_to_internal_error(monkeyp
     def boom(name, arguments):
         raise ValueError("boom")
 
-    monkeypatch.setattr("mcp_toolcall_lab.stub_front.dispatch_tool", boom)
+    monkeypatch.setattr("makimono.stub_front.dispatch_tool", boom)
     status, body, headers = pixiv_page_response(title="NARUTO")
     assert status == 500
     assert headers["X-Pixiv-Stage"] == "internal"
@@ -721,7 +721,7 @@ def test_write_pages_emits_build_meta_and_commit(tmp_path: Path) -> None:
     assert _FAKE_REVISION["committedAt"] in html
     assert _FAKE_REVISION["subject"] in html
     assert _FAKE_REVISION["sha"] in html
-    assert "python -m mcp_toolcall_lab.stub_front serve --port 8765" in html
+    assert "python -m makimono.stub_front serve --port 8765" in html
     assert PAGES_WIKI_SERVE.splitlines()[0] in html
     assert "/wiki" in html
     assert "<h2>Last Actions summary</h2>" in html
@@ -755,7 +755,7 @@ def _stub_git_status(monkeypatch, porcelain: str) -> None:
         }
         return table.get(tuple(args))
 
-    monkeypatch.setattr("mcp_toolcall_lab.stub_front._git_output", fake_git)
+    monkeypatch.setattr("makimono.stub_front._git_output", fake_git)
 
 
 def test_collect_revision_uses_checkout_head_with_actions_ref(monkeypatch) -> None:
@@ -770,13 +770,13 @@ def test_collect_revision_uses_checkout_head_with_actions_ref(monkeypatch) -> No
         }
         return table.get(tuple(args))
 
-    monkeypatch.setattr("mcp_toolcall_lab.stub_front._git_output", fake_git)
+    monkeypatch.setattr("makimono.stub_front._git_output", fake_git)
     meta = collect_revision(
         {
             "GITHUB_SHA": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
             "GITHUB_HEAD_REF": "feature/pr-head",
             "GITHUB_REF_NAME": "87/merge",
-            "GITHUB_REPOSITORY": "myon-bioinformatics/mcp-toolcall-lab",
+            "GITHUB_REPOSITORY": "myon-bioinformatics/MAKIMONO",
             "GITHUB_SERVER_URL": "https://github.com",
         }
     )
@@ -784,7 +784,7 @@ def test_collect_revision_uses_checkout_head_with_actions_ref(monkeypatch) -> No
     assert meta["shortSha"] == "deadbeef"
     assert meta["ref"] == "feature/pr-head"
     assert meta["commitUrl"] == (
-        "https://github.com/myon-bioinformatics/mcp-toolcall-lab/commit/"
+        "https://github.com/myon-bioinformatics/MAKIMONO/commit/"
         "deadbeefcafebabe000000000000000000000000"
     )
     assert meta["committedAt"] == "2026-01-01T00:00:00+00:00"
@@ -806,7 +806,7 @@ def test_collect_revision_falls_back_to_git_when_actions_env_absent(monkeypatch)
         }
         return table.get(tuple(args))
 
-    monkeypatch.setattr("mcp_toolcall_lab.stub_front._git_output", fake_git)
+    monkeypatch.setattr("makimono.stub_front._git_output", fake_git)
     meta = collect_revision({})
     assert meta["sha"] == "deadbeefcafebabe000000000000000000000000"
     assert meta["shortSha"] == "deadbeef"
@@ -818,7 +818,7 @@ def test_collect_revision_falls_back_to_git_when_actions_env_absent(monkeypatch)
 
 
 def test_collect_revision_git_unavailable(monkeypatch) -> None:
-    monkeypatch.setattr("mcp_toolcall_lab.stub_front._git_output", lambda args: None)
+    monkeypatch.setattr("makimono.stub_front._git_output", lambda args: None)
     meta = collect_revision({})
     assert meta["sha"] is None
     assert meta["shortSha"] is None
@@ -831,8 +831,8 @@ def test_collect_revision_git_unavailable(monkeypatch) -> None:
 
 
 def test_collect_revision_reads_package_version_when_present(monkeypatch) -> None:
-    monkeypatch.setattr("mcp_toolcall_lab.stub_front._git_output", lambda args: None)
-    monkeypatch.setattr("mcp_toolcall_lab.__version__", "9.9.9", raising=False)
+    monkeypatch.setattr("makimono.stub_front._git_output", lambda args: None)
+    monkeypatch.setattr("makimono.__version__", "9.9.9", raising=False)
     meta = collect_revision({})
     assert meta["version"] == "9.9.9"
 
@@ -863,7 +863,7 @@ def test_collect_revision_dirty_when_source_changes_alongside_site(monkeypatch) 
 
 def test_write_pages_dirty_tracks_source_changes_across_rebuilds(tmp_path: Path, monkeypatch) -> None:
     subprocess.run(["git", "init", "--quiet"], cwd=tmp_path, check=True)
-    monkeypatch.setattr("mcp_toolcall_lab.stub_front.REPO_ROOT", tmp_path)
+    monkeypatch.setattr("makimono.stub_front.REPO_ROOT", tmp_path)
     out = tmp_path / "published"
     source = tmp_path / "source.txt"
 
@@ -966,7 +966,7 @@ def test_write_pages_has_pokemon_tab_after_wiki_and_pixiv_and_ships_the_shared_s
 
 
 def test_pokemon_spec_writes_the_python_adapter_markdown_byte_for_byte() -> None:
-    from mcp_toolcall_lab.adapters.pokeapi import parse
+    from makimono.adapters.pokeapi import parse
 
     source = POKEMON_FIXTURE.read_text(encoding="utf-8")
     pswb = load_pysaiyanweboo()
@@ -1032,9 +1032,9 @@ def test_portfolio_redirect_preserves_hash_routes_and_public_export():
         assert completed.returncode == 0, completed.stderr
         html = (Path(directory) / 'index.html').read_text()
         assert 'href="https://myon-bioinformatics.github.io/tools/#mcp"' in html
-        assert 'rel="icon" type="image/png" href="execution/assets/mcp-toolcall-lab-favicon-artwork.png"' in html
+        assert 'rel="icon" type="image/png" href="execution/assets/makimono-favicon-artwork.png"' in html
         assert 'rel="apple-touch-icon"' in html
-        assert 'src="execution/assets/mcp-toolcall-lab-logo.png"' in html
+        assert 'src="execution/assets/makimono-logo.png"' in html
         js = html.split('<script>')[1].split('</script>')[0]
         node = ("let result; const location = {search: process.argv[1], hash: process.argv[2], "
                 "replace: url => {result = url}};" + js + ";process.stdout.write(result)")
@@ -1057,7 +1057,7 @@ def test_portfolio_redirect_preserves_hash_routes_and_public_export():
     # the tools are the portfolio's 🔌 MCP 実験室, built from main there; `build` runs the portfolio's commands here.
     pages = (ROOT / '.github/workflows/pages.yml').read_text()
     assert 'guide_page: docs/guide.page.json' in pages and 'guide_dir' not in pages and 'write_portfolio_redirect' not in pages
-    assert 'uv run --locked --only-group pages python -m mcp_toolcall_lab.stub_front pages --out site/tools' in pages and 'docker' not in pages.lower()
+    assert 'uv run --locked --only-group pages python -m makimono.stub_front pages --out site/tools' in pages and 'docker' not in pages.lower()
     assert 'stub-pages-observations' in workflow
     assert '            _site/' in workflow
     assert 'scripts/stub_pages_smoke.py' in workflow
@@ -1086,7 +1086,7 @@ def test_exact_heading_wins_over_mcp_keyword() -> None:
 
 def test_heading_select_is_on_the_composer_page() -> None:
     sections = load_corpus(DEFAULT_CORPUS)
-    from mcp_toolcall_lab.stub_front import _page
+    from makimono.stub_front import _page
 
     html = _page("chat_" + "c" * 24, [], sections=sections)
     assert 'data-testid="heading-select"' in html
@@ -1105,7 +1105,7 @@ def test_sentence_with_exampleville_takes_mcp_path() -> None:
 
 def test_reply_heading_and_mcp_inprocess(tmp_path: Path, monkeypatch) -> None:
     log = tmp_path / "mcp.jsonl"
-    monkeypatch.setenv("MCP_TOOLCALL_LOG", str(log))
+    monkeypatch.setenv("MAKIMONO_LOG", str(log))
     heading = reply("# Find municipalities", chat_id="chat_" + "a" * 24)
     assert heading.case == CASE_HEADING_HIT
     assert heading.chat_id.startswith("chat_")
@@ -1124,7 +1124,7 @@ def test_reply_heading_and_mcp_inprocess(tmp_path: Path, monkeypatch) -> None:
 
 
 def test_jsonrpc_error_is_not_classified_empty(monkeypatch) -> None:
-    from mcp_toolcall_lab import stub_front
+    from makimono import stub_front
 
     class _Fake:
         def initialize(self) -> None:
@@ -1150,7 +1150,7 @@ def test_jsonrpc_error_is_not_classified_empty(monkeypatch) -> None:
 
 
 def test_stub_front_lists_tools_before_call(monkeypatch) -> None:
-    from mcp_toolcall_lab import stub_front
+    from makimono import stub_front
 
     seen: list[str] = []
 
@@ -1196,7 +1196,7 @@ def test_mcp_empty_case() -> None:
 
 def test_cli_turn_one_liner() -> None:
     proc = run_command(
-        Command([sys.executable, "-m", "mcp_toolcall_lab.stub_front", "turn", "--heading", "Exampleville", "--chat-id", "chat_" + "b" * 24]),
+        Command([sys.executable, "-m", "makimono.stub_front", "turn", "--heading", "Exampleville", "--chat-id", "chat_" + "b" * 24]),
         cwd=ROOT,
     )
     assert proc.returncode == 0, proc.stderr
@@ -1304,7 +1304,7 @@ def test_catalog_and_describe_are_json() -> None:
 
 def test_frontends_module_one_liner() -> None:
     proc = run_command(
-        Command([sys.executable, "-m", "mcp_toolcall_lab.frontends", "openwebui"]),
+        Command([sys.executable, "-m", "makimono.frontends", "openwebui"]),
         cwd=ROOT,
     )
     assert proc.returncode == 0, proc.stderr
@@ -1315,7 +1315,7 @@ def test_frontends_module_one_liner() -> None:
 
 def test_chat_ui_describe_one_liner() -> None:
     proc = run_command(
-        Command([sys.executable, "-m", "mcp_toolcall_lab.chat_ui", "describe"]),
+        Command([sys.executable, "-m", "makimono.chat_ui", "describe"]),
         cwd=ROOT,
     )
     assert proc.returncode == 0, proc.stderr
@@ -1387,7 +1387,7 @@ EXAMPLE = ROOT / "examples" / "librechat.mcp.example.yaml"
 def test_librechat_example_yaml_exists_and_targets_streamable_http() -> None:
     text = EXAMPLE.read_text(encoding="utf-8")
     assert "mcpServers:" in text
-    assert "mcp-toolcall-lab:" in text
+    assert "makimono:" in text
     assert "type: streamable-http" in text
     assert "url: http://127.0.0.1:8000/mcp" in text
     assert "requiresOAuth: false" in text
@@ -1395,7 +1395,7 @@ def test_librechat_example_yaml_exists_and_targets_streamable_http() -> None:
     # stdio-only knobs must not sneak into the HTTP example
     assert "command:" not in text
     assert "args:" not in text
-    assert "python -m mcp_toolcall_lab" in text
+    assert "python -m makimono" in text
 
 
 def test_librechat_smoke_compose_uses_shared_docker_network() -> None:
@@ -1403,7 +1403,7 @@ def test_librechat_smoke_compose_uses_shared_docker_network() -> None:
         encoding="utf-8"
     )
     yaml = (ROOT / "docker" / "librechat-smoke" / "librechat.yaml").read_text(encoding="utf-8")
-    assert "name: mcp-toolcall-lab" in compose
+    assert "name: makimono" in compose
     assert "mcp-mock:" in compose
     assert "openai-mock:" in compose
     assert "url: http://mcp-mock:8000/mcp" in yaml
@@ -1411,18 +1411,18 @@ def test_librechat_smoke_compose_uses_shared_docker_network() -> None:
     assert "host.docker.internal" not in yaml
     dockerfile = (ROOT / "docker" / "Dockerfile.mcp").read_text(encoding="utf-8")
     assert "dockerfile: docker/Dockerfile.mcp" in compose
-    assert 'CMD ["python", "-m", "mcp_toolcall_lab"]' in dockerfile
+    assert 'CMD ["python", "-m", "makimono"]' in dockerfile
     openai_df = (ROOT / "docker" / "librechat-smoke" / "Dockerfile.openai").read_text(
         encoding="utf-8"
     )
-    assert "src/mcp_toolcall_lab/mock/common.py" in openai_df
+    assert "src/makimono/mock/common.py" in openai_df
     assert "openai_toolcall_mock.py" in openai_df
     assert "server.py" not in openai_df
 
 
 def test_librechat_docs_and_prompt_are_present() -> None:
     notes = (ROOT / "docs" / "librechat-mcp-notes.md").read_text(encoding="utf-8")
-    assert "python -m mcp_toolcall_lab" in notes
+    assert "python -m makimono" in notes
     assert "http://mcp-mock:8000/mcp" in notes
     prompt = (ROOT / "system_prompts" / "strict_tool_selection_librechat.md").read_text(
         encoding="utf-8"
@@ -1437,7 +1437,7 @@ def test_librechat_smoke_workflow_tracks_the_shared_mock() -> None:
     )
     assert "docker/Dockerfile.mcp" in workflow
     assert "scripts/ci_checks.py docker-logs" in workflow
-    assert "mcp_toolcall_lab.docker_logs" in (ROOT / "scripts" / "ci_checks.py").read_text(encoding="utf-8")
+    assert "makimono.docker_logs" in (ROOT / "scripts" / "ci_checks.py").read_text(encoding="utf-8")
     assert "pytest -q" in workflow
 
 
@@ -1495,8 +1495,8 @@ def test_parse_sections_inclusive_nested_bleach_shape_vendored() -> None:
 
 
 def test_missing_markdown_cannot_select_an_alternate_parser_or_renderer(monkeypatch, tmp_path) -> None:
-    import mcp_toolcall_lab.markdown_lib as markdown_lib
-    import mcp_toolcall_lab.stub_front as stub_front
+    import makimono.markdown_lib as markdown_lib
+    import makimono.stub_front as stub_front
 
     monkeypatch.setattr(markdown_lib, "REPO_ROOT", tmp_path)
     with pytest.raises(FileNotFoundError, match="vendor/markdown.py"):

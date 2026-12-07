@@ -10,7 +10,7 @@ import {
 } from "./wikipedia.ts";
 
 export const PROTOCOL_VERSION = "2025-06-18";
-export const SERVER_NAME = "mcp-toolcall-lab-wikipedia";
+export const SERVER_NAME = "makimono-wikipedia";
 export const SERVER_VERSION = "0.1.0";
 export const MCP_PATH = "/mcp";
 

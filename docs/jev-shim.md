@@ -158,7 +158,7 @@ call that was wrong) — schema validity and calibration are different axes.
 ## What's actually been verified
 
 - `jev_shim.py`'s validators and all 5 fixtures: verified by running
-  `python -m mcp_toolcall_lab.jev_shim replay` — all 5 pass against the
+  `python -m makimono.jev_shim replay` — all 5 pass against the
   corrected shapes.
 - `jev_typesafe.py`'s request building and response parsing: verified with
   injected fake `post` functions (`tests/test_jev.py`) — proves the
@@ -176,7 +176,7 @@ call that was wrong) — schema validity and calibration are different axes.
 ## Usage
 
 ```bash
-python -m mcp_toolcall_lab.jev_shim replay --out test-results/jev-shim.jsonl
+python -m makimono.jev_shim replay --out test-results/jev-shim.jsonl
 ```
 
 Fixtures live in `fixtures/jev_shim/*.json`. Each has an `id`, `kind`,
@@ -186,7 +186,7 @@ Fixtures live in `fixtures/jev_shim/*.json`. Each has an `id`, `kind`,
 fields (same convention as `prompt_experiment.py`'s fixtures).
 
 ```python
-from mcp_toolcall_lab.jev_typesafe import TypeSafeClient, noul_question
+from makimono.jev_typesafe import TypeSafeClient, noul_question
 
 client = TypeSafeClient()  # reads TYPESAFE_API_KEY from the environment
 answers = client.system_one("some state", {"is_ready": noul_question()})

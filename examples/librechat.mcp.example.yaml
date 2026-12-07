@@ -1,15 +1,15 @@
-# Example fragment for LibreChat → mcp-toolcall-lab mock.
+# Example fragment for LibreChat → makimono mock.
 #
 # Merge the `mcpServers` map into your real librechat.yaml (keep your version / other keys).
 # Docs: https://www.librechat.ai/docs/configuration/librechat_yaml/object_structure/mcp_servers
 #
 # Start the mock first (shared generated server):
-#   MCP_HOST=0.0.0.0 python -m mcp_toolcall_lab
+#   MCP_HOST=0.0.0.0 python -m makimono
 #
 # Then point `url` at wherever LibreChat can reach that process (see docs/librechat-mcp-notes.md).
 
 mcpServers:
-  mcp-toolcall-lab:
+  makimono:
     type: streamable-http
     # Same host as LibreChat:
     url: http://127.0.0.1:8000/mcp

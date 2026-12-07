@@ -1,8 +1,8 @@
 # One snapshot, repeated extraction experiment
 
-Tracking: https://github.com/myon-bioinformatics/mcp-toolcall-lab/issues/107
+Tracking: https://github.com/myon-bioinformatics/MAKIMONO/issues/107
 
-Historical initial experiment; use the canonical `mcp_toolcall_lab.source_access`
+Historical initial experiment; use the canonical `makimono.source_access`
 CLI for saved HTML. See `docs/source-access.md` for the current profiles and
 multi-article contract.
 
@@ -13,13 +13,13 @@ attributes and stylesheet references. It does not fetch links/assets or execute
 scripts. Multiple articles and malformed HTML need a provider-specific contract.
 
 ```sh
-PYTHONPATH=src python -m mcp_toolcall_lab.source_access snapshot.html --html-url https://example.test/page
+PYTHONPATH=src python -m makimono.source_access snapshot.html --html-url https://example.test/page
 uv run pytest tests/test_source_access.py -q
 ```
 
 ## Measured public GitHub HTML
 
-One terminal curl GET of https://github.com/myon-bioinformatics/mcp-toolcall-lab
+One terminal curl GET of https://github.com/myon-bioinformatics/MAKIMONO
 returned HTTP 200, 452069 bytes on 2026-10-08. No retries or redirects were enabled.
 SHA-256: a5ef1703f78e13a7a1fcd77c52d399ff7b14c82276b492bbe1840d2fa16031a9.
 The raw response is retained in local scratch for this experiment, not committed:
