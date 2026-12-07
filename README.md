@@ -2,16 +2,21 @@
   <img src="https://myon-bioinformatics.github.io/mcp-toolcall-lab/icon.png" alt="mcp-toolcall-lab logo: a robot and MCP flask, with the tagline Explore · Test · Trust" width="280">
 </p>
 
-# mcp-toolcall-lab
+# MAKIMONO (巻物)
 
-**Working name: Tool Workbench — reusable tools assembled from their canonical providers.**
+**Summon the tools you need — reusable tools assembled from their canonical providers.**
+
+MAKIMONO is named after the summoning scrolls in NARUTO: call the needed
+capability when it is needed, rather than owning or reimplementing every tool.
+MCP is one possible connection, not the scope of the project.
 
 This repository began with LLM-to-MCP tool discovery and invocation tests.
 Its working scope now also includes useful tools that otherwise live only in
 the Portfolio: ordinary callable modules with explicit inputs and results,
-usable without that site's routes, profile or page layout. The repository and
-Python package names remain `mcp-toolcall-lab` / `mcp_toolcall_lab` while that
-scope is established through actual consumers.
+usable without that site's routes, profile or page layout. MAKIMONO is the
+project's chosen name, replacing the working label Tool Workbench. The GitHub
+repository and Python package identifiers are still `mcp-toolcall-lab` /
+`mcp_toolcall_lab`; this documentation change does not rename them.
 
 The first extracted tool is the [wave workbench](docs/wave-tool.md): SSIS owns
 sampling, DRAgoWing owns figures, and PSWB owns the browser controls. This
@@ -25,6 +30,33 @@ decision. API information belongs with the ontology providers, reusable assets
 and byte storage with CCCC, and browser operation/test primitives with BTK.
 Site-specific content and navigation stay with the site. A direct provider
 call does not need a new wrapper, registry, adapter generator or runtime.
+
+### Tool assembly and generated browser modules
+
+MAKIMONO may provide reusable build-time entry-module composition (`.mjs`) when
+multiple consumers would otherwise maintain the same connection logic. The
+module is a way to summon an existing capability, not another implementation of
+it. Use browser-native APIs first and the original provider's exports next.
+Use existing build tools for dependency resolution and bundling. A single
+consumer's small, specific initializer stays with that consumer until reuse
+justifies moving it.
+
+| Responsibility | Canonical owner |
+| --- | --- |
+| Tool behavior, algorithms, and original exports | Original provider, including external projects |
+| Reusable tool composition, entry-module source generation when needed | MAKIMONO |
+| Asset acquisition and pinned source identity | Existing QueRyu, js-adopt and vendor/gh_identity mechanisms |
+| Retained bytes, archive selection, restoration and byte verification | CaChereCyCle (CCCC) |
+| Generic HTML, CSS, local module links and browser UI bindings | PySaiyanWeBoo |
+| Browser operations and runtime evidence | BrowserTestKit |
+| Tool placement, presets and final publication | Consuming application |
+
+Use existing dependency locks and asset receipts; do not introduce a second
+catalog, package resolver, cache, renderer, player or universal runtime.
+Generated modules and related assets can be emitted at build time and restored
+from a verified cache when the existing contract permits it. The declared
+source/build inputs and the expected output bytes are distinct evidence. No
+new generator or synchronization system is implemented by this naming change.
 
 The experiments below describe existing capabilities and their limits; their
 presence does not make this repository the canonical owner of every operation.
