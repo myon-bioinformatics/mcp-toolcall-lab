@@ -2,7 +2,7 @@
 from pathlib import Path
 
 _PACKAGE = Path(__file__).resolve().parent
-_CHECKOUT = (_PACKAGE.parent / "vendor.lock.json").is_file()
+_CHECKOUT = (_PACKAGE.parent / "vendor" / "cli_args.py").is_file()
 REPO_ROOT = _PACKAGE.parent if _CHECKOUT else _PACKAGE
 
 def load_cli_args():

@@ -18,7 +18,7 @@ room uses the caller's `workerClient` binding, without importing a UI package
 or keeping a second implementation of the transport.
 
 ```python
-from makimonolib.browser_entry import entry_module
+from makimono import entry_module
 from makimonolib.pyodide import python_room_source
 
 source = entry_module(
@@ -71,7 +71,7 @@ generated module below. The asset is supplied by the caller; the helper
 does not build, acquire or run it.
 
 ```python
-from makimonolib.browser_entry import await_, entry_module, js
+from makimono import await_, entry_module, js
 
 root = js.document.getElementById("chart")
 traces = [{"type": "bar", "y": [3, 5, 8]}]
@@ -105,7 +105,7 @@ the declared modules. This is native ESM, not tree-shaking of served files.
 No registry, additional package, or per-library runtime wrapper is required.
 
 ```python
-from makimonolib.browser_entry import await_, entry_module, js, new
+from makimono import await_, entry_module, js, new
 
 source = entry_module(
     {"./exceljs.mjs": ("Workbook",),
@@ -162,7 +162,7 @@ code-generation path.
 ### Python-style symbolic calls
 
 ```python
-from makimonolib.browser_entry import await_, entry_module, js
+from makimono import await_, entry_module, js
 
 source = entry_module(
     {"./plotly.min.mjs": ("newPlot",)},
@@ -253,7 +253,7 @@ existing pinned esbuild. It emits `plotly.min.mjs`, `plotly.LICENSE.txt`
 and `plotly.build.json`. Python does not need Node to construct an entry:
 
 ```python
-from makimonolib.browser_entry import await_, entry_module, js
+from makimono import await_, entry_module, js
 
 figure = {"data": [{"type": "scatter", "x": [1, 2], "y": [3, 5]}],
           "layout": {"title": {"text": "測定値"}}}

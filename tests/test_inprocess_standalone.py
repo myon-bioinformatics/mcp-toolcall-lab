@@ -30,7 +30,7 @@ assert route['fallback_reason'] == 'no_backend' and route['offered'] == ['echo']
 assert session.call('echo', {'value': 3})['result'] == '3'
 assert session.call('echo', {'value': True})['ok'] is False
 assert seen == [('echo', {'value': 3})]
-assert not any(n == 'makimono' or n.startswith('makimono.') for n in sys.modules)
+assert not any(n in ('makimono', 'makimonolib') or n.startswith('makimonolib.') for n in sys.modules)
 print(json.dumps(session.summary()))
 '''
         with tempfile.TemporaryDirectory() as isolated:

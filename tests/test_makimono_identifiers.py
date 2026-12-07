@@ -24,7 +24,7 @@ def test_project_and_console_scripts_use_the_makimono_names():
     assert PYPROJECT["tool"]["hatch"]["build"]["targets"]["wheel"]["packages"] == ["makimonolib"]
     for target in scripts.values():
         module, _, function = target.partition(":")
-        assert module.startswith("makimono.")
+        assert module.startswith("makimonolib.")
         assert callable(getattr(importlib.import_module(module), function))
 
 
@@ -47,8 +47,14 @@ assert entry_module is implementation
 assert entry_module('./provider.mjs', '').startswith('const load = ')
 assert not hasattr(makimono, '__path__')
 assert 'makimonolib.server' not in sys.modules
+try:
+    import makimono.browser_entry
+except ModuleNotFoundError:
+    pass
+else:
+    raise AssertionError('retired package import succeeded')
 print(json.dumps(sorted(name for name in sys.modules
-                        if name == 'makimono' or name.startswith('makimonolib')))))
+                        if name == 'makimono' or name.startswith('makimonolib'))))
 """
     cli = load_cli_args()
     result = cli.run_command(cli.Command([sys.executable, "-I", "-S", "-c", script,
@@ -135,3 +141,15 @@ def test_public_resolver_smoke_compiles_the_renamed_resolver(monkeypatch):
 def test_the_screenshot_script_reads_the_live_switch_from_makimono_live_wikipedia():
     screenshot = _load_script("wikipedia_article_screenshot")
     assert screenshot.LIVE_ENV == "MAKIMONO_LIVE_WIKIPEDIA"
+
+
+def test_public_esm_api_is_the_owning_function():
+    import makimono
+    from makimonolib.esm import call_node, NodeArgumentError
+    from makimonolib.model_prepare import prepare_model_file
+    from makimonolib.pyodide import python_room_source
+    assert makimono.call_node is call_node
+    assert makimono.NodeArgumentError is NodeArgumentError
+    assert makimono.prepare_model_file is prepare_model_file
+    assert makimono.python_room_source is python_room_source
+    assert {'call_node', 'entry_module', 'prepare_model_file', 'python_room_source'} <= set(makimono.__all__)
