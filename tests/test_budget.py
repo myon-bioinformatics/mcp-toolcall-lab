@@ -6,7 +6,9 @@ import hashlib
 import importlib.util
 import io
 import json
+import os
 import re
+import subprocess
 import sys
 from copy import deepcopy
 from pathlib import Path
@@ -27,6 +29,47 @@ spec = importlib.util.spec_from_file_location('budget_compare', ROOT / 'scripts/
 compare = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(compare)
 CASE = json.loads((ROOT / 'fixtures/budget_compression/cases.json').read_text())[0]
+
+
+def _commit_tree(repo, files):
+    for name, text in files.items():
+        path = repo / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(text)
+    env = {**os.environ, 'GIT_AUTHOR_NAME': 't', 'GIT_AUTHOR_EMAIL': 't@example.test',
+           'GIT_COMMITTER_NAME': 't', 'GIT_COMMITTER_EMAIL': 't@example.test'}
+    subprocess.run(['git', 'init', '-q'], cwd=repo, check=True, env=env)
+    subprocess.run(['git', 'add', '-A'], cwd=repo, check=True, env=env)
+    subprocess.run(['git', 'commit', '-q', '-m', 'x'], cwd=repo, check=True, env=env)
+    return subprocess.check_output(['git', 'rev-parse', 'HEAD'], cwd=repo, text=True).strip()
+
+
+@pytest.mark.parametrize('package', ['makimono', 'an_earlier_package_name'])
+def test_baseline_source_is_found_under_whatever_package_name_it_had(tmp_path, monkeypatch, package):
+    commit = _commit_tree(tmp_path, {f'src/{package}/budget_compression.py': f'MARK = {package!r}\n',
+                                     f'src/{package}/other.py': 'x = 1\n'})
+    monkeypatch.chdir(tmp_path)
+    assert compare.baseline_module_source(commit) == f'MARK = {package!r}\n'.encode()
+
+
+def test_baseline_ignores_lookalike_files_outside_the_source_package(tmp_path, monkeypatch):
+    commit = _commit_tree(tmp_path, {'src/pkg/budget_compression.py': 'MARK = 1\n',
+                                     'src/pkg/old_budget_compression.py': 'x = 1\n',
+                                     'docs/pkg/budget_compression.py': 'y = 1\n'})
+    monkeypatch.chdir(tmp_path)
+    assert compare.baseline_module_source(commit) == b'MARK = 1\n'
+
+
+@pytest.mark.parametrize('files', [
+    {'src/pkg/other.py': 'x = 1\n'},
+    {'src/a/budget_compression.py': 'a = 1\n', 'src/b/budget_compression.py': 'b = 1\n'},
+    {'src/pkg/sub/budget_compression.py': 'a = 1\n', 'budget_compression.py': 'b = 1\n'},
+])
+def test_baseline_without_exactly_one_budget_module_is_rejected(tmp_path, monkeypatch, files):
+    commit = _commit_tree(tmp_path, files)
+    monkeypatch.chdir(tmp_path)
+    with pytest.raises(SystemExit, match='exactly one'):
+        compare.baseline_module_source(commit)
 
 
 def run_budget_completion(response):
@@ -780,3 +823,18 @@ def test_matrix_setup_precedes_bare_python_and_keeps_exact_pins_and_reports():
     reports = workflows["ci.yml"]["jobs"]["failure-identity"]["with"]["expected-reports"]
     for row in job["strategy"]["matrix"]["include"]:
         assert f"junit-python-{row['python-version']}-node-{row['node-version']}/pytest.xml" in reports
+
+
+def test_paired_comparison_main_reads_the_baseline_and_writes_a_report(tmp_path, monkeypatch, capsys):
+    monkeypatch.chdir(ROOT)
+    monkeypatch.setattr(compare.new, '_post', lambda *_: {'choices': [{'finish_reason': 'stop', 'message': {'content': 'x'}}]})
+    monkeypatch.setattr(compare.new, 'count_payload_tokens', lambda base, text: 1)
+    head = subprocess.check_output(['git', 'rev-parse', 'HEAD'], cwd=ROOT, text=True).strip()
+    output = tmp_path / 'report.json'
+    compare.main(['--base-url', 'http://offline.test/', '--baseline', head, '--output', str(output)])
+    report = json.loads(output.read_text())
+    cases = json.loads((ROOT / 'fixtures/budget_compression/cases.json').read_text())
+    assert report['baseline_commit'] == head
+    assert [row['case_id'] for row in report['cases']] == [case['id'] for case in cases]
+    assert set(report['overhead']) == {'before', 'after'}
+    assert capsys.readouterr().out.count('\n') == len(cases)

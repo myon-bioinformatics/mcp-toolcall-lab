@@ -42,13 +42,27 @@ def evaluate_with_completion(mod, case, *, count, post, base):
     return result
 
 
+def baseline_module_source(commit):
+    """Read budget_compression.py from ``commit`` wherever its package directory was then named.
+
+    A baseline may predate a package rename, so the path is found in the commit's tree
+    instead of being built from the current package name.
+    """
+    names = subprocess.check_output(['git', 'ls-tree', '-r', '--name-only', commit, '--', 'src'], text=True).splitlines()
+    found = [name for name in names if name.count('/') == 2 and name.endswith('/budget_compression.py')]
+    if len(found) != 1:
+        raise SystemExit(f'baseline {commit} must contain exactly one src/<package>/budget_compression.py, found {found}')
+    [path] = found
+    return subprocess.check_output(['git', 'show', commit + ':' + path])
+
+
 def main(argv=None):
     p = argparse.ArgumentParser(__doc__)
     p.add_argument('--base-url', required=True)
     p.add_argument('--baseline', required=True, help='immutable git commit')
     p.add_argument('--output', type=Path, required=True)
     args = p.parse_args(argv)
-    code = subprocess.check_output(['git', 'show', args.baseline + ':src/makimono/budget_compression.py'])
+    code = baseline_module_source(args.baseline)
     with tempfile.TemporaryDirectory() as tmp:
         path = Path(tmp) / 'old.py'; path.write_bytes(code)
         spec = importlib.util.spec_from_file_location('makimono._baseline', path)
