@@ -31,11 +31,11 @@
     {
       "repository": "myon-bioinformatics/markdown",
       "ref": "main",
-      "commit": "1836ca70631278bb2478dac4b6e2ee2d0d34c959",
+      "commit": "ba15abf86a0f5058085871ec896f91a1eb07c287",
       "source": "markdown.py",
       "destination": "vendor/markdown.py",
-      "blob_sha": "103dc6705e94faa2db73f5e4febdfd70de126330",
-      "sha256": "62fe19b959a744321f4e457a00e03e859573b63d6f774aaf36af340ecc65349e"
+      "blob_sha": "cfd371490ff0a4c806ff83734fd0e94a012a7f90",
+      "sha256": "77e0a89a8de414635c30d1eb25388181608739ced10b085fcdf01c6231a1d2b9"
     },
     {
       "repository": "myon-bioinformatics/ascii_artist",
@@ -49,7 +49,7 @@
     {
       "repository": "myon-bioinformatics/markdown",
       "ref": "main",
-      "commit": "1836ca70631278bb2478dac4b6e2ee2d0d34c959",
+      "commit": "ba15abf86a0f5058085871ec896f91a1eb07c287",
       "source": "LICENSE",
       "destination": "vendor/markdown-LICENSE",
       "blob_sha": "4ec4989b801bf1a3df6184d21f79e6e7ed5931f6",
@@ -124,6 +124,24 @@
       "commit": "bb4a83390a0dfe0d27ea603b92e65839ec180d0e",
       "source": "LICENSE",
       "destination": "src/makimono/_llama_tokenizer-LICENSE",
+      "blob_sha": "4ec4989b801bf1a3df6184d21f79e6e7ed5931f6",
+      "sha256": "15f66204c4a6a1ce0c94f0ed4319ff9400f872e85fd32c95f21695c2f231af59"
+    },
+    {
+      "repository": "myon-bioinformatics/CaChereCyCle",
+      "ref": "main",
+      "commit": "d85f0d804ece05ddd11b210f823ec1430b510570",
+      "source": "cacherecycle.py",
+      "destination": "src/makimono/_cacherecycle.py",
+      "blob_sha": "6374445420d2d2a02788cfaefa50abb131ece200",
+      "sha256": "eb739838a44ed6910c31165cb2308bbcef674ddd1805c49a694c28f3386dd9dd"
+    },
+    {
+      "repository": "myon-bioinformatics/CaChereCyCle",
+      "ref": "main",
+      "commit": "d85f0d804ece05ddd11b210f823ec1430b510570",
+      "source": "LICENSE",
+      "destination": "src/makimono/_cacherecycle-LICENSE",
       "blob_sha": "4ec4989b801bf1a3df6184d21f79e6e7ed5931f6",
       "sha256": "15f66204c4a6a1ce0c94f0ed4319ff9400f872e85fd32c95f21695c2f231af59"
     }

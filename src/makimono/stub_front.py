@@ -471,38 +471,6 @@ def pages_summary(
 PAGES_OUTPUT_NAME = "_site"
 
 
-def _git_output(args: list[str]) -> str | None:
-    """Run a git command in the repo root. None if git is missing or the command fails."""
-    try:
-        result = subprocess.run(
-            ["git", *args],
-            capture_output=True,
-            text=True,
-            timeout=10,
-            cwd=REPO_ROOT,
-        )
-    except (OSError, subprocess.TimeoutExpired):
-        return None
-    if result.returncode != 0:
-        return None
-    value = result.stdout.strip()
-    return value or None
-
-
-def _porcelain_relpath(line: str) -> str | None:
-    """Return the worktree-relative path from one ``git status --porcelain`` line."""
-    if len(line) < 4:
-        return None
-    rest = line[3:]
-    if " -> " in rest:
-        rest = rest.split(" -> ", 1)[1]
-    rest = rest.strip()
-    if len(rest) >= 2 and rest[0] == rest[-1] == '"':
-        rest = rest[1:-1]
-    rest = rest.replace("\\", "/").rstrip("/")
-    return rest or None
-
-
 def _ignore_roots(ignore_paths: Sequence[Path | str] = ()) -> list[Path]:
     roots = [REPO_ROOT / PAGES_OUTPUT_NAME]
     for path in ignore_paths:
@@ -537,19 +505,13 @@ def _relpath_is_ignored(rel: str, roots: Sequence[Path]) -> bool:
     return False
 
 
-def _status_is_dirty(status: str | None, ignore_paths: Sequence[Path | str] = ()) -> bool:
-    """True when porcelain reports a change outside ``_site/`` and ``ignore_paths``."""
-    if not status:
-        return False
+def _status_is_dirty(status: Mapping[str, Any], ignore_paths: Sequence[Path | str] = ()) -> bool | None:
+    """gh_identity status records outside ``_site/`` and ``ignore_paths``; None when truncated."""
+    if status["truncated"]:
+        return None
     roots = _ignore_roots(ignore_paths)
-    for line in status.splitlines():
-        rel = _porcelain_relpath(line)
-        if rel is None:
-            continue
-        if _relpath_is_ignored(rel, roots):
-            continue
-        return True
-    return False
+    return any(not (record["path"] and _relpath_is_ignored(record["path"].rstrip("/"), roots))
+               for record in status["records"])
 
 
 def collect_revision(
@@ -568,13 +530,16 @@ def collect_revision(
     - ``sha`` / ``shortSha`` (8), ``committedAt``, and ``subject``: the
       same checkout ``HEAD``. ``GITHUB_SHA`` is deliberately ignored so commit
       identity cannot mix an Actions-reported SHA with local HEAD metadata.
-    - ``ref``: ``GITHUB_HEAD_REF``, then ``GITHUB_REF_NAME``, then
-      ``git branch --show-current``.
-    - ``dirty``: git porcelain.
-      ``dirty`` ignores the default ``_site/`` tree and ``ignore_paths`` so the
-      generated Pages output cannot mark a clean source tree dirty.
+    - ``ref``: ``GITHUB_HEAD_REF``, then ``GITHUB_REF_NAME``, then the
+      checked-out branch.
+    - ``dirty``: gh_identity's porcelain-v2 status (null when unobservable, never
+      falsely clean). It ignores the default ``_site/`` tree and ``ignore_paths`` so
+      the generated Pages output cannot mark a clean source tree dirty.
     - ``commitUrl``: ``{server}/{repo}/commit/{sha}`` when sha and
       ``GITHUB_REPOSITORY`` are known (``GITHUB_SERVER_URL`` or https://github.com).
+
+    Checkout identity and status come from the locked gh_identity
+    (``checkout_head`` / ``git_status``), not from local git calls.
     """
     import makimono as lab
 
@@ -586,21 +551,20 @@ def collect_revision(
 
     # Commit identity is always one checkout HEAD. GitHub Actions refs are
     # presentation context only; GITHUB_SHA must not create mixed identity.
-    sha = _git_output(["rev-parse", "HEAD"])
-    if sha:
-        short_sha = sha[:8]
-    else:
-        short_sha = _git_output(["rev-parse", "--short=8", "HEAD"])
-
-    ref = (
-        _env("GITHUB_HEAD_REF")
-        or _env("GITHUB_REF_NAME")
-        or _git_output(["branch", "--show-current"])
-    )
-    committed_at = _git_output(["show", "-s", "--format=%cI", "HEAD"])
-    subject = _git_output(["show", "-s", "--format=%s", "HEAD"])
-    status = _git_output(["status", "--porcelain"])
-    dirty = _status_is_dirty(status, ignore_paths)
+    gh = diagnostics._load_gh_identity()
+    try:
+        head = gh.checkout_head(REPO_ROOT)
+    except (gh.GitInspectionError, OSError, subprocess.SubprocessError, ValueError):
+        head = {}
+    sha = head.get("sha")
+    short_sha = sha[:8] if sha else None
+    ref = _env("GITHUB_HEAD_REF") or _env("GITHUB_REF_NAME") or head.get("branch")
+    committed_at = head.get("timestamp")
+    subject = head.get("subject")
+    try:
+        dirty = _status_is_dirty(gh.git_status(REPO_ROOT), ignore_paths)
+    except (gh.GitInspectionError, OSError, subprocess.SubprocessError, ValueError):
+        dirty = None
 
     repo = _env("GITHUB_REPOSITORY")
     server = (_env("GITHUB_SERVER_URL") or "https://github.com").rstrip("/")

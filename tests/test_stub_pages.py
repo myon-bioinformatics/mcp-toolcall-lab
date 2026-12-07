@@ -85,6 +85,26 @@ assert Path(load_cli_args().__file__).resolve() == root / "cli_args.py"
 assert markdown_lib.load_markdown() is markdown_lib.load_markdown()
 assert markdown_lib.assert_markdown_provenance() == json.loads(sys.argv[2])
 assert markdown_lib.parse_sections("# Title\\nbody\\n")[0].body == "body"
+md = markdown_lib.load_markdown()
+assert callable(md.toon_fence_renderer)
+assert not (root / "rich_markdown.py").exists()
+source = '<section class="ui-card" markdown="1">\\n' + md.section("Installed card", [
+    md.table(["Item", "Count"], [["Example", 2]]),
+    md.code_block("a/b", "custom-math"),
+    md.details("Notes", "Built by Markdown.py"),
+], level=3) + '\\n</section>\\n'
+native = '<math><mi>&lt;script&gt; &amp; value</mi></math>'
+calls = []
+def equation(body):
+    calls.append(body)
+    return native
+fragment = md.markdown_to_html(source, raw_html=True,
+                               fence_renderers={"custom-math": equation})
+assert calls == ["a/b"]
+assert '<section class="ui-card">' in fragment and '<h3>Installed card</h3>' in fragment
+assert '<td>Example</td>' in fragment and '<summary>Notes</summary>' in fragment
+assert native in fragment and '&amp;lt;script' not in fragment
+assert 'markdown="1"' not in fragment and '<script>' not in fragment
 """
     result = run_command(Command([sys.executable, "-I", "-S", "-c", code, str(tmp_path),
                                   json.dumps(assert_markdown_provenance())]), cwd=tmp_path)
@@ -743,34 +763,33 @@ def test_write_pages_shows_version_only_when_present(tmp_path: Path) -> None:
     assert "Commit abcdef12" in html
 
 
-def _stub_git_status(monkeypatch, porcelain: str) -> None:
-    def fake_git(args: list[str]) -> str | None:
-        table = {
-            ("rev-parse", "HEAD"): "deadbeefcafebabe000000000000000000000000",
-            ("rev-parse", "--short=8", "HEAD"): "deadbeef",
-            ("branch", "--show-current"): "main",
-            ("show", "-s", "--format=%cI", "HEAD"): "2026-09-19T12:00:00+00:00",
-            ("show", "-s", "--format=%s", "HEAD"): "subject",
-            ("status", "--porcelain"): porcelain,
-        }
-        return table.get(tuple(args))
+class _NoGit(Exception):
+    pass
 
-    monkeypatch.setattr("makimono.stub_front._git_output", fake_git)
+
+def _stub_identity(monkeypatch, *, paths=(), branch="main", subject="subject",
+                   committed="2026-09-19T12:00:00+00:00", available=True) -> None:
+    """Replace the locked gh_identity's checkout_head / git_status for this test."""
+    def checkout_head(root):
+        if not available:
+            raise _NoGit("git unavailable")
+        return {"sha": "deadbeefcafebabe000000000000000000000000", "branch": branch,
+                "detached": branch is None, "timestamp": committed, "subject": subject}
+
+    def git_status(root):
+        if not available:
+            raise _NoGit("git unavailable")
+        records = [{"kind": "?", "record": "? " + path, "path": path} for path in paths]
+        return {"clean": not records, "records": records, "truncated": False}
+
+    fake = type("FakeIdentity", (), {"GitInspectionError": _NoGit, "checkout_head": staticmethod(checkout_head),
+                                     "git_status": staticmethod(git_status)})
+    monkeypatch.setattr("makimono.stub_front.diagnostics._load_gh_identity", lambda: fake)
 
 
 def test_collect_revision_uses_checkout_head_with_actions_ref(monkeypatch) -> None:
-    def fake_git(args: list[str]) -> str | None:
-        table = {
-            ("rev-parse", "HEAD"): "deadbeefcafebabe000000000000000000000000",
-            ("rev-parse", "--short=8", "HEAD"): "deadbeef",
-            ("branch", "--show-current"): "local-branch",
-            ("show", "-s", "--format=%cI", "HEAD"): "2026-01-01T00:00:00+00:00",
-            ("show", "-s", "--format=%s", "HEAD"): "local subject",
-            ("status", "--porcelain"): " M stub_front.py",
-        }
-        return table.get(tuple(args))
-
-    monkeypatch.setattr("makimono.stub_front._git_output", fake_git)
+    _stub_identity(monkeypatch, paths=("stub_front.py",), branch="local-branch",
+                   subject="local subject", committed="2026-01-01T00:00:00+00:00")
     meta = collect_revision(
         {
             "GITHUB_SHA": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
@@ -794,19 +813,9 @@ def test_collect_revision_uses_checkout_head_with_actions_ref(monkeypatch) -> No
     assert set(meta) == set(BUILD_META_KEYS)
 
 
-def test_collect_revision_falls_back_to_git_when_actions_env_absent(monkeypatch) -> None:
-    def fake_git(args: list[str]) -> str | None:
-        table = {
-            ("rev-parse", "HEAD"): "deadbeefcafebabe000000000000000000000000",
-            ("rev-parse", "--short=8", "HEAD"): "deadbeef",
-            ("branch", "--show-current"): "cursor/pages-generation-wiki-induction",
-            ("show", "-s", "--format=%cI", "HEAD"): "2026-09-19T12:00:00+00:00",
-            ("show", "-s", "--format=%s", "HEAD"): "Add Pages revision identity",
-            ("status", "--porcelain"): "",
-        }
-        return table.get(tuple(args))
-
-    monkeypatch.setattr("makimono.stub_front._git_output", fake_git)
+def test_collect_revision_falls_back_to_the_branch_when_actions_env_absent(monkeypatch) -> None:
+    _stub_identity(monkeypatch, branch="cursor/pages-generation-wiki-induction",
+                   subject="Add Pages revision identity")
     meta = collect_revision({})
     assert meta["sha"] == "deadbeefcafebabe000000000000000000000000"
     assert meta["shortSha"] == "deadbeef"
@@ -817,8 +826,8 @@ def test_collect_revision_falls_back_to_git_when_actions_env_absent(monkeypatch)
     assert meta["version"] is None
 
 
-def test_collect_revision_git_unavailable(monkeypatch) -> None:
-    monkeypatch.setattr("makimono.stub_front._git_output", lambda args: None)
+def test_collect_revision_git_unavailable_is_unknown_not_clean(monkeypatch) -> None:
+    _stub_identity(monkeypatch, available=False)
     meta = collect_revision({})
     assert meta["sha"] is None
     assert meta["shortSha"] is None
@@ -826,39 +835,31 @@ def test_collect_revision_git_unavailable(monkeypatch) -> None:
     assert meta["committedAt"] is None
     assert meta["subject"] is None
     assert meta["commitUrl"] is None
-    assert meta["dirty"] is False
+    assert meta["dirty"] is None
     assert meta["version"] is None
 
 
 def test_collect_revision_reads_package_version_when_present(monkeypatch) -> None:
-    monkeypatch.setattr("makimono.stub_front._git_output", lambda args: None)
+    _stub_identity(monkeypatch, available=False)
     monkeypatch.setattr("makimono.__version__", "9.9.9", raising=False)
     meta = collect_revision({})
     assert meta["version"] == "9.9.9"
 
 
 def test_collect_revision_ignores_default_site_output(monkeypatch) -> None:
-    _stub_git_status(
-        monkeypatch,
-        "?? _site/index.html\n?? _site/build_meta.json\n?? _site/\n",
-    )
-    meta = collect_revision({})
-    assert meta["dirty"] is False
+    _stub_identity(monkeypatch, paths=("_site/index.html", "_site/build_meta.json"))
+    assert collect_revision({})["dirty"] is False
 
 
 def test_collect_revision_ignores_custom_out_dir(monkeypatch) -> None:
-    _stub_git_status(monkeypatch, "?? tmp-pages/index.html\n?? tmp-pages/summary.json\n")
+    _stub_identity(monkeypatch, paths=("tmp-pages/index.html", "tmp-pages/summary.json"))
     meta = collect_revision({}, ignore_paths=(Path("tmp-pages"),))
     assert meta["dirty"] is False
 
 
 def test_collect_revision_dirty_when_source_changes_alongside_site(monkeypatch) -> None:
-    _stub_git_status(
-        monkeypatch,
-        "?? _site/index.html\n M README.md\n",
-    )
-    meta = collect_revision({})
-    assert meta["dirty"] is True
+    _stub_identity(monkeypatch, paths=("_site/index.html", "README.md"))
+    assert collect_revision({})["dirty"] is True
 
 
 def test_write_pages_dirty_tracks_source_changes_across_rebuilds(tmp_path: Path, monkeypatch) -> None:

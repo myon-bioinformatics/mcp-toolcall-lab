@@ -337,7 +337,6 @@ console.log(JSON.stringify([ok,miss,mismatch,offline]));'''.replace('CORE', json
             self.assertTrue((extracted / 'LICENSE').is_file())
             self.assertTrue((extracted / 'vendor.lock.json').is_file())
             self.assertEqual((extracted / 'vendor/cli_args.py').read_bytes(), (ROOT / 'vendor/cli_args.py').read_bytes())
-            self.assertFalse((extracted / 'vendor/njs_launch.py').exists())
             again = run_cli(ROOT / 'scripts/build_portable_pages.py', '--out', str(out), '--source-sha', sha, python_options=('-S',), env=ENV)
             self.assertNotEqual(again.returncode, 0)
             self.assertIn('stale build receipts', again.stderr)

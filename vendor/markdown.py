@@ -71,6 +71,7 @@ __all__ = [
     "footnote_ref",
     "footnote",
     "code_block",
+    "toon_fence_renderer",
     "mermaid_block",
     "extract_mermaid_blocks",
     "markdown_headings_to_mermaid_mindmap",
@@ -1774,6 +1775,69 @@ def code_block(code: str, lang: str = "", *, fence_char: str = "`") -> str:
     if fence_char == "~" and lang.startswith("~"):
         raise ValueError("lang must separate a leading tilde from the fence with whitespace")
     return f"{fence}{lang}\n{code}\n{fence}\n"
+
+
+def toon_fence_renderer(
+    toon: Any, *,
+    text_renderers: Mapping[str, Callable[[str], str]] | None = None,
+    value_renderers: Mapping[str, Callable[[Any], str]] | None = None,
+) -> Callable[[str], str]:
+    """Compose a bounded TOON fence callback using a caller-supplied codec.
+
+    The envelope is exactly renderer/value. Text renderers receive bounded
+    JSON for existing fence contracts; value renderers receive the decoded
+    value. The caller selects trusted callbacks; the document cannot select
+    imports or register handlers. Producer-specific schemas stay with them.
+    """
+    loads = getattr(toon, "loads", None)
+    if not callable(loads):
+        raise TypeError("TOON provider requires loads(text, strict=True, object_hook=...)")
+    text_callbacks = dict(text_renderers or {})
+    value_callbacks = dict(value_renderers or {})
+    if text_callbacks.keys() & value_callbacks.keys() or any(
+        not isinstance(name, str) or not name or not callable(callback)
+        for callbacks in (text_callbacks, value_callbacks)
+        for name, callback in callbacks.items()
+    ):
+        raise ValueError("expected distinct named TOON renderers")
+
+    def render(body: str) -> str:
+        if not isinstance(body, str):
+            raise ValueError("TOON fence requires text")
+        try:
+            size = len(body.encode("utf-8"))
+        except UnicodeError as exc:
+            raise ValueError("invalid UTF-8 TOON") from exc
+        if size > 65536:
+            raise ValueError("TOON fence byte limit exceeded")
+        remaining = 8192
+
+        def bounded_object(value):
+            nonlocal remaining
+            remaining -= 1 + len(value)
+            if remaining < 0:
+                raise ValueError("TOON object/member limit exceeded")
+            return value
+
+        document = loads(body, strict=True, object_hook=bounded_object)
+        if type(document) is not dict or set(document) != {"renderer", "value"}:
+            raise ValueError("TOON fence requires only renderer and value")
+        name, value = document["renderer"], document["value"]
+        if not isinstance(name, str):
+            raise ValueError("TOON renderer is not selected by the host")
+        if name in value_callbacks:
+            return value_callbacks[name](value)
+        if name not in text_callbacks:
+            raise ValueError("TOON renderer is not selected by the host")
+        parts, size = [], 0
+        for part in json.JSONEncoder(ensure_ascii=False, allow_nan=False).iterencode(value):
+            size += len(part.encode("utf-8"))
+            if size > 256 * 1024:
+                raise ValueError("TOON decoded byte limit exceeded")
+            parts.append(part)
+        return text_callbacks[name]("".join(parts))
+
+    return render
 
 
 def mermaid_block(source: str, *, fence_char: str = "`") -> str:
