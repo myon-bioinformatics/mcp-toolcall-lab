@@ -206,9 +206,13 @@ await assert.rejects(room.call("reply", ["hi"]), /not started/);
 const [a, b] = await Promise.all([room.boot(), room.boot()]);
 assert.deepEqual(a, {python: "3.test", setup: "configure|https://site.test/i.json"}); assert.equal(a, b);
 assert.equal(workers.length, 1); assert.equal(urls.size, 0); assert.equal(room.ready, true);
-assert.deepEqual(workers[0].messages[0].slice(1), ["boot", ["https://cdn.test/py/", "https://site.test/bot.json", "bot", ["configure", "https://site.test/i.json"]]]);
+assert.deepEqual(workers[0].messages[0].slice(1), ["boot", ["https://cdn.test/py/", "https://site.test/bot.json", "bot", ["configure", "https://site.test/i.json"], []]]);
 await pythonRoom({runtime: "./py/", sources: "b.json", module: "m", Worker}).boot();
 assert.deepEqual(workers[1].messages[0][2].slice(0, 2), ["https://site.test/tools/py/", "https://site.test/tools/b.json"]);   // relative: to the page
+const packages = ["numpy"];                                                                    // 🧮 NumPy comes from the Pyodide distribution
+await pythonRoom({runtime: "./py/", sources: "b.json", module: "m", packages, Worker}).boot();
+assert.deepEqual(workers[2].messages[0][2][4], ["numpy"]); assert.notStrictEqual(workers[2].messages[0][2][4], packages);
+assert.match(PYTHON_ROOM, /if \(packages\.length\) await py\.loadPackage\(packages\);/);
 workers.splice(1); urls.clear();
 assert.deepEqual(JSON.parse(await room.call("reply", ["hi"], {place: "home"})), {args: ["hi"], kwargs: {place: "home"}});
 assert.equal(workers[0].messages.at(-1).length, 4);

@@ -22,13 +22,15 @@ def python_room_source() -> str:
 
 _PYTHON_ROOM_SOURCE = r"""
 /** 🐍 One Pyodide room for every page that runs Python (the chat, the Python lab). A module worker loads Pyodide from ``runtime`` (the
- * folder of pyodide.mjs; it and ``sources`` may be relative to the page), writes ``sources`` (the URL of a JSON {file: text}; a package's file as folder/file) under /py, imports
+ * folder of pyodide.mjs; it and ``sources`` may be relative to the page), loads ``packages`` from that same Pyodide distribution
+ * (e.g. ["numpy"]: NumPy in a browser is Pyodide's own build, not a second bundle), writes ``sources`` (the URL of a JSON {file: text}; a package's file as folder/file) under /py, imports
  * ``module`` and, with ``setup`` [name, ...args], calls that once; the boot answers {python: version, setup: what it returned}. Then a
  * call is the message [n, name, args, kwargs] (kwargs: keyword arguments), its answer [n, error, value]. A function answers what a
  * worker can post (str, number, bool, None): JSON text for anything larger. */
 export const PYTHON_ROOM = "(" + (() => { let mod; onmessage = async ({data: [n, name, args, kwargs]}) => { try {
   if (name !== "boot") return postMessage([n, null, kwargs ? mod[name].callKwargs(...args, kwargs) : mod[name](...args)]);
-  const [runtime, sources, module, setup] = args, {loadPyodide} = await import(runtime + "pyodide.mjs"), py = await loadPyodide({indexURL: runtime});
+  const [runtime, sources, module, setup, packages] = args, {loadPyodide} = await import(runtime + "pyodide.mjs"), py = await loadPyodide({indexURL: runtime});
+  if (packages.length) await py.loadPackage(packages);
   py.FS.mkdirTree("/py");
   for (const [file, text] of Object.entries(await (await fetch(sources)).json())) {     // 📦 a package's modules under its folder
     if (file.includes("/")) py.FS.mkdirTree("/py/" + file.split("/").slice(0, -1).join("/"));
@@ -43,7 +45,7 @@ export const PYTHON_ROOM = "(" + (() => { let mod; onmessage = async ({data: [n,
 /** The page's side of PYTHON_ROOM. ``boot()`` starts the worker once (again after it was lost or closed) and answers the boot's
  * {python, setup}; ``call(name, args, kwargs)`` never starts it (it rejects until boot() has answered). ``onLost(error)``: the live
  * worker died (an error, an unreadable message, a call past its deadline) — not when the page closes it. ``ready``: booted and alive. */
-export function pythonRoom({runtime, sources, module, setup = null, Worker = globalThis.Worker, bootMs = 180000, onLost} = {}) {
+export function pythonRoom({runtime, sources, module, setup = null, packages = [], Worker = globalThis.Worker, bootMs = 180000, onLost} = {}) {
   let client = null, booted = null, booting = null;
   const lose = (lost, error) => { if (lost !== client) return; client = null; booted = null; booting = null; onLost?.(error); };
   return {
@@ -58,7 +60,7 @@ export function pythonRoom({runtime, sources, module, setup = null, Worker = glo
         const worker = new Worker(url, {type: "module"});
         mine = client = workerClient(worker, {onClose: error => lose(mine, error)});
         const here = (path) => new URL(path, location.href).href;    // a blob worker has no base: it gets absolute addresses
-        return mine.request(["boot", [here(runtime), here(sources), module, setup]], {timeoutMs: bootMs}).promise;
+        return mine.request(["boot", [here(runtime), here(sources), module, setup, [...packages]]], {timeoutMs: bootMs}).promise;
       }).then(value => {
         if (mine !== client) throw stopped();
         booted = value;

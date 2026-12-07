@@ -48,6 +48,22 @@ SHA-locked copy and its license rather than maintaining a second runtime.
 Lifecycle regressions live in `tests/test_pyodide.py`; UI integration and
 browser/BFCache coverage remain with PSWB and the consuming Portfolio.
 
+### NumPy in the browser: Pyodide's own build
+
+NumPy has no ESM distribution of its own; the browser route is the official
+Pyodide distribution (native ESM `pyodide.mjs` plus its NumPy package). No
+NumPy bundle is built here, and the stdlib `numpy_min` stand-in is retired
+fleet-wide. Ask the room for the package; it is loaded from the same `runtime`
+folder before your sources are imported:
+
+```js
+const room = pythonRoom({runtime: "./pyodide/", sources: "./py.json", module: "calc", packages: ["numpy"]});
+await room.boot();   // Pyodide, then numpy, then the sources; nothing starts before boot()
+```
+
+`packages` defaults to `[]`; the names are Pyodide package names and are passed
+unchanged to `pyodide.loadPackage`. The host serves the matching Pyodide files.
+
 ## Python entry point
 
 The same stdlib-only Python helper works for a native browser ESM or the
