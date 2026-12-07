@@ -15,16 +15,15 @@ generated module below. The asset is supplied by the caller; the helper
 does not build, acquire or run it.
 
 ```python
-from makimono.browser_entry import JSExpr, entry_module
+from makimono.browser_entry import await_, entry_module, js
+
+root = js.document.getElementById("chart")
+traces = [{"type": "bar", "y": [3, 5, 8]}]
+layout = {"title": {"text": "測定結果"}}
 
 source = entry_module(
-    {"./exceljs.mjs": ("Workbook",)},
-    """
-book.addWorksheet(input.sheet);
-export const result = await book.xlsx.writeBuffer();
-""",
-    data={"sheet": "売上"},
-    consts={"book": JSExpr("new Workbook()")},
+    {"./plotly.min.mjs": ("newPlot",)},
+    await_(js.newPlot(root, traces, layout)),
 )
 ```
 
@@ -32,8 +31,11 @@ Write this source as an `.mjs` file, or use PSWB's existing module_script()
 for explicit HTML integration. Python generates native static imports from
 the declared exports; the browser resolves them before executing the body.
 There is no Node requirement for Python source generation
-or the use of a browser-compatible module. A caller-authored body controls
-constructors, async work, event handlers and return values. This is not a
+or the use of a browser-compatible module. Python variables and ordinary
+lists/dictionaries compose the arguments; symbolic calls describe the work
+that will run in the browser. No raw JavaScript strings or `consts` mapping
+are needed for this example. A caller-authored body remains available for
+event handlers, control flow and exports. This is not a
 Python-to-JS interpreter or an arbitrary Node-API translator. Browser
 compatibility and any additional Worker/WASM/assets remain provider contracts.
 
@@ -47,20 +49,20 @@ the declared modules. This is native ESM, not tree-shaking of served files.
 No registry, additional package, or per-library runtime wrapper is required.
 
 ```python
+from makimono.browser_entry import await_, entry_module, js, new
+
 source = entry_module(
     {"./exceljs.mjs": ("Workbook",),
      "./plotly.min.mjs": ("newPlot",)},
-    """
-await newPlot(root, [{type: "bar", y: values}], layout);
-""",
+    await_(js.newPlot(js.root, [{"type": "bar", "y": js.values}], js.layout)),
     data={"sheet": "測定値", "values": [3, 5]},
-    consts={
-        "book": JSExpr("new Workbook()"),
-        "sheet": JSExpr("book.addWorksheet(input.sheet)"),
-        "values": JSExpr("sheet.addRow(input.values).values.slice(1)"),
-        "root": JSExpr("document.getElementById('chart')"),
-        "layout": {"title": {"text": "測定値"}, "height": 280},
-    },
+    consts=dict(
+        book=new(js.Workbook),
+        sheet=js.book.addWorksheet(js.input.sheet),
+        values=js.sheet.addRow(js.input.values).values.slice(1),
+        root=js.document.getElementById("chart"),
+        layout={"title": {"text": "測定値"}, "height": 280},
+    ),
 )
 ```
 
@@ -84,10 +86,10 @@ Async library operations still need their own `await` where applicable.
 
 The optional `consts` dictionary emits native `const` declarations in insertion
 order, after imports and JSON input and before the authored body. Plain Python
-values (including strings) are serialized as JSON data, not executed. For an
-explicitly authored trusted JavaScript expression, use `JSExpr("new Workbook()")`.
-Expressions can refer to imported names, `input`, or previous declarations;
-`JSExpr("await someAsyncFunction()")` uses native top-level await. Later
+values (including strings) are serialized as JSON data, not executed. Use
+symbolic expressions such as `new(js.Workbook)` or `js.document.getElementById("chart")`.
+Expressions can refer to imported names, `js.input`, or previous declarations;
+`await_(js.someAsyncFunction())` uses native top-level await. Later
 declarations are not reordered or resolved automatically. A declaration
 cannot reuse an imported or generated binding name. JSON follows JavaScript
 numeric precision and rejects nonfinite numbers; `const` is not deep freezing.
@@ -100,6 +102,40 @@ and the browser reports invalid expressions and forward references.
 PSWB retains all HTML assembly. The existing optional browser lane uses
 the declarations in Plotly/ExcelJS, fflate and 3Dmol rather than a second
 code-generation path.
+
+### Python-style symbolic calls
+
+```python
+from makimono.browser_entry import await_, entry_module, js
+
+source = entry_module(
+    {"./plotly.min.mjs": ("newPlot",)},
+    await_(js.newPlot(
+        js.document.getElementById("chart"),
+        [{"type": "bar", "y": [3, 5, 8]}],
+        {"title": {"text": "測定結果"}},
+    )),
+)
+```
+
+`js.name` refers to a browser binding; attributes, calls and indexing
+compose native JavaScript expressions without evaluating them in Python.
+Use `new(js.Workbook)` for constructors and `await_(...)` for native await.
+Arguments may contain Python lists, tuples and string-keyed dictionaries
+with nested symbolic expressions. Computed property keys preserve
+`__proto__` as data. Strings remain data, not executable expressions.
+A single expression or a list/tuple of expressions is an ordered entry body;
+ordinary authored text remains available for control flow, exports and other
+constructs. Use `JSExpr` only for explicitly trusted expressions that cannot
+be written as symbolic calls (e.g. arrow functions). For a JavaScript property
+that collides with a Python attribute such as `source`, use `expr["source"]`.
+Python truth tests, comparisons, iteration and keyword arguments are not JavaScript
+semantics and are rejected; references are resolved by the browser, not
+Python. A Python variable assigned an expression does not create a JavaScript
+binding: use `consts` when a result must be evaluated once and reused.
+There is no transpiler, interpreter, AST inspection or per-library adapter.
+The existing browser tests exercise the same entry with Plotly/ExcelJS,
+fflate and 3Dmol; PSWB continues to handle HTML embedding.
 
 ## Build
 
@@ -160,15 +196,14 @@ existing pinned esbuild. It emits `plotly.min.mjs`, `plotly.LICENSE.txt`
 and `plotly.build.json`. Python does not need Node to construct an entry:
 
 ```python
-from makimono.browser_entry import entry_module
+from makimono.browser_entry import await_, entry_module, js
 
 figure = {"data": [{"type": "scatter", "x": [1, 2], "y": [3, 5]}],
           "layout": {"title": {"text": "測定値"}}}
 source = entry_module(
     {"./plotly.min.mjs": ("newPlot",)},
-    """
-await newPlot(document.getElementById("chart"), input.data, input.layout);
-""",
+    await_(js.newPlot(js.document.getElementById("chart"),
+                      js.input.data, js.input.layout)),
     data=figure,
 )
 ```

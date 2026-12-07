@@ -1,9 +1,9 @@
 """Test the actual optional ESM build in one existing CI lane, not the default runtime."""
-import base64, hashlib, io, json, os, runpy, sys, tempfile, zipfile
+import base64, hashlib, io, json, os, runpy, shutil, sys, tempfile, zipfile
 from pathlib import Path
 
 import pytest
-from makimono.browser_entry import JSExpr, entry_module
+from makimono.browser_entry import JSExpr, await_, entry_module, js, new
 from makimono.vendor_support import load_cli_args
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -136,6 +136,84 @@ def test_const_entry_module_contract():
                                                                 "book": JSExpr("new Workbook()")})
 
 
+def test_symbolic_entry_contract():
+    imports = {"./provider.mjs": ("Workbook", "newPlot")}
+    body = await_(js.newPlot(js.root, [{"type": "bar", "y": js.row,
+                                       "__proto__": {"value": 7}}],
+                            {"title": {"text": "日本語</script>🧬"}}))
+    consts = dict(book=new(js.Workbook), root=js.document.getElementById("chart"),
+                  row=js.input.values, first=js.row[0], property=js.root["source"])
+    source = entry_module(imports, [body, js.console.log(js.first)],
+                          data={"values": [3, 5]}, consts=consts)
+    assert source.startswith('import { Workbook, newPlot } from "./provider.mjs";\n')
+    assert "</script>" not in source and '["__proto__"]' in source
+    assert "const book" in source and "const root" in source and '["source"]' in source
+    assert source.index("const root") < source.index("const row") < source.index("await")
+    for invalid in (
+        lambda: js["a;alert(1)"], lambda: js["await"], lambda: js[1],
+        lambda: js.f(float("nan")), lambda: js.f({1: 2}), lambda: js.f(object()),
+        lambda: js.f(a=1), lambda: bool(js.foo), lambda: list(js.foo),
+        lambda: js.foo == js.foo, lambda: js.foo == js.bar,
+        lambda: js.foo != 1, lambda: 1 == js.foo, lambda: js.foo < 1,
+        lambda: new("Workbook"), lambda: await_("f()"),
+        lambda: entry_module("./x", [js.f(), "raw"]),
+        lambda: entry_module("./x", None),
+        lambda: entry_module(imports, js.f(), consts={"newPlot": 1}),
+    ):
+        with pytest.raises((ValueError, TypeError)):
+            invalid()
+    # Generation is available without a JavaScript engine or site packages.
+    provider = ROOT / "src/makimono/browser_entry.py"
+    script = ('import runpy,sys;m=runpy.run_path(sys.argv[1]);j=m["js"];'
+              'sys.stdout.write(m["entry_module"]("./x",m["await_"](j.work(j.input.values)),'
+              'data={"values":[3,5]}))')
+    result = CLI.run_command(CLI.Command([sys.executable, "-S", "-c", script, str(provider)]),
+                             env={**os.environ, "PATH": ""}, timeout=10, check=True)
+    assert result.stdout == entry_module("./x", await_(js.work(js.input.values)),
+                                         data={"values": [3, 5]})
+
+
+def test_symbolic_entry_execution(tmp_path):
+    """An offline ESM contract, separate from actual library acceptance below."""
+    node = shutil.which("node")
+    if not node:
+        pytest.skip("Node unavailable for optional ESM execution contract")
+    (tmp_path / "provider.mjs").write_text("""
+let made = 0;
+export class Recorder {
+    constructor(label) { made++; this.label = label; this.items = []; this.source = 'property'; }
+    async append(value) {
+        await new Promise(resolve => setTimeout(resolve, 0));
+        this.items.push(value);
+        return this;
+    }
+    finish() { return {made, label: this.label, items: this.items}; }
+}
+""", encoding="utf-8")
+    payload = {"values": [js.first, None, True], "__proto__": {"value": 7},
+               "text": "日本語</script>🧬"}
+    source = entry_module({"./provider.mjs": ("Recorder",)}, (
+        await_(js.recorder.append(js.first)),
+        await_(js.recorder.append(payload)),
+        js.console.log(js.JSON.stringify({
+            "result": js.recorder.finish(), "property": js.recorder["source"],
+            "proto_own": js.Object.hasOwn(js.recorder.items[1], "__proto__"),
+            "proto_unchanged": js.Object["is"](
+                js.Object.getPrototypeOf(js.recorder.items[1]), js.Object.prototype),
+            "comment": JSExpr("7 // trailing line comment"),
+        })),
+    ), consts=dict(recorder=new(js.Recorder, "記録"), first=await_(js.Promise.resolve(3))))
+    assert "</script>" not in source
+    entry = tmp_path / "entry.mjs"
+    entry.write_text(source, encoding="utf-8")
+    result = CLI.run_command(CLI.Command([node, str(entry)]), cwd=tmp_path, timeout=10, check=True)
+    assert json.loads(result.stdout) == {
+        "result": {"made": 1, "label": "記録", "items": [3, {
+            "values": [3, None, True], "__proto__": {"value": 7}, "text": "日本語</script>🧬",
+        }]}, "property": "property", "proto_own": True, "proto_unchanged": True, "comment": 7,
+    }
+
+
 def test_real_browser_modules(tmp_path):
     """The browser distribution runs under Node here; real DOM/audio is consumer CI."""
     tool = os.environ.get("MAKIMONO_JS_ADOPT")
@@ -229,9 +307,30 @@ def check_plotly_browser(output):
     ]
     # Python declares both delivered engines and their public exports.
     # No authored loader call or per-library runtime wrapper is necessary.
+    body = [
+        await_(js.newPlot(js.document.getElementById("chart"),
+                         [{"type": "bar", "y": [3, 5, 8]}], js.layout, js.config)),
+        await_(js.react(js.root, [{"type": "bar", "y": [8, 5, 3]}], js.layout, js.config)),
+    ]
     source = entry_module({"./plotly.min.mjs": {"default": "Plotly", "newPlot": "newPlot",
                                                "react": "react", "purge": "purge"},
-                           "./exceljs.mjs": ("Workbook",)}, """
+                           "./exceljs.mjs": ("Workbook",)}, body,
+        data={"traces": traces, "sheet": "測定値", "row": [3, 5]}, consts={
+            "book": new(js.Workbook),
+            "sheet": js.book.addWorksheet(js.input.sheet),
+            "row": js.sheet.addRow(js.input.row).values.slice(1),
+            "root": js.document.getElementById("chart"),
+            "observations": [],
+            "layout": {"height": 280, "margin": {"l": 45, "r": 20, "t": 25, "b": 40}, "showlegend": False},
+            "config": {"displayModeBar": False, "responsive": True},
+            "label": "日本語</script>🧬",
+            "metadata": {"__proto__": {"value": 7}},
+            "initialized": await_(js.Promise.resolve(JSExpr("row[0] + row[1]"))),
+        })
+    source += """
+if (root._fullData[0].type !== 'bar' || root.data[0].y.join(',') !== '8,5,3')
+    throw Error('symbolic newPlot/react sequence did not render in order');
+purge(root);
 for (const trace of input.traces) {
     await newPlot(root, [trace], layout, config);
     if (!root.querySelector('.main-svg') || root._fullData[0].type !== trace.type)
@@ -246,24 +345,13 @@ await react(root, [{...input.traces[0], y: row}], layout, config);
 if (root.data[0].y.join(',') !== '3,5') throw Error('react did not update');
 const bounds = root.getBoundingClientRect();
 window.receipt = {version: Plotly.version, types: observations, updated: [...root.data[0].y],
-                  sheet: sheet.name, import_mode: 'static',
+                  sheet: sheet.name, import_mode: 'static', symbolic_body: true,
                   label, proto_ok: Object.hasOwn(metadata, '__proto__') &&
                       metadata.__proto__.value === 7 && Object.getPrototypeOf(metadata) === Object.prototype,
                   initializer_value: initialized,
                   chart_width: bounds.width, viewport: innerWidth,
                   document_width: document.documentElement.scrollWidth};
-""", data={"traces": traces, "sheet": "測定値", "row": [3, 5]}, consts={
-        "book": JSExpr("new Workbook()"),
-        "sheet": JSExpr("book.addWorksheet(input.sheet)"),
-        "row": JSExpr("sheet.addRow(input.row).values.slice(1)"),
-        "root": JSExpr("document.getElementById('chart')"),
-        "observations": [],
-        "layout": {"height": 280, "margin": {"l": 45, "r": 20, "t": 25, "b": 40}, "showlegend": False},
-        "config": {"displayModeBar": False, "responsive": True},
-        "label": "日本語</script>🧬",
-        "metadata": {"__proto__": {"value": 7}},
-        "initialized": JSExpr("await Promise.resolve(row[0] + row[1])"),
-    })
+"""
 
     evidence = observe_module(output, ("plotly.min.mjs", "exceljs.mjs"), source,
         '<main id="chart" aria-label="Plotly chart"></main>', "#chart{width:100%;min-width:0}")
@@ -272,6 +360,7 @@ window.receipt = {version: Plotly.version, types: observations, updated: [...roo
         assert observed["types"] == [trace["type"] for trace in traces]
         assert observed["updated"] == [3, 5]
         assert observed["sheet"] == "測定値" and observed["import_mode"] == "static"
+        assert observed["symbolic_body"]
         assert observed["label"] == "日本語</script>🧬" and observed["proto_ok"]
         assert observed["initializer_value"] == 8
         assert 0 < observed["chart_width"] <= observed["width"]
@@ -368,16 +457,21 @@ def check_fflate_browser(output, module):
             for name, data in files.items():
                 archive.writestr(name, data)
         original = base64.b64encode(stream.getvalue()).decode("ascii")
-    source = entry_module({"./" + module: ("zipSync", "unzipSync")}, """
-const restored = unzipSync(from64(input.archive));
-const read = Object.fromEntries(Object.entries(restored).map(([key, value]) => [key, to64(value)]));
-const archive = zipSync(Object.fromEntries(Object.entries(input.files).map(([key, value]) => [key, from64(value)])));
-window.receipt = {read, archive: to64(archive)};
-""", data={"archive": original, "files": {name: base64.b64encode(data).decode("ascii")
-                                        for name, data in files.items()}}, consts={
-        "from64": JSExpr("text => Uint8Array.from(atob(text), c => c.charCodeAt(0))"),
-        "to64": JSExpr("data => btoa(String.fromCharCode(...data))"),
-    })
+    source = entry_module(
+        {"./" + module: ("zipSync", "unzipSync")},
+        js.Object.assign(js.window, {"receipt": {"read": js.read, "archive": js.to64(js.archive)}}),
+        data={"archive": original, "files": {name: base64.b64encode(data).decode("ascii")
+                                             for name, data in files.items()}},
+        consts={
+            "from64": JSExpr("text => Uint8Array.from(atob(text), c => c.charCodeAt(0))"),
+            "to64": JSExpr("data => btoa(String.fromCharCode(...data))"),
+            "restored": js.unzipSync(js.from64(js.input.archive)),
+            "read": js.Object.fromEntries(js.Object.entries(js.restored).map(
+                JSExpr("([key, value]) => [key, to64(value)]"))),
+            "archive": js.zipSync(js.Object.fromEntries(js.Object.entries(js.input.files).map(
+                JSExpr("([key, value]) => [key, from64(value)]")))),
+        },
+    )
     cases = observe_module(output, module, source, "<main>ZIP</main>")
     for row in cases:
         assert {name: base64.b64decode(data) for name, data in row.pop("read").items()} == files
@@ -412,9 +506,9 @@ window.receipt = {before, after: atoms(), rotated: JSON.stringify(view) !== JSON
     canvas_width: rect.width, canvas_height: rect.height, viewport: innerWidth,
     document_width: document.documentElement.scrollWidth, png: viewer.pngURI()};
 """, data={"pdb": pdb}, consts={
-        "root": JSExpr("document.getElementById('molecule')"),
-        "viewer": JSExpr("createViewer(root, {backgroundColor: 'white'})"),
-        "model": JSExpr("viewer.addModel(input.pdb, 'pdb', {keepH: true})"),
+        "root": js.document.getElementById("molecule"),
+        "viewer": js.createViewer(js.root, {"backgroundColor": "white"}),
+        "model": js.viewer.addModel(js.input.pdb, "pdb", {"keepH": True}),
     })
     cases = observe_module(output, module, source, '<main id="molecule" aria-label="Molecule"></main>',
         "#molecule{position:relative;width:100%;height:280px;min-width:0}", software_gl=True)
