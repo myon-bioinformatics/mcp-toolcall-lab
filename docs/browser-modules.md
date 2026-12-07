@@ -210,9 +210,8 @@ builder and npm lock are retired; its player and browser controls remain the
 consumer boundary. Both consumers retain their real-audio browser checks.
 The generated module, licenses and receipt are build outputs.
 
-ExcelJS uses the existing parent `js_adopt.py` from commit
-`298d1123e4b417d49ecb61f50cb979939ff9332e`. Set ADOPT to its actual checkout
-path. Acquire the two upstream files in a fresh workspace, then build:
+ExcelJS uses the parent `js_adopt.py` on `main` (🔁, as CI checks it out).
+Set ADOPT to its actual checkout path. Acquire the two upstream files in a fresh workspace, then build:
 
 ```sh
 mkdir -p /tmp/exceljs-adopt

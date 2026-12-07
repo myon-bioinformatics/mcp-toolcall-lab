@@ -116,12 +116,12 @@ jobs:
         run: deno test --allow-env --allow-read deploy/wikipedia-mcp
       - name: Verify standalone public resolver without site packages
         run: python -S scripts/ci_checks.py public-resolver-smoke
-      - name: Check out the pinned JS adoption provider
+      - name: Check out the JS adoption provider
         if: matrix.python-version == '3.15'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: myon-bioinformatics/myon-bioinformatics
-          ref: 298d1123e4b417d49ecb61f50cb979939ff9332e
+          ref: main
           path: .js-adopt-provider
           sparse-checkout: |
             js_adopt.py
