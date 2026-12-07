@@ -32,7 +32,7 @@
         },
         {
          "type": "output",
-         "text": "git clone https://github.com/myon-bioinformatics/MAKIMONO.git\ncd makimono"
+         "text": "git clone https://github.com/myon-bioinformatics/MAKIMONO.git\ncd MAKIMONO"
         }
        ]
       },
@@ -141,6 +141,10 @@
       {
        "label": "📦 リポジトリ",
        "href": "https://github.com/myon-bioinformatics/MAKIMONO"
+      },
+      {
+       "label": "🗺️ MAKIMONO の全体図（提供元・実行環境・利用先）",
+       "href": "https://github.com/myon-bioinformatics/MAKIMONO/blob/main/docs/assets/makimono-concept.png"
       },
       {
        "label": "📄 ツールカタログ",

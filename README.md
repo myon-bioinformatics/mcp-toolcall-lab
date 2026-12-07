@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="https://myon-bioinformatics.github.io/MAKIMONO/icon.png" alt="MAKIMONO icon: a white fox holding a scroll that reads MAKIMONO, with the Python logo" width="280">
+  <img src="docs/assets/makimono-icon.png" alt="MAKIMONO icon: a white fox holding a scroll that reads MAKIMONO, with the Python logo" width="280">
 </p>
 
 # MAKIMONO (巻物)
