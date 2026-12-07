@@ -4,11 +4,25 @@
 
 # MAKIMONO (巻物)
 
-**Summon the tools you need — reusable tools assembled from their canonical providers.**
+**Cross-runtime capability integration — Summon the tools you need.**
 
 MAKIMONO is named after the summoning scrolls in NARUTO: call the needed
 capability when it is needed, rather than owning or reimplementing every tool.
-MCP is one possible connection, not the scope of the project.
+MAKIMONO connects reusable capabilities across execution environments and
+interfaces, without requiring the same language, protocol or engine.
+
+| Axis | Examples |
+| --- | --- |
+| Capabilities | External JS/Python modules, browser-native APIs, specialized engines, model inference |
+| Execution environments | Browser/Worker, Node.js/Deno, CPython/Pyodide, local processes and remote services |
+| Connection interfaces | Direct functions and imports, ES-module entry points, CLI, HTTP APIs, MCP and LLM tool-call schemas |
+| Consumers and providers | Applications, other repositories, humans and LLMs; an LLM may also provide inference or call tools |
+
+These are architectural categories, not a claim that every combination is
+implemented. MCP is one possible interface, not the scope of the project.
+A runtime, framework or model engine remains with its provider. MAKIMONO
+owns only reusable composition and the connection across an actual boundary.
+Native APIs and direct calls take precedence over additional adapters.
 
 This repository began with LLM-to-MCP tool discovery and invocation tests.
 Its working scope now also includes useful tools that otherwise live only in
@@ -26,12 +40,14 @@ separate callable boundary for protocol messages and tool execution; its
 stdlib core can be supplied without optional readers or a model backend.
 
 New entries need a real consumer, reusable behavior and an explicit ownership
-decision. API information belongs with the ontology providers, reusable assets
+decision. The project is not a general-purpose runtime or a new inference
+engine: it makes existing capabilities available through the appropriate
+execution and connection boundary. API information belongs with the ontology providers, reusable assets
 and byte storage with CCCC, and browser operation/test primitives with BTK.
 Site-specific content and navigation stay with the site. A direct provider
 call does not need a new wrapper, registry, adapter generator or runtime.
 
-### Tool assembly and generated browser modules
+### Reusable connections and generated entry modules
 
 MAKIMONO may provide reusable build-time entry-module composition (`.mjs`) when
 multiple consumers would otherwise maintain the same connection logic. The
