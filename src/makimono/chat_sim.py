@@ -20,9 +20,8 @@ dedicated Open WebUI-specific mock (its own database shape, not just the
 tool-calling wire format) is deferred; this module intentionally stays
 generic until that's scoped.
 
-This is deliberately not part of ``INLINE_MODULES`` in export.py: it is a
-test/harness-side stand-in for *a caller* of the mock MCP server, not part of
-the server itself. Other minted ids (completion / reasoning / UI conversation)
+This is a test/harness-side stand-in for a caller of the mock MCP server.
+Other minted ids (completion / reasoning / UI conversation)
 are harvested by ``trace_probe.py``, not invented here.
 
 No LLM is called — matching the rest of this repo, everything here is
@@ -41,12 +40,10 @@ from dataclasses import dataclass; from typing import Any
 from mcp import ClientSession
 from mcp.client.streamable_http import streamable_http_client
 
-from makimono.record import new_call_id, new_chat_id
+from makimono.mock import common
 
 __all__ = [
     "ChatTrace",
-    "new_call_id",
-    "new_chat_id",
     "send_direct",
     "send_via_chat",
 ]
@@ -83,8 +80,8 @@ async def send_via_chat(
     with ``chat_id``/``call_id``/``source: "chat"`` so it is traceable in the
     MAKIMONO_LOG JSONL alongside calls that went straight to MCP.
     """
-    chat_id = chat_id or new_chat_id()
-    call_id = call_id or new_call_id()
+    chat_id = chat_id or common.new_chat_id()
+    call_id = call_id or common.new_call_id()
     meta = {"call_id": call_id, "chat_id": chat_id, "source": "chat"}
     if trace_id is not None:
         meta["trace_id"] = trace_id

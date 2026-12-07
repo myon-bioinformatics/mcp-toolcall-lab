@@ -5,22 +5,18 @@ paths; the caller supplies a local adapter path out of band. See portable-execut
 """
 from __future__ import annotations
 
-import argparse, errno, hashlib, json, os, re, shutil, subprocess, sys
+import argparse, hashlib, json, os, subprocess, sys
 from pathlib import Path; from typing import Any
 
 from .adapters.engine_adapter import execute_via_adapter, load_adapter_cache
 from .mock.common import append_jsonl
-from .vendor_support import REPO_ROOT, load_cli_args
+from .vendor_support import load_cli_args
 
 CONTRACT = "lab-execution/1"
 MAX_REQUEST_BYTES = 2 * 1024 * 1024
 NODE_BRIDGE_TIMEOUT = 15
 NODE_RECEIPT_MAX_BYTES = 4 * 1024 * 1024
 CORE = Path(__file__).with_name("static") / "portable_cli.mjs"
-
-
-class ReceiptTooLargeError(Exception):
-    """Node stdout exceeded NODE_RECEIPT_MAX_BYTES."""
 
 
 def failure(code: str, message: str, status: str = "unsupported") -> dict[str, Any]:
@@ -33,100 +29,6 @@ def canonical_request(request: dict[str, Any]) -> str:
 
 def request_sha256(request: dict[str, Any]) -> str:
     return hashlib.sha256(canonical_request(request).encode("utf-8")).hexdigest()
-
-
-def _njs_launch_module() -> Any:
-    return load_cli_args().load_vendored("mcp_lab_njs_launch", REPO_ROOT / "vendor/njs_launch.py")
-
-
-def _raise_portable_node_not_found(exc: BaseException, node: str | os.PathLike[str] | None) -> None:
-    message = str(exc)
-    if "node executable not found: " in message:
-        path = message.rsplit("node executable not found: ", 1)[1]
-        if node is not None or os.environ.get("NODE") == path:
-            raise FileNotFoundError(errno.ENOENT, os.strerror(errno.ENOENT), path) from exc
-    version = re.search(r"must be \d+ or newer \(found (\d+)\)", message)
-    if version is not None:
-        raise RuntimeError(f"Node 26+ required; found Node {version.group(1)}") from exc
-    if node is None and "node executable not found" in message:
-        discovered = shutil.which("node")
-        if discovered:
-            njs_launch = _njs_launch_module()
-            try:
-                njs_launch._probe_node_once(discovered, njs_launch.DEFAULT_PROBE_TIMEOUT)
-            except njs_launch.NodeNotFoundError as probe_exc:
-                version = re.search(r"must be \d+ or newer \(found (\d+)\)", str(probe_exc))
-                if version is not None:
-                    raise RuntimeError(
-                        f"Node 26+ required; found Node {version.group(1)}"
-                    ) from exc
-    raise RuntimeError("Node 26+ required; node executable not found on PATH") from exc
-
-
-def _map_njs_launch_error(
-    exc: Any,
-    command: list[str],
-    timeout: float | None,
-) -> subprocess.CompletedProcess[bytes]:
-    if exc.code == "ELAUNCHSTDINCLOSED":
-        status = exc.status if exc.status is not None else -1
-        return subprocess.CompletedProcess(command, status, exc.stdout, exc.stderr)
-    if exc.code == "ELAUNCHFAILURE" and "timed out" in str(exc):
-        raise subprocess.TimeoutExpired(
-            cmd=command,
-            timeout=timeout,
-            output=exc.stdout,
-            stderr=exc.stderr,
-        ) from exc
-    raise exc
-
-
-def _portable_node_run(
-    input: bytes,
-    *,
-    timeout: float = NODE_BRIDGE_TIMEOUT,
-    node: str | os.PathLike[str] | None = None,
-    check: bool = True,
-    summary_dir: str | Path | None = None,
-) -> subprocess.CompletedProcess[bytes]:
-    njs_launch = _njs_launch_module()
-    env_var = "NODE"
-    try:
-        executable = njs_launch.resolve_node(node=node, env_var=env_var)
-    except njs_launch.NodeNotFoundError as exc:
-        _raise_portable_node_not_found(exc, node)
-    arguments = ["--native-only"]
-    if summary_dir is not None:
-        arguments.extend(["--summary-dir", str(summary_dir)])
-    command = njs_launch.node_command(
-        CORE, *arguments, node=executable, probe=False, env_var=env_var
-    )
-    try:
-        completed = njs_launch.run(
-            CORE,
-            *arguments,
-            input=input,
-            timeout=timeout,
-            response_max_bytes=NODE_RECEIPT_MAX_BYTES,
-            node=executable,
-            probe=False,
-            env_var=env_var,
-            check=check,
-        )
-    except njs_launch.NodeNotFoundError as exc:
-        _raise_portable_node_not_found(exc, node)
-    except njs_launch.LaunchError as exc:
-        if exc.code == "ERESPONSETOOLARGE":
-            raise ReceiptTooLargeError() from exc
-        if check and exc.code == "ELAUNCHFAILURE" and exc.status and "timed out" not in str(exc):
-            raise subprocess.CalledProcessError(exc.status, command, exc.stdout, exc.stderr) from exc
-        completed = _map_njs_launch_error(exc, command, timeout)
-        if check and completed.returncode != 0:
-            raise subprocess.CalledProcessError(
-                completed.returncode, completed.args, completed.stdout, completed.stderr
-            )
-        return completed
-    return completed
 
 
 def execute(request: Any, *, adapter_path: str | Path | None = None, summary_dir: str | Path | None = None, native_only: bool = False) -> dict[str, Any]:
@@ -144,16 +46,21 @@ def execute(request: Any, *, adapter_path: str | Path | None = None, summary_dir
     if operation in ("trace_summary", "source_selection"):
         if native_only:
             return failure("runtime_unavailable", "Python native-only mode does not duplicate the JavaScript analyzers.")
+        arguments = ["--native-only"]
+        if summary_dir is not None:
+            arguments.extend(["--summary-dir", str(summary_dir)])
         try:
-            completed = _portable_node_run(encoded, check=True, summary_dir=summary_dir)
+            cli = load_cli_args()
+            completed = cli.run_command_bytes(
+                cli.node_command(CORE, *arguments), stdin=encoded,
+                timeout=NODE_BRIDGE_TIMEOUT, max_output_bytes=NODE_RECEIPT_MAX_BYTES,
+            )
             result = json.loads(completed.stdout)
             if not isinstance(result, dict) or result.get("schema") not in ({CONTRACT, "lab-summary-receipt/1"} if summary_dir is not None else {CONTRACT}):
                 return failure("bridge_failed", "Invalid Node receipt.")
             return result
-        except ReceiptTooLargeError:
-            return failure("bridge_failed", "Node receipt exceeds 4 MiB.")
         except (OSError, subprocess.SubprocessError, ValueError, RuntimeError):
-            return failure("bridge_failed", "Node log-analysis process failed or exceeded its 15-second bridge limit.")
+            return failure("bridge_failed", "Node log-analysis process failed or exceeded its 15-second / 4-MiB output limits.")
     if operation != "adapter_lookup":
         return failure("invalid_input", "Unknown operation; no execution was performed.")
     data = request["input"]

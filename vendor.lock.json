@@ -86,15 +86,6 @@
       "repository": "myon-bioinformatics/myon-bioinformatics",
       "ref": "main",
       "commit": "b09d0b91e986a9773640fb3db4fda09bb0bf44ed",
-      "source": "njs_launch.py",
-      "destination": "vendor/njs_launch.py",
-      "blob_sha": "3057a5f5ca48c7ccd2261b44c353cf76f1cefa12",
-      "sha256": "71613867715fc35bafbc7d7b836e0b2b423b08733abffc467a0209bff91edc11"
-    },
-    {
-      "repository": "myon-bioinformatics/myon-bioinformatics",
-      "ref": "main",
-      "commit": "b09d0b91e986a9773640fb3db4fda09bb0bf44ed",
       "source": "fleet_check.py",
       "destination": "vendor/fleet_check.py",
       "blob_sha": "21e84ea7bbee60235eaed3c0759458c8bf79d580",

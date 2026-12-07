@@ -187,10 +187,12 @@ python -S tools/build/browser-modules/build.py tone /tmp/assets
 ```
 
 Tone keeps the existing Synth/start/now/getContext contract and single
-`tone-studio.min.js` ES module. PSWB remains responsible for its player and
-browser controls. It should switch to this exact provider after the build and
-consumer verification, then remove its former build recipe. Do not copy the
-generated engine into a source module.
+`tone-studio.min.js` ES module. PSWB's Successor studios and Portfolio's Pages
+workflows use the same fixed MAKIMONO checkout
+(`cd7a07627787fd57957aef7364d4e87da3b1a608`) for this build. PSWB's former
+builder and npm lock are retired; its player and browser controls remain the
+consumer boundary. Both consumers retain their real-audio browser checks.
+The generated module, licenses and receipt are build outputs.
 
 ExcelJS uses the existing parent `js_adopt.py` from commit
 `298d1123e4b417d49ecb61f50cb979939ff9332e`. Set ADOPT to its actual checkout

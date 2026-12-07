@@ -21,7 +21,7 @@ shared user text by default — every Exampleville smoke would collapse into one
 blob. Pin a ``chat_id`` (or any other minted id) and the probe returns the
 cluster hanging off it.
 
-Not part of ``INLINE_MODULES`` in export.py: harness-side, like ``chat_sim``.
+Runs on the harness side alongside ``chat_sim``.
 """
 
 from __future__ import annotations
@@ -70,7 +70,7 @@ ID_KINDS: tuple[dict[str, str], ...] = (
         "kind": "lab_chat_id",
         "owner": "lab",
         "prefix": "chat_",
-        "notes": "chat_sim.new_chat_id() / send --chat-id. Not LibreChat's conversationId.",
+        "notes": "mock.common.new_chat_id() / send --chat-id. Not LibreChat's conversationId.",
     },
     {
         "kind": "call_id",

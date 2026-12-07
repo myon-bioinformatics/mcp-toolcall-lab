@@ -149,39 +149,6 @@ and only then expands CPU execution, cache/recomputation, and optional optimizer
 Model-weight distillation and quantization remain distinct from today's
 observation-cache implementation.
 
-### Traditional MCP validation view
-
-The three figures in this subsection are the earlier, MCP-validation-focused views of this repository (従来の MCP 検証の見方). The main concept is the figure at the top of this README.
-
-![Traditional MCP validation concept: a user asks an LLM to discover and call tools through a FastMCP server, and receives the results.](docs/assets/repository-concept-v0.png)
-
-*This supplied illustration shows the original MCP tool-validation facet, not
-the full adapter/reuse/Adaptive Inference direction above. It is conceptual, not
-protocol ordering: MCP session initialization precedes discovery (`tools/list`)
-and calls (`tools/call`). Its analysis, database, and external API examples are
-illustrative rather than the current tool catalog.*
-
-### MCP workflow concept
-
-<a href="docs/assets/repository-concept.png"><img src="docs/assets/repository-concept.png" alt="MCP tool-call lab concept: an LLM and MCP tool definitions feed tool discovery, deterministic mocks, and trace comparison, producing traces and a local inspection UI with pytest and curl/httpx checks." width="499"></a>
-
-This supplied panel summarizes the deterministic MCP-validation lane, not the full
-adapter/reuse roadmap. Its no-external-API notes apply to offline mocks only:
-Wikipedia and pixiv tools make live HTTP calls. Local UI, client examples, and test
-lanes are separate entry points, not one automatic end-to-end pipeline.
-[Crop provenance](docs/assets/repository-concept.json).
-
-### MCP challenges, roles, and outcomes
-
-<a href="docs/assets/repository-concept-v2.png"><img src="docs/assets/repository-concept-v2.png" alt="MCP tool-call lab challenges, roles, and outcomes: inspect tool calls and traces, divide FastMCP serving, deterministic mocks, and trace comparison, and provide a testable view of MCP behavior." width="505"></a>
-
-This additional supplied panel complements the workflow view above. Its
-no-external-dependency claim is about mock API behavior, not package dependencies
-or all tools: Wikipedia and pixiv still make live HTTP calls. The illustration
-is not a security guarantee for external API calls or a complete map of the
-adapter/reuse roadmap.
-[Additional panel provenance](docs/assets/repository-concept-v2.json).
-
 ## Portable input-first execution
 
 Docker can export a static `/execution/` application without keeping a container

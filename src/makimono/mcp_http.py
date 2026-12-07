@@ -1,6 +1,6 @@
 """Stdlib Streamable HTTP client for the mock.
 
-Not part of ``INLINE_MODULES``: this is a *caller* of ``/mcp``, the same
+This is a caller of ``/mcp``, using the same
 handshake ``tests/test_curl_protocol.py`` demonstrates with curl. The stub
 front uses this so it does not grow a second copy of initialize / tools/list
 / SSE parse.
