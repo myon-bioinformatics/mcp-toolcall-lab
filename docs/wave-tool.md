@@ -12,7 +12,8 @@ response. Its input schema and behavior are unchanged by the move.
 | Wave samples | SciSeqInfSuites `ssislib.wave.sample_wave` |
 | Figure construction | DRAgoWing `series_figure` |
 | Controls, accepted state, reset, response assembly | This `wave_lab` module |
-| Browser execution and controls display | PySaiyanWeBoo `pylab` |
+| Browser Python execution | MAKIMONO `pyodide.python_room_source()` |
+| Controls and display | PySaiyanWeBoo `pylab` |
 | Site placement and presets | The consuming application |
 
 The module adds no waveform algorithm, plotting engine, runtime, tool registry,

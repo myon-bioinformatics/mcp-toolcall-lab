@@ -70,6 +70,7 @@ justifies moving it.
 | --- | --- |
 | Tool behavior, algorithms, and original exports | Original provider, including external projects |
 | Reusable tool composition, entry-module source generation when needed | MAKIMONO |
+| Pyodide loading, Python calls and Worker recovery | MAKIMONO `pyodide.python_room_source()` |
 | Asset acquisition and pinned source identity | Existing QueRyu, js-adopt and vendor/gh_identity mechanisms |
 | Retained bytes, archive selection, restoration and byte verification | CaChereCyCle (CCCC) |
 | Generic HTML, CSS, local module links and browser UI bindings | PySaiyanWeBoo |
@@ -82,6 +83,9 @@ Generated modules and related assets can be emitted at build time and restored
 from a verified cache when the existing contract permits it. The declared
 source/build inputs and the expected output bytes are distinct evidence. No general package resolver or synchronization system is implemented here.
 The first optional asset recipes are [Tone.js and ExcelJS browser ES modules](docs/browser-modules.md); the existing player and independent Office oracle remain with their providers.
+The same guide covers [Pyodide room composition](docs/browser-modules.md#pyodide-room-composition):
+PSWB assembles the UI and shared Worker transport with the canonical MAKIMONO
+runtime source. Runtime acquisition and engine execution remain separate.
 
 The experiments below describe existing capabilities and their limits; their
 presence does not make this repository the canonical owner of every operation.
