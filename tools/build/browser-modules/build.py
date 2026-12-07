@@ -2,12 +2,13 @@
 
 The Tone entry is extracted from PSWB at a13b029d159bc381e8fea7b4c0ab09d3f5c9834c.
 ExcelJS and Plotly use verified upstream browser distributions, not Python or Node reimplementations.
-Run npm ci --ignore-scripts in this directory before building. No runtime
-installation, acquisition, player, spreadsheet engine or Pages UI lives here.
+3Dmol and fflate are already native ES modules: they are delivered byte for byte, without Node.
+Run npm ci --ignore-scripts in this directory before building Tone, ExcelJS or Plotly. No runtime
+installation, acquisition, player, spreadsheet engine, molecular renderer or Pages UI lives here.
 """
 from __future__ import annotations
 
-import argparse, hashlib, json, os, re, runpy, sys, tempfile
+import argparse, gzip, hashlib, json, os, re, runpy, sys, tempfile
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -59,6 +60,25 @@ export const newPlot = (...args) => Plotly.newPlot(...args);
 export const react = (...args) => Plotly.react(...args);
 export const purge = (...args) => Plotly.purge(...args);
 """,
+    },
+    # ⚛️ Native ESM (official npm members), delivered unchanged; the tarball and Git blobs are pinned here.
+    "3dmol": {
+        "origin": {"source": "npm", "package": "3dmol", "version": "2.5.5",
+                   "tarball_integrity": "sha512-kqNHouGqq3YfW58174tdERvm0XYTmP0tavQKOqIw1ouc2OJ7epkXEFrtEkVXV0clBZT2Ze2xHRC/qxX0u0qCdw=="},
+        "files": {"3dmol": ("build/3Dmol.es6-min.js", "assets/3dmol.mjs"),
+                  "3dmol-license": ("LICENSE", "assets/3dmol.LICENSE.txt")},
+        "git_blobs": {"3dmol": "30c9a7c786aba46ee801a4bcdf0b4d7136cba2af",
+                      "3dmol-license": "1b2a16924434597c8df20bbcc8de544ecf11c794"},
+        "output": "3dmol.mjs", "native": True,
+    },
+    "fflate": {
+        "origin": {"source": "npm", "package": "fflate", "version": "0.8.3",
+                   "tarball_integrity": "sha512-tbZNuJrLwGUp3zshBtdy4W+ORxZuIh8a5ilyIEQDC5rY1f3U20JMry0Ll3WBzU58EZKsEuJFXhb5gwv8CsPvgA=="},
+        "files": {"fflate": ("esm/browser.js", "assets/fflate.mjs"),
+                  "fflate-license": ("LICENSE", "assets/fflate.LICENSE.txt")},
+        "git_blobs": {"fflate": "82af0fdb655f00655d2da3354c4533744edcde6e",
+                      "fflate-license": "bd36874f34b9ae537f2bbc383fdf6e320dfafe98"},
+        "output": "fflate.mjs", "native": True,
     },
 }
 
@@ -159,7 +179,7 @@ def verify_original_blobs(name, root, sources):
 
 
 def build_adopted(name, out, adopt_root, adopt_tool):
-    """Convert a verified upstream browser distribution into one closed ESM."""
+    """Convert a verified upstream browser distribution into one closed ESM (a native one is delivered as is)."""
     provider = ADOPTED[name]
     adopt_root, adopt_tool = Path(adopt_root).resolve(), Path(adopt_tool).resolve()
     sources = adopted_sources(name, json.loads((adopt_root / "js.lock.json").read_text(encoding="utf-8")))
@@ -170,8 +190,16 @@ def build_adopted(name, out, adopt_root, adopt_tool):
     out = Path(out).resolve()
     out.mkdir(parents=True, exist_ok=True)
     target = out / provider["output"]
-    _bundle(provider["entry"], target, cwd=adopt_root, exports=provider["exports"])
     (out / f"{name}.LICENSE.txt").write_bytes((adopt_root / sources[f"{name}-license"]["destination"]).read_bytes())
+    if provider.get("native"):
+        data = (adopt_root / sources[name]["destination"]).read_bytes()
+        target.write_bytes(data)
+        module = {"bytes": len(data), "gzip_bytes": len(gzip.compress(data, mtime=0)),
+                  "sha256": hashlib.sha256(data).hexdigest()}
+        return _write_report(out / f"{name}.build.json", {
+            "schema": f"makimono-{name}-build/1", "native": True, "module": module,
+            "sources": sources, "git_blobs": provider["git_blobs"]})
+    _bundle(provider["entry"], target, cwd=adopt_root, exports=provider["exports"])
     node, (bundle, original) = _measure(target, adopt_root / sources[name]["destination"])
     report = {
         "schema": f"makimono-{name}-build/1", "node": node,

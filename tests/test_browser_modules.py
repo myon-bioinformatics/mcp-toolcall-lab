@@ -11,7 +11,7 @@ BUILDER = ROOT / "tools/build/browser-modules"
 CLI = load_cli_args()
 
 
-@pytest.mark.parametrize("name", ["exceljs", "plotly"])
+@pytest.mark.parametrize("name", ["exceljs", "plotly", "3dmol", "fflate"])
 def test_adopted_receipt_contract(name, tmp_path):
     module = runpy.run_path(str(BUILDER / "build.py"))
     provider = module["ADOPTED"][name]
@@ -25,7 +25,7 @@ def test_adopted_receipt_contract(name, tmp_path):
                 [{**rows[0], **{key: "changed" for key in provider["origin"]}}, rows[1]]):
         with pytest.raises(ValueError):
             select(name, {"schema": "js-adopt/1", "files": bad})
-    if name == "plotly":
+    if "git_blobs" in provider:
         sources = select(name, {"schema": "js-adopt/1", "files": rows})
         for row in rows:
             path = tmp_path / row["destination"]
@@ -433,12 +433,17 @@ def test_native_browser_modules(name, version, member, license_id):
     rows = {row["name"]: row for row in lock["files"]}
     assert set(rows) == {name, name + "-license"} and len(lock["files"]) == 2
     row = rows[name]
-    module = "assets/" + name + ".mjs"
-    assert (row["package"], row["version"], row["path"], row["destination"]) == (name, version, member, module)
+    adopted = "assets/" + name + ".mjs"
+    assert (row["package"], row["version"], row["path"], row["destination"]) == (name, version, member, adopted)
     assert row["tarball_integrity"] == rows[name + "-license"]["tarball_integrity"]
-    data = (output / module).read_bytes()
+    data = (output / adopted).read_bytes()
     assert len(data) == row["bytes"]
     assert hashlib.sha256(data).hexdigest() == row["sha256"]
+    # ⚛️ Consumers call the builder: the pinned native module, delivered byte for byte (no Node).
+    built = runpy.run_path(str(BUILDER / "build.py"))["build_adopted"](name, output / "site", output, tool)
+    module = "site/" + name + ".mjs"
+    assert built["native"] and built["module"]["sha256"] == row["sha256"]
+    assert (output / module).read_bytes() == data and (output / "site" / (name + ".LICENSE.txt")).is_file()
     if name == "fflate":
         assert row["tarball_integrity"] == "sha512-tbZNuJrLwGUp3zshBtdy4W+ORxZuIh8a5ilyIEQDC5rY1f3U20JMry0Ll3WBzU58EZKsEuJFXhb5gwv8CsPvgA=="
         cases = check_fflate_browser(output, module)

@@ -290,24 +290,42 @@ registry or runtime npm installation is introduced.
 [3Dmol.js 2.5.5](https://github.com/3dmol/3Dmol.js/releases/tag/2.5.5)
 provides `build/3Dmol.es6-min.js`.
 [fflate 0.8.3](https://github.com/101arrowz/fflate/blob/dcb3714a6c25db3a2748641019c5277413d09714/package.json)
-provides `esm/browser.js`. Use existing js-adopt, not a second build recipe:
+provides `esm/browser.js`. Acquire with the existing js-adopt, then let the same
+builder deliver them (no Node, no esbuild, no second recipe):
 
 ```sh
 mkdir -p /tmp/native-modules
 python -S "$ADOPT" --root /tmp/native-modules add-npm 3dmol 2.5.5 build/3Dmol.es6-min.js --name 3dmol --as 3dmol.mjs --dest assets --license BSD-3-Clause
 python -S "$ADOPT" --root /tmp/native-modules add-npm 3dmol 2.5.5 LICENSE --name 3dmol-license --as 3dmol.LICENSE.txt --dest assets --license BSD-3-Clause
-python -S "$ADOPT" --root /tmp/native-modules add-npm fflate 0.8.3 esm/browser.js --name fflate --as fflate.mjs --dest assets --license MIT
-python -S "$ADOPT" --root /tmp/native-modules add-npm fflate 0.8.3 LICENSE --name fflate-license --as fflate.LICENSE.txt --dest assets --license MIT
-python -S "$ADOPT" --root /tmp/native-modules check
+python -S tools/build/browser-modules/build.py 3dmol /tmp/assets --adopt-root /tmp/native-modules --adopt-tool "$ADOPT"
 ```
 
-Pass the unchanged local module to `makimono.browser_entry.entry_module`.
-Initial acquisition checks npm tarball integrity; the resulting adoption
-receipt fixes the exact bytes. The fflate tarball integrity is independently
-checked; 3Dmol's first acquisition still requires a reviewed receipt.
-The existing Chromium test lane exercises both through the shared entry,
-at 320/1280 px and two themes. Python zipfile is the independent ZIP
-interoperability witness; 3Dmol uses a two-atom synthetic PDB with expected
+(`fflate` likewise: `add-npm fflate 0.8.3 esm/browser.js --name fflate --as fflate.mjs` and its `LICENSE`.)
+The builder pins the npm tarball integrity and the Git blobs of the module and
+its license, runs `js_adopt check`, and writes `3dmol.mjs` byte for byte with
+`3dmol.LICENSE.txt` and `3dmol.build.json` (bytes, gzip bytes, SHA-256).
+Pass the delivered module to `makimono.browser_entry.entry_module`; 3Dmol is
+544 KB (157 KB gzip), so a page that does not always show a molecule loads it
+on demand with the single-specifier form and `load()`:
+
+```python
+from makimono.browser_entry import entry_module
+
+source = entry_module("./vendor/3dmol.mjs", """
+const {createViewer} = await load();
+const viewer = createViewer(document.getElementById("molecule"), {backgroundColor: "white"});
+viewer.addModel(input.pdb, "pdb");
+viewer.setStyle({}, {stick: {}});
+viewer.zoomTo();
+viewer.render();
+""", data={"pdb": pdb_text})
+```
+
+The Portfolio's ⚛️ molecule viewer (myon-bioinformatics.github.io) is the first
+consumer: its Pages build calls this builder into `tools/vendor/`.
+The existing Chromium test lane exercises both delivered modules through the
+shared entry, at 320/1280 px and two themes. Python zipfile is the independent
+ZIP interoperability witness; 3Dmol uses a two-atom synthetic PDB with expected
 serials, elements, coordinates and rotation, plus a PNG receipt. Acquisition
 uses Python -S with empty PATH, not Node. No actual scientific accuracy or GPU
 performance claim follows from this synthetic test.
