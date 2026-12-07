@@ -59,6 +59,18 @@ def test_python_entry_module_without_node(tmp_path):
     assert result.stdout == source
 
 
+def test_named_entry_module_contract():
+    source = entry_module({"sheet": "./exceljs.mjs", "__proto__": "./</script>.mjs"},
+                          "export const observed = input;", data={"values": [3, 5]})
+    assert source.startswith("const modules = JSON.parse(")
+    assert "Object.hasOwn(modules, name)" in source
+    assert "return import(modules[name]);" in source
+    assert "</script>" not in source
+    for bad in ({}, {"": "./x.mjs"}, {"x": ""}, {"x": 1}, {1: "./x.mjs"}, [], None):
+        with pytest.raises(ValueError):
+            entry_module(bad, "")
+
+
 def test_real_browser_modules(tmp_path):
     """The browser distribution runs under Node here; real DOM/audio is consumer CI."""
     tool = os.environ.get("MAKIMONO_JS_ADOPT")
@@ -144,13 +156,29 @@ def check_plotly_browser(output):
         {"type": "waterfall", "x": ["一", "二"], "y": [2, 4], "measure": ["relative", "relative"]},
         {"type": "sankey", "node": {"label": ["一", "二"]}, "link": {"source": [0], "target": [1], "value": [2]}},
     ]
-    source = entry_module("./plotly.min.mjs", """
-const {default: Plotly, newPlot, react, purge} = await load();
+    # The same Python entry addresses two delivered engines by logical name.
+    # The unused path must never be requested; the route rejects unknown URLs.
+    source = entry_module({"chart": "./plotly.min.mjs", "sheet": "./exceljs.mjs",
+                           "__proto__": "./exceljs.mjs", "unused": "./not-requested.mjs"}, """
+const {default: Plotly, newPlot, react, purge} = await load('chart');
+const sheetModule = await load('sheet');
+const {Workbook} = sheetModule;
+if (await load('__proto__') !== sheetModule) throw Error('alias module identity changed');
+let rejected = 0;
+for (const name of ['constructor', 'missing', null, ['sheet']]) {
+    try { await load(name); } catch (error) {
+        if (!(error instanceof TypeError)) throw error;
+        rejected += 1;
+    }
+}
+const book = new Workbook();
+const sheet = book.addWorksheet(input.sheet);
+const row = sheet.addRow(input.row).values.slice(1);
 const root = document.getElementById('chart');
 const observations = [];
 const layout = {height: 280, margin: {l: 45, r: 20, t: 25, b: 40}, showlegend: false};
 const config = {displayModeBar: false, responsive: true};
-for (const trace of input) {
+for (const trace of input.traces) {
     await newPlot(root, [trace], layout, config);
     if (!root.querySelector('.main-svg') || root._fullData[0].type !== trace.type)
         throw Error('missing rendered trace ' + trace.type);
@@ -159,25 +187,28 @@ for (const trace of input) {
     observations.push(root._fullData[0].type);
     purge(root);
 }
-await newPlot(root, [input[0]], layout, config);
-await react(root, [{...input[0], y: [3, 5]}], layout, config);
+await newPlot(root, [input.traces[0]], layout, config);
+await react(root, [{...input.traces[0], y: row}], layout, config);
 if (root.data[0].y.join(',') !== '3,5') throw Error('react did not update');
 const bounds = root.getBoundingClientRect();
 window.receipt = {version: Plotly.version, types: observations, updated: [...root.data[0].y],
+                  sheet: sheet.name, rejected,
                   chart_width: bounds.width, viewport: innerWidth,
                   document_width: document.documentElement.scrollWidth};
-""", data=traces)
+""", data={"traces": traces, "sheet": "測定値", "row": [3, 5]})
 
-    evidence = observe_module(output, "plotly.min.mjs", source,
+    evidence = observe_module(output, ("plotly.min.mjs", "exceljs.mjs"), source,
         '<main id="chart" aria-label="Plotly chart"></main>', "#chart{width:100%;min-width:0}")
     for observed in evidence:
         assert observed["version"] == "4.1.2"
         assert observed["types"] == [trace["type"] for trace in traces]
         assert observed["updated"] == [3, 5]
+        assert observed["sheet"] == "測定値" and observed["rejected"] == 4
         assert 0 < observed["chart_width"] <= observed["width"]
         assert observed["document_width"] <= observed["width"]
     (output / "plotly.browser.json").write_text(json.dumps({
         "schema": "makimono-plotly-browser/1", "bundle_sha256": hashlib.sha256(bundle).hexdigest(),
+        "exceljs_bundle_sha256": hashlib.sha256((output / "exceljs.mjs").read_bytes()).hexdigest(),
         "cases": evidence}, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
 
 
@@ -186,7 +217,9 @@ def observe_module(output, module, source, markup, css="", *, software_gl=False)
     from playwright.sync_api import sync_playwright
     import pysaiyanweboo as ui
 
-    bundle = (output / module).read_bytes()
+    origin = "http://module-fixture.test"
+    names = (module,) if isinstance(module, str) else module
+    bundles = {origin + "/nested/" + name: (output / name).read_bytes() for name in names}
     args = ["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader"] if software_gl else []
     cases = []
     with sync_playwright() as pw, pw.chromium.launch(args=args) as browser:
@@ -197,13 +230,12 @@ def observe_module(output, module, source, markup, css="", *, software_gl=False)
                 page.on("pageerror", lambda error: errors.append(str(error)))
                 document = ui.render_document(theme=theme, css=ui.core_css(theme) + "\n" + css,
                     trusted_html=markup + ui.module_script(source))
-                origin = "http://module-fixture.test"
                 def route(request):
                     url = request.request.url
                     if url == origin + "/nested/index.html":
                         request.fulfill(body=document, content_type="text/html; charset=utf-8")
-                    elif url == origin + "/nested/" + module:
-                        request.fulfill(body=bundle, content_type="text/javascript")
+                    elif url in bundles:
+                        request.fulfill(body=bundles[url], content_type="text/javascript")
                     elif url == origin + "/favicon.ico":
                         request.fulfill(status=204, body=b"")
                     else:

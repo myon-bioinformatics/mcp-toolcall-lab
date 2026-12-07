@@ -37,6 +37,37 @@ constructors, async work, event handlers and return values. This is not a
 Python-to-JS interpreter or an arbitrary Node-API translator. Browser
 compatibility and any additional Worker/WASM/assets remain provider contracts.
 
+### Compose more than one module in the same entry
+
+Pass a dictionary of logical names and local module specifiers instead of a
+single string. The Python data is still ordinary JSON. The browser's native
+`import()` performs all module loading; it loads only the requested modules.
+No registry, additional package, or per-library runtime wrapper is required.
+
+```python
+source = entry_module(
+    {"sheet": "./exceljs.mjs", "chart": "./plotly.min.mjs"},
+    """
+const {Workbook} = await load("sheet");
+const {newPlot} = await load("chart");
+const book = new Workbook();
+const sheet = book.addWorksheet(input.sheet);
+const values = sheet.addRow(input.values).values.slice(1);
+await newPlot(document.getElementById("chart"),
+              [{type: "bar", y: values}]);
+""",
+    data={"sheet": "測定値", "values": [3, 5]},
+)
+```
+
+Named entries reserve the generated bindings `modules`, `load` and `input`;
+the names and paths are serialized as data, not interpolated JS code. An
+unknown or non-string name rejects before an import. Explicitly named
+`__proto__` is an ordinary key; inherited properties are not accepted.
+The existing string form remains the single-module case. The optional
+Chromium lane checks ExcelJS-to-Plotly data transfer, lazy import, rejected
+names and the identity of both delivered assets across two widths and themes.
+
 ## Build
 
 Use Node 26 (the existing Tone build floor) and Python 3.12+.
