@@ -1022,42 +1022,15 @@ def test_default_backend_is_lite_stub() -> None:
 
 
 # ═══ · portfolio redirect ════════════════════════════════════════════════════════════
-# The export's root redirect (build_portable_pages.py) keeps the routes; stub-pages.yml stays a non-publisher.
+# The export's route regression lives in test_portable_execution; stub-pages.yml stays a non-publisher.
 
-def test_portfolio_redirect_preserves_hash_routes_and_public_export():
-    script = ROOT / 'scripts/write_portfolio_redirect.py'
-    import tempfile
-
-    with tempfile.TemporaryDirectory() as directory:
-        completed = run_cli(script, directory, python='python', python_options=('-S',))
-        assert completed.returncode == 0, completed.stderr
-        html = (Path(directory) / 'index.html').read_text()
-        assert 'href="https://myon-bioinformatics.github.io/tools/#mcp"' in html
-        assert 'rel="icon" type="image/png" href="execution/assets/makimono-favicon.png"' in html
-        assert 'rel="apple-touch-icon"' in html
-        assert 'src="execution/assets/makimono-icon.png"' in html
-        js = html.split('<script>')[1].split('</script>')[0]
-        node = ("let result; const location = {search: process.argv[1], hash: process.argv[2], "
-                "replace: url => {result = url}};" + js + ";process.stdout.write(result)")
-        for search, fragment, expected in (
-            ('', '', 'mcp'),
-            ('', '#unknown', 'mcp'),
-            ('?view=wiki', '', 'mcp'),
-            ('', '#wiki?title=A%26B&lang=en', 'wiki?title=A%26B&lang=en'),
-            ('?view=wiki', '#pixiv', 'pixiv'),
-            ('', '#niconico', 'niconico'),
-            ('', '#pokemon', 'pokemon'),
-            ('', '#diagnostics', 'diagnostics'),
-            ('', '#protocol', 'protocol'),
-        ):
-            result = subprocess.run(['node', '-e', node, search, fragment], text=True, capture_output=True, check=True)
-            assert result.stdout == 'https://myon-bioinformatics.github.io/tools/#' + expected
+def test_stub_pages_remains_a_non_publisher():
     workflow = (ROOT / '.github/workflows/stub-pages.yml').read_text()
     assert 'actions/deploy-pages' not in workflow
     # 📚 The only Pages publisher is pages.yml, and it publishes the usage guide alone (like Ironmate and DRAgoWing):
     # the tools are the portfolio's 🔌 MCP 実験室, built from main there; `build` runs the portfolio's commands here.
     pages = (ROOT / '.github/workflows/pages.yml').read_text()
-    assert 'guide_page: docs/guide.page.json' in pages and 'guide_dir' not in pages and 'write_portfolio_redirect' not in pages
+    assert 'guide_page: docs/guide.page.json' in pages and 'guide_dir' not in pages and 'actions/deploy-pages' not in pages
     assert 'uv run --locked --only-group pages python -m makimono.stub_front pages --out site/tools' in pages and 'docker' not in pages.lower()
     assert 'stub-pages-observations' in workflow
     assert '            _site/' in workflow

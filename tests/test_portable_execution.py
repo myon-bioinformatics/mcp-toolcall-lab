@@ -296,7 +296,29 @@ console.log(JSON.stringify([ok,miss,mismatch,offline]));'''.replace('CORE', json
             built = run_cli(ROOT / 'scripts/build_portable_pages.py', '--out', str(out), '--source-sha', sha, python_options=('-S',), env=ENV)
             self.assertEqual(built.returncode, 0, built.stderr)
             target = out / 'execution'
-            self.assertIn('location.replace', (out / 'index.html').read_text())
+            html = (out / 'index.html').read_text(encoding='utf-8')
+            self.assertIn('location.replace', html)
+            assert 'href="https://myon-bioinformatics.github.io/tools/#mcp"' in html
+            assert 'rel="icon" type="image/png" href="execution/assets/makimono-favicon.png"' in html
+            assert 'rel="apple-touch-icon"' in html
+            assert 'src="execution/assets/makimono-icon.png"' in html
+            js = html.split('<script>')[1].split('</script>')[0]
+            node = ("let result; const location = {search: process.argv[1], hash: process.argv[2], "
+                    "replace: url => {result = url}};" + js + ";process.stdout.write(result)")
+            for search, fragment, expected in (
+                ('', '', 'mcp'),
+                ('', '#unknown', 'mcp'),
+                ('?view=wiki', '', 'mcp'),
+                ('', '#wiki?title=A%26B&lang=en', 'wiki?title=A%26B&lang=en'),
+                ('?view=wiki', '#pixiv', 'pixiv'),
+                ('', '#niconico', 'niconico'),
+                ('', '#pokemon', 'pokemon'),
+                ('', '#diagnostics', 'diagnostics'),
+                ('', '#protocol', 'protocol'),
+            ):
+                result = run_command(Command(['node', '-e', node, search, fragment]), env=ENV)
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertEqual(result.stdout, 'https://myon-bioinformatics.github.io/tools/#' + expected)
             meta = json.loads((target / 'build.json').read_text())
             self.assertEqual(meta['source_sha'], sha)
             self.assertEqual(meta['summaries']['status'], 'not_generated')
