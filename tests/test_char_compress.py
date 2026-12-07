@@ -5,7 +5,7 @@ import importlib.util, json, re
 
 import pytest
 
-from mcp_toolcall_lab import char_compress as cc
+from makimono import char_compress as cc
 
 SAMPLE = ("Status ℹ️: we need at least 3 reviewers and at most 10 comments... "
           "It is not done because the information is incomplete; "

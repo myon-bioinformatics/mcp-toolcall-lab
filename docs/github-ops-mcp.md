@@ -1,6 +1,6 @@
 # GitHub-ops MCP server (read-only v1)
 
-`src/mcp_toolcall_lab/github_ops_server.py` is a separate FastMCP server that
+`src/makimono/github_ops_server.py` is a separate FastMCP server that
 exposes vendored [`gh_ops.py`](../vendor/gh_ops.py) — stdlib-only GitHub REST
 operations from `myon-bioinformatics/browser-test-kit` (`scripts/gh_ops.py`,
 [#9](https://github.com/myon-bioinformatics/browser-test-kit/issues/9),
@@ -12,12 +12,12 @@ UI/API/raw URLs with GitHub Pages and records direct HTTP observations.
 
 This endpoint runs separately from the mock catalog in
 `server.py` and `catalog.py`. It reuses `server.ObservabilityMiddleware`, so `tools/call` rows
-land in the same `MCP_TOOLCALL_LOG` JSONL as every other server here when
+land in the same `MAKIMONO_LOG` JSONL as every other server here when
 that variable is set — best-effort: a middleware-API mismatch is swallowed,
 never a reason the GitHub tools stop working.
 
 No Ironmate/GitHub tool already existed in this repo:
-[`mcp_client.py`](../src/mcp_toolcall_lab/mcp_client.py) is a
+[`mcp_client.py`](../src/makimono/mcp_client.py) is a
 generic, business-logic-free adapter that only logs whatever MCP tool call a
 caller hands it (see [`docs/mcp-client-call.md`](mcp-client-call.md)) — it is not
 a GitHub client and has no `gh_ops`-shaped operations to align with, so this
@@ -28,7 +28,7 @@ is new surface, not a duplicate.
 ```bash
 pip install -e '.[test]'   # or: pip install "fastmcp>=4.1.1"
 export GITHUB_TOKEN=ghp_...   # or GH_TOKEN; omit for unauthenticated (low rate limit) reads
-python -m mcp_toolcall_lab.github_ops_server
+python -m makimono.github_ops_server
 ```
 
 Streamable HTTP at `/mcp`, defaulting to `http://127.0.0.1:8010/mcp`
@@ -38,7 +38,7 @@ different port without either overriding the other's env vars).
 
 ```bash
 fastmcp list http://127.0.0.1:8010/mcp --json
-fastmcp call http://127.0.0.1:8010/mcp pr_status repo=myon-bioinformatics/mcp-toolcall-lab number=1 --json
+fastmcp call http://127.0.0.1:8010/mcp pr_status repo=myon-bioinformatics/MAKIMONO number=1 --json
 ```
 
 ## Auth

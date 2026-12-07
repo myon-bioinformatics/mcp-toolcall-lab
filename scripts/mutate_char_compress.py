@@ -1,4 +1,4 @@
-"""Small AST mutation tester for src/mcp_toolcall_lab/char_compress.py.
+"""Small AST mutation tester for src/makimono/char_compress.py.
 
 Each mutant temporarily rewrites the real source file, runs the char_compress
 tests, and restores the original (always, via ``finally``). A mutant "survives"
@@ -11,7 +11,7 @@ import ast, copy, os, subprocess, sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-TARGET = ROOT / "src/mcp_toolcall_lab/char_compress.py"
+TARGET = ROOT / "src/makimono/char_compress.py"
 TEST = "tests/test_char_compress.py"
 SWAP = {ast.Lt: ast.LtE, ast.LtE: ast.Lt, ast.Gt: ast.GtE, ast.GtE: ast.Gt,
         ast.Eq: ast.NotEq, ast.NotEq: ast.Eq, ast.Is: ast.IsNot, ast.IsNot: ast.Is,

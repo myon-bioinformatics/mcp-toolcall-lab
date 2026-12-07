@@ -29,7 +29,7 @@ from starlette.responses import RedirectResponse, Response
 from starlette.routing import Route
 
 
-from mcp_toolcall_lab.vendor_support import load_cli_args
+from makimono.vendor_support import load_cli_args
 
 
 _cli_args = load_cli_args()
@@ -37,26 +37,26 @@ Command = _cli_args.Command
 run_command = _cli_args.run_command
 
 ROOT = Path(__file__).resolve().parents[1]
-from mcp_toolcall_lab.catalog import AVAILABLE_TOOLS, TOOL_DESCRIPTIONS
-from mcp_toolcall_lab.chat_sim import new_call_id as sim_call_id, new_chat_id as sim_chat_id, send_direct, send_via_chat
-from mcp_toolcall_lab.github_ops_server import create_mcp as create_mcp_github_ops_server, gh_ops
-from mcp_toolcall_lab.mcp_client import McpClient, normalize_catalog
-from mcp_toolcall_lab.mcp_http import McpStdlibSession, extract_sse_data
-from mcp_toolcall_lab.mock.common import (
+from makimono.catalog import AVAILABLE_TOOLS, TOOL_DESCRIPTIONS
+from makimono.chat_sim import new_call_id as sim_call_id, new_chat_id as sim_chat_id, send_direct, send_via_chat
+from makimono.github_ops_server import create_mcp as create_mcp_github_ops_server, gh_ops
+from makimono.mcp_client import McpClient, normalize_catalog
+from makimono.mcp_http import McpStdlibSession, extract_sse_data
+from makimono.mock.common import (
     append_jsonl, chat_id_from_headers as chat_id_from_headers_mock_common, close_http11_sse, id_from_headers, new_call_id, new_chat_id,
     read_jsonl,
 )
-from mcp_toolcall_lab.prompt_experiment import (
+from makimono.prompt_experiment import (
     AUDIT_KEYS, DEFAULT_FIXTURE_DIR, MCP_INITIALIZE, MCP_INITIALIZED, MCP_TOOLS_CALL, MCP_TOOLS_LIST, VERDICT_FAIL, VERDICT_PASS, hop_method,
     hop_request, hop_response, hop_was_sent, iter_cases, iter_mcp_hops, load_case, main as main_prompt_experiment, mcp_call_hops, replay_case,
     replay_fixtures, request_header, response_header, tool_result_messages, write_audit,
 )
-from mcp_toolcall_lab.record import (
+from makimono.record import (
     chat_id_from_headers, mcp_tool_calls, new_call_id as record_call_id, new_chat_id as record_chat_id, read_jsonl as record_read_jsonl,
     record_call, record_protocol_event, resolve_correlation, usable_session_id,
 )
-from mcp_toolcall_lab.server import _session_id, create_mcp
-from mcp_toolcall_lab.trace_probe import (
+from makimono.server import _session_id, create_mcp
+from makimono.trace_probe import (
     FoundId, Hop, classify_value, cluster_hops, collect_hops, extract_ids_from_text, extract_ids_from_url, kinds_catalog, main, probe,
     resume_chat_path, snapshot_trace,
 )
@@ -140,7 +140,7 @@ def test_two_no_session_calls_are_not_correlated() -> None:
 # ═══ · trace ═════════════════════════════════════════════════════════════════════════════════════════════
 # Trace a tool call from both delivery paths: chat-simulated and direct-to-MCP.
 #
-# Every ``tools/call`` this mock server handles is logged to MCP_TOOLCALL_LOG
+# Every ``tools/call`` this mock server handles is logged to MAKIMONO_LOG
 # (when set) with whatever the caller put in the request's `_meta` field. That
 # means a "chat経由" call (through ``chat_sim.send_via_chat``, which builds the
 # same OpenAI-compatible tool_calls/tool-role messages Open WebUI and most
@@ -158,7 +158,7 @@ def _read_events(log_path: Path) -> list[dict]:
 async def test_chat_path_is_traceable_via_the_shared_log():
     with tempfile.TemporaryDirectory() as tmp:
         log_path = Path(tmp) / "toolcalls.jsonl"
-        with running_mcp_server(MCP_TOOLCALL_LOG=str(log_path)) as server:
+        with running_mcp_server(MAKIMONO_LOG=str(log_path)) as server:
             trace = await send_via_chat(
                 server.url,
                 user_text="Where is Exampleville?",
@@ -191,7 +191,7 @@ async def test_chat_path_is_traceable_via_the_shared_log():
 async def test_direct_path_is_traceable_via_the_shared_log():
     with tempfile.TemporaryDirectory() as tmp:
         log_path = Path(tmp) / "toolcalls.jsonl"
-        with running_mcp_server(MCP_TOOLCALL_LOG=str(log_path)) as server:
+        with running_mcp_server(MAKIMONO_LOG=str(log_path)) as server:
             result = await send_direct(
                 server.url,
                 tool_name="find_stations",
@@ -214,7 +214,7 @@ async def test_chat_and_direct_paths_share_the_same_log_schema():
     """Same row shape from either delivery path — only `meta` tells them apart."""
     with tempfile.TemporaryDirectory() as tmp:
         log_path = Path(tmp) / "toolcalls.jsonl"
-        with running_mcp_server(MCP_TOOLCALL_LOG=str(log_path)) as server:
+        with running_mcp_server(MAKIMONO_LOG=str(log_path)) as server:
             await send_via_chat(
                 server.url,
                 user_text="stations near Matsudo",
@@ -238,7 +238,7 @@ async def test_chat_and_direct_paths_share_the_same_log_schema():
 async def test_chat_path_unknown_tool_is_traceable_as_an_error():
     with tempfile.TemporaryDirectory() as tmp:
         log_path = Path(tmp) / "toolcalls.jsonl"
-        with running_mcp_server(MCP_TOOLCALL_LOG=str(log_path)) as server:
+        with running_mcp_server(MAKIMONO_LOG=str(log_path)) as server:
             trace = await send_via_chat(
                 server.url,
                 user_text="find the transaction price",
@@ -386,7 +386,7 @@ def test_cli_kinds_and_probe(tmp_path: Path) -> None:
         encoding="utf-8",
     )
     kinds_proc = run_command(
-        Command([sys.executable, "-m", "mcp_toolcall_lab.trace_probe", "kinds"]),
+        Command([sys.executable, "-m", "makimono.trace_probe", "kinds"]),
         cwd=ROOT,
     )
     assert kinds_proc.returncode == 0, kinds_proc.stderr
@@ -397,7 +397,7 @@ def test_cli_kinds_and_probe(tmp_path: Path) -> None:
         Command([
             sys.executable,
             "-m",
-            "mcp_toolcall_lab.trace_probe",
+            "makimono.trace_probe",
             "--chat-id",
             "chat_" + "a" * 24,
             "--mcp-log",
@@ -513,7 +513,7 @@ def test_usable_session_id_keeps_missingness() -> None:
 
 def test_record_call_keeps_meta_and_adds_debug(tmp_path: Path, monkeypatch) -> None:
     log = tmp_path / "toolcalls.jsonl"
-    monkeypatch.setenv("MCP_TOOLCALL_LOG", str(log))
+    monkeypatch.setenv("MAKIMONO_LOG", str(log))
     record_call(
         tool="find_municipalities",
         arguments={"query": "Exampleville"},
@@ -532,13 +532,13 @@ def test_record_call_keeps_meta_and_adds_debug(tmp_path: Path, monkeypatch) -> N
     assert row["message_id"] == "owui-msg-row"
     assert row["debug"]["result_n"] == 1
     assert row["duration_ms"] == 1.5
-    monkeypatch.delenv("MCP_TOOLCALL_LOG", raising=False)
-    assert os.environ.get("MCP_TOOLCALL_LOG") is None
+    monkeypatch.delenv("MAKIMONO_LOG", raising=False)
+    assert os.environ.get("MAKIMONO_LOG") is None
 
 
 def test_protocol_events_are_not_tool_calls(tmp_path: Path, monkeypatch) -> None:
     log = tmp_path / "toolcalls.jsonl"
-    monkeypatch.setenv("MCP_TOOLCALL_LOG", str(log))
+    monkeypatch.setenv("MAKIMONO_LOG", str(log))
     record_protocol_event(
         event="initialize",
         debug={"session_id": "sess-1", "request_id": "req-1"},
@@ -560,7 +560,7 @@ def test_protocol_events_are_not_tool_calls(tmp_path: Path, monkeypatch) -> None
 def test_live_server_takes_x_chat_id_then_reuses_session() -> None:
     with tempfile.TemporaryDirectory() as tmp:
         log_path = Path(tmp) / "toolcalls.jsonl"
-        with running_mcp_server(MCP_TOOLCALL_LOG=str(log_path)) as server:
+        with running_mcp_server(MAKIMONO_LOG=str(log_path)) as server:
             session = McpHttpxSession(server.url)
             session.initialize()
             headers = {
@@ -761,7 +761,7 @@ def test_stream_branch_closes_http11_connection() -> None:
     source = Path(mock.__file__).read_text(encoding="utf-8")
     assert "close_http11_sse" in source
     assert "MESSAGE_ID_HEADER_KEYS" in source
-    common = (ROOT / "src" / "mcp_toolcall_lab" / "mock" / "common.py").read_text(
+    common = (ROOT / "src" / "makimono" / "mock" / "common.py").read_text(
         encoding="utf-8"
     )
     assert 'send_header("Connection", "close")' in common
@@ -887,7 +887,7 @@ def test_http_argument_only_growth_is_logged_without_secrets(tmp_path, monkeypat
     import urllib.request
     import urllib.error
     from http.server import ThreadingHTTPServer
-    from mcp_toolcall_lab.history_growth import measure
+    from makimono.history_growth import measure
 
     log = tmp_path / "ingress.jsonl"
     monkeypatch.setattr(mock, "LOG_PATH", str(log))
@@ -1249,7 +1249,7 @@ def comment(index, author="alice", body=None):
 def wired(monkeypatch):
     """Build a fresh server; return (mcp, patch_client) where patch_client(routes) makes
     every tool call in this test use a stubbed gh_ops.Client with the given routes."""
-    import mcp_toolcall_lab.github_ops_server as gos
+    import makimono.github_ops_server as gos
 
     mcp = create_mcp_github_ops_server()
 
@@ -1276,15 +1276,15 @@ def _data(result):
 async def test_observability_failure_is_nonfatal_and_warns_only_when_enabled(
     monkeypatch, capsys, failure_stage, trace_path
 ):
-    import mcp_toolcall_lab.github_ops_server as gos
+    import makimono.github_ops_server as gos
 
     if trace_path is None:
-        monkeypatch.delenv("MCP_TOOLCALL_LOG", raising=False)
+        monkeypatch.delenv("MAKIMONO_LOG", raising=False)
     else:
-        monkeypatch.setenv("MCP_TOOLCALL_LOG", trace_path)
+        monkeypatch.setenv("MAKIMONO_LOG", trace_path)
     if failure_stage == "import":
         monkeypatch.setitem(
-            sys.modules, "mcp_toolcall_lab.server", ModuleType("unavailable_server")
+            sys.modules, "makimono.server", ModuleType("unavailable_server")
         )
     else:
         def fail_registration(self, middleware):
@@ -1321,9 +1321,9 @@ async def test_observability_failure_is_nonfatal_and_warns_only_when_enabled(
 
 
 async def test_observability_success_does_not_warn(monkeypatch, capsys):
-    import mcp_toolcall_lab.github_ops_server as gos
+    import makimono.github_ops_server as gos
 
-    monkeypatch.setenv("MCP_TOOLCALL_LOG", "/private/trace.jsonl")
+    monkeypatch.setenv("MAKIMONO_LOG", "/private/trace.jsonl")
     registered = []
     original = gos.FastMCP.add_middleware
 
@@ -1820,7 +1820,7 @@ async def test_fleet_query_is_listed_and_reports_a_missing_vendored_planner(wire
     names = {tool.name for tool in await mcp.list_tools()}
     assert "fleet_query" in names
     monkeypatch.delenv("VENDOR_FLEET_PLAN_PY", raising=False)
-    import mcp_toolcall_lab.github_ops_server as gos
+    import makimono.github_ops_server as gos
 
     monkeypatch.setattr(gos, "FLEET_PLAN_PATH", gos.REPO_ROOT / "nowhere" / "vendor_fleet_plan.py")
     async with FastMCPClient(transport=mcp) as client:
@@ -1847,7 +1847,7 @@ async def test_fleet_query_delegates_to_the_vendored_query_and_never_touches_git
 ):
     mcp, patch_client = wired
     _client, stub = patch_client({})  # any GitHub call would raise KeyError inside the stub
-    import mcp_toolcall_lab.github_ops_server as gos
+    import makimono.github_ops_server as gos
     monkeypatch.setenv("VENDOR_FLEET_PLAN_PY", str(_fake_fleet_plan(tmp_path)))
     planner = gos.load_fleet_plan()
     assert gos.load_gh_ops() is gos.gh_ops
@@ -1887,7 +1887,7 @@ async def test_fleet_query_schema_bounds_kind_severity_and_https_graph(wired):
 async def test_fleet_query_uses_real_vendored_planner_for_a_valid_empty_graph(wired, monkeypatch):
     """No matches is a successful query, not an MCP transport/planner error."""
     mcp, _ = wired
-    import mcp_toolcall_lab.github_ops_server as gos
+    import makimono.github_ops_server as gos
     monkeypatch.delenv("VENDOR_FLEET_PLAN_PY", raising=False)
     planner = gos.load_fleet_plan()
     monkeypatch.setattr(planner, "load_graph", lambda *_a, **_kw: FLEET_DOC)
@@ -1905,7 +1905,7 @@ async def test_fleet_query_real_planner_errors_and_recovery(wired, monkeypatch, 
     from io import BytesIO
     from urllib.error import URLError
     import urllib.request
-    import mcp_toolcall_lab.github_ops_server as gos
+    import makimono.github_ops_server as gos
 
     mcp, _ = wired
     monkeypatch.delenv("VENDOR_FLEET_PLAN_PY", raising=False)
@@ -2028,7 +2028,7 @@ class FakeSession_mcp_trace:
 
 def test_representative_mcp_call_records_shared_trace(tmp_path, monkeypatch):
     log = tmp_path / "calls.jsonl"
-    monkeypatch.setenv("MCP_TOOLCALL_LOG", str(log))
+    monkeypatch.setenv("MAKIMONO_LOG", str(log))
     session = FakeSession_mcp_trace()
     client = McpClient(session)
 
@@ -2054,7 +2054,7 @@ def test_representative_mcp_call_records_shared_trace(tmp_path, monkeypatch):
 
 def test_failed_mcp_call_records_error_then_reraises(tmp_path, monkeypatch):
     log = tmp_path / "calls.jsonl"
-    monkeypatch.setenv("MCP_TOOLCALL_LOG", str(log))
+    monkeypatch.setenv("MAKIMONO_LOG", str(log))
     client = McpClient(FakeSession_mcp_trace(error=RuntimeError("mcp unavailable")))
 
     with pytest.raises(RuntimeError, match="mcp unavailable"):
@@ -2069,10 +2069,10 @@ def test_failed_mcp_call_records_error_then_reraises(tmp_path, monkeypatch):
 
 
 def test_caller_trace_is_not_counted_as_server_tool_call(tmp_path, monkeypatch):
-    from mcp_toolcall_lab.record import mcp_tool_calls
+    from makimono.record import mcp_tool_calls
 
     log = tmp_path / "calls.jsonl"
-    monkeypatch.setenv("MCP_TOOLCALL_LOG", str(log))
+    monkeypatch.setenv("MAKIMONO_LOG", str(log))
     McpClient(FakeSession_mcp_trace()).call("search_repository_metadata", {"query": "markdown"})
 
     rows = record_read_jsonl(str(log))
@@ -2166,7 +2166,7 @@ def test_initialize_and_tools_list_round_trips() -> None:
         assert request["method"] == MCP_INITIALIZE
         assert request["params"]["protocolVersion"] == "2025-06-18"
         assert result["protocolVersion"] == "2025-06-18"
-        assert result["serverInfo"]["name"] == "mcp-toolcall-lab"
+        assert result["serverInfo"]["name"] == "makimono"
         assert response_header(init, "Mcp-Session-Id") == case["ui"]["mcp_session_id"]
 
         listed = hops[MCP_TOOLS_LIST]

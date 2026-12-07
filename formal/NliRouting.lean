@@ -6,7 +6,7 @@ The catalog, family memberships, expected labels, and candidate scores are fixed
 for one turn. A strict maximum is represented by its score occurring once.
 -/
 
-namespace McpToolcallLab
+namespace Makimono
 
 abbrev Tool := Nat
 abbrev Family := Option Nat
@@ -154,4 +154,4 @@ theorem dispatch_requires_guards (catalog offered : List Tool) (tool : Tool)
   simp only [dispatchAllowed, Bool.and_eq_true, List.contains_iff_mem] at allowed
   exact ⟨allowed.1.1.1, allowed.1.2, allowed.1.1.2, allowed.2⟩
 
-end McpToolcallLab
+end Makimono

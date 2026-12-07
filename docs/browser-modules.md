@@ -15,7 +15,7 @@ generated module below. The asset is supplied by the caller; the helper
 does not build, acquire or run it.
 
 ```python
-from mcp_toolcall_lab.browser_entry import entry_module
+from makimono.browser_entry import entry_module
 
 source = entry_module(
     "./exceljs.mjs",

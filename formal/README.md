@@ -2,8 +2,8 @@
 
 [Aoi のリクエスト選択](https://github.com/myon-bioinformatics/Aoi/blob/main/formal/README.md) と同様に、
 一度の選択に使う入力を固定し、Lean 4.36.0 と実装を直接呼ぶ Python テストで検査する。
-対象は [候補選択](../src/mcp_toolcall_lab/jev_router.py) と
-[`Session.ask` 後のモデルからの道具呼び出し](../src/mcp_toolcall_lab/mcp_inprocess.py) である。
+対象は [候補選択](../src/makimono/jev_router.py) と
+[`Session.ask` 後のモデルからの道具呼び出し](../src/makimono/mcp_inprocess.py) である。
 
 | Lean の表現 | 実装との対応 |
 |---|---|
@@ -43,15 +43,15 @@ Lean の検査と公理監査は、Aoi と同じ親リポジトリの
 ```sh
 python -S ../myon-bioinformatics/lean_verify.py \
   --cwd formal --required \
-  --theorem McpToolcallLab.existing_candidates_preserved \
-  --theorem McpToolcallLab.invalid_scores_preserve_route \
-  --theorem McpToolcallLab.accepted_scores_valid \
-  --theorem McpToolcallLab.accepted_unique_winner \
-  --theorem McpToolcallLab.no_qualified_score_preserves_route \
-  --theorem McpToolcallLab.qualified_score_enables_selection \
-  --theorem McpToolcallLab.accepted_family_has_registered_tool \
-  --theorem McpToolcallLab.offered_tools_registered \
-  --theorem McpToolcallLab.dispatch_requires_guards \
+  --theorem Makimono.existing_candidates_preserved \
+  --theorem Makimono.invalid_scores_preserve_route \
+  --theorem Makimono.accepted_scores_valid \
+  --theorem Makimono.accepted_unique_winner \
+  --theorem Makimono.no_qualified_score_preserves_route \
+  --theorem Makimono.qualified_score_enables_selection \
+  --theorem Makimono.accepted_family_has_registered_tool \
+  --theorem Makimono.offered_tools_registered \
+  --theorem Makimono.dispatch_requires_guards \
   --json-output build/lean-verification.json \
   NliRouting.lean
 ```

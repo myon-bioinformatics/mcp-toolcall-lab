@@ -15,7 +15,7 @@ list derived from that extract.
 
 Published `#wiki` fetches MediaWiki directly from the browser by default,
 using `origin=*`. No hosted Deno service or API key is required.
-Optionally bake `MCP_TOOLCALL_LAB_PAGES_MCP_URL` into Pages (`data-mcp-url`)
+Optionally bake `MAKIMONO_PAGES_MCP_URL` into Pages (`data-mcp-url`)
 to use Streamable HTTP MCP: initialize → initialized → tools/list → tools/call,
 with negotiated protocol and session headers and SSE responses. A configured
 MCP failure is displayed rather than silently switching to direct access.
@@ -52,7 +52,7 @@ API sidesteps this: it returns plain text, already stripped of that
 markup, with `== Heading ==`-style section markers. The stub displays
 that extract HTML-escaped. `_wiki_headings_to_atx()` rewrites the
 markers to ATX (`## Heading`) only to build the heading list / section
-split via `mcp_toolcall_lab.markdown_lib.parse_sections()`. One
+split via `makimono.markdown_lib.parse_sections()`. One
 heading-splitter, not a second parser for "real" documents, and not a
 claim that markdown.py can ingest Wikipedia HTML.
 
@@ -125,8 +125,8 @@ field was already ATX before #34; only the body-boundary rule changed.
 server process (and inside the stub process when `/wiki` runs
 in-process):
 
-- default TTL 5 minutes (`MCP_TOOLCALL_LAB_WIKI_CACHE_TTL`)
-- default size 16 canonical articles (`MCP_TOOLCALL_LAB_WIKI_CACHE_MAXSIZE`)
+- default TTL 5 minutes (`MAKIMONO_WIKI_CACHE_TTL`)
+- default size 16 canonical articles (`MAKIMONO_WIKI_CACHE_MAXSIZE`)
 - a MediaWiki redirect stores the requested title and the canonical
   title on the **same** entry; heading switches reuse it
 - the cache lock is **not** held during loader/HTTP; same-title misses
@@ -155,7 +155,7 @@ browser → Wikipedia Streamable HTTP MCP. `#wiki` is still on
 `index.html`, not a second Pages route.
 
 ```bash
-python -m mcp_toolcall_lab.stub_front serve --port 8765
+python -m makimono.stub_front serve --port 8765
 # open http://127.0.0.1:8765/wiki
 # Pages browser MCP UI: https://myon-bioinformatics.github.io/tools/#wiki
 ```
@@ -168,11 +168,11 @@ and `huggingface.co`). Default `pytest -q` never depends on Wikipedia:
 
 - `tests/test_wikipedia_tool.py` mocks
   `urllib.request.urlopen` with a MediaWiki API response shape
-- `MCP_TOOLCALL_LAB_WIKIPEDIA_FIXTURE` points at
+- `MAKIMONO_WIKIPEDIA_FIXTURE` points at
   `fixtures/wikipedia/exampleville_extract.json` for deterministic CI
   screenshots
 - one real-network test remains gated behind
-  `MCP_TOOLCALL_LAB_LIVE_WIKIPEDIA=1`
+  `MAKIMONO_LIVE_WIKIPEDIA=1`
 
 Playwright CLI screenshots are **not** part of `pytest -q`. They live in
 the dedicated workflow `.github/workflows/wikipedia-article-screenshot.yml`
@@ -183,7 +183,7 @@ pip install -e '.[browser-test]'
 playwright install chromium
 python scripts/wikipedia_article_screenshot.py --out test-results/wiki-screenshots
 # live Wikipedia, explicit:
-MCP_TOOLCALL_LAB_LIVE_WIKIPEDIA=1 python scripts/wikipedia_article_screenshot.py --live
+MAKIMONO_LIVE_WIKIPEDIA=1 python scripts/wikipedia_article_screenshot.py --live
 ```
 
 The script invokes `python -m playwright screenshot --full-page` against

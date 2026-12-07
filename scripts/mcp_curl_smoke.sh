@@ -6,7 +6,7 @@
 # Python SDKs.
 #
 # Usage:
-#   python -m mcp_toolcall_lab &            # start the mock (default :8000)
+#   python -m makimono &            # start the mock (default :8000)
 #   scripts/mcp_curl_smoke.sh                 # defaults to http://127.0.0.1:8000/mcp
 #   scripts/mcp_curl_smoke.sh http://host:port/mcp
 #

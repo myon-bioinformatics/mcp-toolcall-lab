@@ -2,11 +2,11 @@
 import hashlib, json, os, subprocess, sys, tempfile, unittest, zipfile
 from html.parser import HTMLParser; from pathlib import Path
 
-from mcp_toolcall_lab.adapters.engine_adapter import distill_engine_adapter, export_adapter_cache, extract_engine_spec
-from mcp_toolcall_lab.portable_execution import CONTRACT, execute, request_sha256
+from makimono.adapters.engine_adapter import distill_engine_adapter, export_adapter_cache, extract_engine_spec
+from makimono.portable_execution import CONTRACT, execute, request_sha256
 
 
-from mcp_toolcall_lab.vendor_support import load_cli_args
+from makimono.vendor_support import load_cli_args
 
 
 _cli_args = load_cli_args()
@@ -15,8 +15,8 @@ run_cli = _cli_args.run_cli
 run_command = _cli_args.run_command
 
 ROOT = Path(__file__).resolve().parents[1]
-CLI = ROOT / 'src/mcp_toolcall_lab/static/portable_cli.mjs'
-CORE = ROOT / 'src/mcp_toolcall_lab/static/portable_execution.mjs'
+CLI = ROOT / 'src/makimono/static/portable_cli.mjs'
+CORE = ROOT / 'src/makimono/static/portable_execution.mjs'
 ENV = {**os.environ, 'PYTHONPATH': str(ROOT / 'src'), 'PYTHON': sys.executable}
 
 
@@ -90,7 +90,7 @@ class PortableExecutionTests(unittest.TestCase):
         self.assertEqual(execute(value, native_only=True)['error']['code'], 'runtime_unavailable')
 
     def test_summary_directory_uses_shared_verifier_in_both_clis(self):
-        from mcp_toolcall_lab.portable_summary_build import build_summaries
+        from makimono.portable_summary_build import build_summaries
         with tempfile.TemporaryDirectory() as directory:
             out = Path(directory) / 'artifacts with spaces'
             manifest = build_summaries(out, source_sha='a' * 40)
@@ -168,7 +168,7 @@ class PortableExecutionTests(unittest.TestCase):
 
     def test_malformed_utf8_is_rejected_by_both_clis(self):
         raw = b'{"schema":"lab-execution/1","operation":"trace_summary","input":{"jsonl":"\xff"}}'
-        for command in [['node', str(CLI)], [sys.executable, '-S', '-m', 'mcp_toolcall_lab.portable_execution']]:
+        for command in [['node', str(CLI)], [sys.executable, '-S', '-m', 'makimono.portable_execution']]:
             proc = run_command(Command(command), stdin=raw, env=ENV)
             self.assertEqual(proc.returncode, 0, proc.stderr)
             self.assertEqual(json.loads(proc.stdout)['error']['code'], 'invalid_input')
@@ -176,7 +176,7 @@ class PortableExecutionTests(unittest.TestCase):
     def test_python_rejects_non_utf8_and_excessive_json_depth(self):
         values = [b'\xef\xbb\xbf' + json.dumps(request()).encode(), json.dumps(request()).encode('utf-16'), json.dumps(request()).encode('utf-32'), ('[' * 10000 + '0' + ']' * 10000).encode()]
         for raw in values:
-            proc = run_command(Command([sys.executable, '-S', '-m', 'mcp_toolcall_lab.portable_execution']), stdin=raw, env=ENV)
+            proc = run_command(Command([sys.executable, '-S', '-m', 'makimono.portable_execution']), stdin=raw, env=ENV)
             self.assertEqual(proc.returncode, 0, proc.stderr)
             self.assertEqual(json.loads(proc.stdout)['error']['code'], 'invalid_input')
 
@@ -223,7 +223,7 @@ console.log(JSON.stringify([ok,miss,mismatch,offline]));'''.replace('CORE', json
         with tempfile.TemporaryDirectory() as directory:
             log = Path(directory) / 'audit.jsonl'
             value = request(jsonl='{"secret":"do-not-log"}')
-            result = run_command(Command([sys.executable, '-S', '-m', 'mcp_toolcall_lab.portable_execution']), stdin=json.dumps(value), env={**ENV, 'MCP_TOOLCALL_LOG': str(log)})
+            result = run_command(Command([sys.executable, '-S', '-m', 'makimono.portable_execution']), stdin=json.dumps(value), env={**ENV, 'MAKIMONO_LOG': str(log)})
             self.assertEqual(result.returncode, 0, result.stderr)
             self.assertEqual(json.loads(result.stdout)['status'], 'ok')
             row = json.loads(log.read_text())
@@ -256,8 +256,8 @@ console.log(JSON.stringify([ok,miss,mismatch,offline]));'''.replace('CORE', json
             BrandingParser().feed((target / 'index.html').read_text())
             logo = next(attrs for tag, attrs in elements if tag == 'img' and attrs.get('class') == 'brand-logo')
             favicon = next(attrs for tag, attrs in elements if tag == 'link' and attrs.get('rel') == 'icon')
-            self.assertEqual(logo['src'], 'assets/mcp-toolcall-lab-logo.png')
-            self.assertEqual(favicon['href'], 'assets/mcp-toolcall-lab-favicon-artwork.png')
+            self.assertEqual(logo['src'], 'assets/makimono-logo.png')
+            self.assertEqual(favicon['href'], 'assets/makimono-favicon-artwork.png')
             self.assertEqual(favicon['type'], 'image/png')
             self.assertEqual(favicon['sizes'], '180x180')
             self.assertTrue(logo['alt'])
@@ -269,11 +269,11 @@ console.log(JSON.stringify([ok,miss,mismatch,offline]));'''.replace('CORE', json
             self.assertEqual(example[0]['result'], [{'code': '90001', 'name': 'Exampleville', 'prefecture': 'Example Region'}])
             for filename, digest in meta['assets'].items():
                 self.assertEqual(hashlib.sha256((target / filename).read_bytes()).hexdigest(), digest)
-            self.assertEqual((target / 'runtime/src/mcp_toolcall_lab/static/portable_execution.mjs').read_bytes(), CORE.read_bytes())
+            self.assertEqual((target / 'runtime/src/makimono/static/portable_execution.mjs').read_bytes(), CORE.read_bytes())
             extracted = Path(directory) / 'extracted'
             with zipfile.ZipFile(target / 'runtime.zip') as archive:
                 archive.extractall(extracted)
-            proc = run_command(Command([sys.executable, '-S', '-m', 'mcp_toolcall_lab.portable_execution']), stdin=(target / 'example-request.json').read_text(), cwd=extracted, env={**os.environ, 'PYTHONPATH': str(extracted / 'src')})
+            proc = run_command(Command([sys.executable, '-S', '-m', 'makimono.portable_execution']), stdin=(target / 'example-request.json').read_text(), cwd=extracted, env={**os.environ, 'PYTHONPATH': str(extracted / 'src')})
             self.assertEqual(proc.returncode, 0, proc.stderr)
             self.assertEqual(json.loads(proc.stdout)['metrics']['tool_calls'], 2)
             self.assertTrue((extracted / 'LICENSE').is_file())
@@ -293,7 +293,7 @@ console.log(JSON.stringify([ok,miss,mismatch,offline]));'''.replace('CORE', json
         self.assertIn('ENV LD_LIBRARY_PATH=/app', docker)
         self.assertLess(docker.index('RUN /app/llama-server --version'), docker.index('RUN python3 -S scripts/fetch_tiny_cpu_gguf.py'))
         self.assertNotIn('CMD', docker)
-        for name in ('mcp-toolcall-lab-logo.png', 'mcp-toolcall-lab-favicon-artwork.png'):
+        for name in ('makimono-logo.png', 'makimono-favicon-artwork.png'):
             self.assertIn('docs/assets/' + name, docker)
 
     def test_export_rejects_private_output_overlap_or_preexisting_files(self):

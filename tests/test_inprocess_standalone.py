@@ -6,9 +6,9 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'src'))
-from mcp_toolcall_lab.vendor_support import load_cli_args
+from makimono.vendor_support import load_cli_args
 
-SOURCE = ROOT / 'src/mcp_toolcall_lab/mcp_inprocess.py'
+SOURCE = ROOT / 'src/makimono/mcp_inprocess.py'
 
 
 class StandaloneSessionTest(unittest.TestCase):
@@ -30,7 +30,7 @@ assert route['fallback_reason'] == 'no_backend' and route['offered'] == ['echo']
 assert session.call('echo', {'value': 3})['result'] == '3'
 assert session.call('echo', {'value': True})['ok'] is False
 assert seen == [('echo', {'value': 3})]
-assert not any(n == 'mcp_toolcall_lab' or n.startswith('mcp_toolcall_lab.') for n in sys.modules)
+assert not any(n == 'makimono' or n.startswith('makimono.') for n in sys.modules)
 print(json.dumps(session.summary()))
 '''
         with tempfile.TemporaryDirectory() as isolated:
@@ -40,7 +40,7 @@ print(json.dumps(session.summary()))
         self.assertEqual(summary['outcomes'], {'✅': 1, '⚠️': 0, '❌': 1})
 
     def test_standalone_source_can_use_the_canonical_optional_router(self):
-        from mcp_toolcall_lab.jev_backend import KeywordBackend
+        from makimono.jev_backend import KeywordBackend
 
         session_type = runpy.run_path(str(SOURCE))['Session']
         tool = {'name': 'repo', 'description': 'repository', 'inputSchema': {'type': 'object'}}

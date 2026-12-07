@@ -1,4 +1,4 @@
-# mcp-toolcall-lab
+# MAKIMONO
 
 A tiny README-shaped corpus for the stdlib stub front. Headings here are the
 deterministic "model": send the title, get this section's body.

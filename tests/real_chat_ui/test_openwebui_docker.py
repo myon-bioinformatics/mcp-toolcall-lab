@@ -1,7 +1,7 @@
 """Real Open WebUI in Docker: type, click Send, then assert the product wire loop.
 
-Selectors and login live in ``mcp_toolcall_lab.frontends`` /
-``mcp_toolcall_lab.chat_ui``. This module does not invent a second protocol:
+Selectors and login live in ``makimono.frontends`` /
+``makimono.chat_ui``. This module does not invent a second protocol:
 it reads the OpenAI mock log and the MCP JSONL the mocks already write.
 """
 
@@ -12,17 +12,17 @@ from pathlib import Path
 
 import pytest
 
-from mcp_toolcall_lab.antipatterns import write_observation
-from mcp_toolcall_lab.chat_ui import (
+from makimono.antipatterns import write_observation
+from makimono.chat_ui import (
     classify_send_result,
     enable_mcp_picker,
     login,
     type_and_send,
     wait_for_assistant,
 )
-from mcp_toolcall_lab.frontends import OPENWEBUI
-from mcp_toolcall_lab.mock.common import read_jsonl
-from mcp_toolcall_lab.trace_probe import snapshot_trace
+from makimono.frontends import OPENWEBUI
+from makimono.mock.common import read_jsonl
+from makimono.trace_probe import snapshot_trace
 from tests.real_chat_ui.openwebui_loop import (
     attach_openwebui_chat_api_collector,
     assert_openwebui_tool_loop,
@@ -33,7 +33,7 @@ pytest.importorskip("playwright.sync_api")
 from playwright.sync_api import sync_playwright  # noqa: E402
 
 OPEN_WEBUI_BASE_URL = os.environ.get("OPEN_WEBUI_BASE_URL", "").rstrip("/")
-MCP_LOG = Path(os.environ.get("MCP_TOOLCALL_LOG", "test-results/mcp-toolcalls.jsonl"))
+MCP_LOG = Path(os.environ.get("MAKIMONO_LOG", "test-results/mcp-toolcalls.jsonl"))
 OPENAI_LOG = Path(os.environ.get("OPENAI_MOCK_LOG", "test-results/openai-mock.jsonl"))
 OBSERVED = Path(os.environ.get("ANTIPATTERN_LOG", "test-results/antipatterns.jsonl"))
 CHAT_MESSAGE = os.environ.get("OPENWEBUI_CHAT_MESSAGE", OPENWEBUI.sample_prompt)

@@ -27,7 +27,7 @@ INCIDENT_HOSTS = (
 )
 INCIDENT_MARKER = b"Your client successfully connected to the site."
 MAX_BODY = 65536
-USER_AGENT = "mcp-toolcall-lab-runtime-trust/1"
+USER_AGENT = "makimono-runtime-trust/1"
 ENV_NAMES = (
     "SSL_CERT_FILE", "SSL_CERT_DIR", "SSLKEYLOGFILE", "PYTHONHTTPSVERIFY",
     "REQUESTS_CA_BUNDLE", "CURL_CA_BUNDLE", "PIP_CERT", "PIP_CLIENT_CERT",

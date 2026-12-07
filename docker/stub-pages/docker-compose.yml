@@ -17,7 +17,7 @@
 #   docker compose -f docker-compose.yml -f docker-compose.gguf.yml up --build
 networks:
   lab:
-    name: mcp-toolcall-lab-pages
+    name: makimono-pages
     driver: bridge
 
 services:
@@ -28,7 +28,7 @@ services:
     environment:
       MCP_HOST: "0.0.0.0"
       MCP_PORT: "8000"
-      MCP_TOOLCALL_LOG: /logs/mcp-toolcalls.jsonl
+      MAKIMONO_LOG: /logs/mcp-toolcalls.jsonl
     volumes:
       - ../../test-results:/logs
     networks: [lab]
@@ -83,7 +83,7 @@ services:
       STUB_PORT: "8765"
       STUB_MCP_URL: http://mcp-mock:8000/mcp
       STUB_CPU_LLM_URL: http://cpu-llm:8080/v1
-      MCP_TOOLCALL_LOG: /logs/mcp-toolcalls.jsonl
+      MAKIMONO_LOG: /logs/mcp-toolcalls.jsonl
     volumes:
       - ../../test-results:/logs
       - ../../fixtures/stub_front:/app/fixtures/stub_front:ro

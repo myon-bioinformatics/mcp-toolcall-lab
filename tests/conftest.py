@@ -13,7 +13,7 @@ import pytest
 
 @pytest.fixture(autouse=True)
 def _reset_wikipedia_article_cache() -> None:
-    from mcp_toolcall_lab.wikipedia_tool import reset_article_cache
+    from makimono.wikipedia_tool import reset_article_cache
 
     reset_article_cache()
     yield

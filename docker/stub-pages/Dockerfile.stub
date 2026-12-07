@@ -14,4 +14,4 @@ ENV PYTHONPATH=/app/src
 ENV STUB_HOST=0.0.0.0
 ENV STUB_PORT=8765
 EXPOSE 8765
-CMD ["python", "-m", "mcp_toolcall_lab.stub_front", "serve"]
+CMD ["python", "-m", "makimono.stub_front", "serve"]

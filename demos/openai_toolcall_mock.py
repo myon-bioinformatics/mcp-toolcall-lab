@@ -27,7 +27,7 @@ import json, os, sys, time, uuid
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer; from typing import Any; from urllib.parse import urlparse
 
 try:
-    from mcp_toolcall_lab.mock.common import (
+    from makimono.mock.common import (
         CHAT_ID_HEADER_KEYS,
         MESSAGE_ID_HEADER_KEYS,
         append_jsonl,
@@ -136,7 +136,7 @@ def _models_payload() -> dict[str, Any]:
                 "id": MODEL_ID,
                 "object": "model",
                 "created": 0,
-                "owned_by": "mcp-toolcall-lab",
+                "owned_by": "makimono",
             }
         ],
     }
@@ -263,7 +263,7 @@ def _final_message() -> dict[str, Any]:
         "role": "assistant",
         "content": (
             "Exampleville (code 90001) is in Example Region. "
-            "This came from the mcp-toolcall-lab mock tool find_municipalities."
+            "This came from the makimono mock tool find_municipalities."
         ),
     }
 

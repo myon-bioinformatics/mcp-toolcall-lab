@@ -3,11 +3,11 @@
 export const DEFAULT_LANG = "en";
 export const WIKIPEDIA_API = "https://{lang}.wikipedia.org/w/api.php";
 export const USER_AGENT =
-  "mcp-toolcall-lab-wikipedia/0.1 (https://github.com/myon-bioinformatics/mcp-toolcall-lab; lab demo, not production traffic)";
+  "makimono-wikipedia/0.1 (https://github.com/myon-bioinformatics/MAKIMONO; lab demo, not production traffic)";
 export const TIMEOUT_MS = 10_000;
-export const FIXTURE_ENV = "MCP_TOOLCALL_LAB_WIKIPEDIA_FIXTURE";
-export const CACHE_TTL_ENV = "MCP_TOOLCALL_LAB_WIKI_CACHE_TTL";
-export const CACHE_MAXSIZE_ENV = "MCP_TOOLCALL_LAB_WIKI_CACHE_MAXSIZE";
+export const FIXTURE_ENV = "MAKIMONO_WIKIPEDIA_FIXTURE";
+export const CACHE_TTL_ENV = "MAKIMONO_WIKI_CACHE_TTL";
+export const CACHE_MAXSIZE_ENV = "MAKIMONO_WIKI_CACHE_MAXSIZE";
 /** MediaWiki-like project codes: en, zh-yue, simple. Rejects host injection. */
 export const LANG_RE = /^[a-z0-9-]{2,24}$/i;
 

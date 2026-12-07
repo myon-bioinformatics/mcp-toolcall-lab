@@ -10,7 +10,7 @@ import pytest
 from mcp import ClientSession
 from mcp.client.streamable_http import streamable_http_client
 
-from mcp_toolcall_lab.record import mcp_tool_calls
+from makimono.record import mcp_tool_calls
 from tests.test_schema import EXPECTED_TOOL_SPECS, advertised_specs_from_list_tools
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -52,7 +52,7 @@ def running_mcp_server(
     python = env.get("MCP_SERVER_PYTHON", sys.executable)
     with stderr_path.open("w", encoding="utf-8") as stderr_file:
         process = subprocess.Popen(
-            [python, "-m", "mcp_toolcall_lab"],
+            [python, "-m", "makimono"],
             cwd=ROOT,
             env=env,
             stdout=subprocess.DEVNULL,
@@ -173,7 +173,7 @@ async def test_timeout_raises_on_slow_tool():
 async def test_jsonl_log_records_success_empty_and_error():
     with tempfile.TemporaryDirectory() as tmp:
         log_path = str(Path(tmp) / "toolcalls.jsonl")
-        with running_mcp_server(MCP_TOOLCALL_LOG=log_path) as server:
+        with running_mcp_server(MAKIMONO_LOG=log_path) as server:
             async for session in _session(server.url):
                 ok = await session.call_tool("find_municipalities", {"query": "Exampleville"})
                 assert not ok.is_error

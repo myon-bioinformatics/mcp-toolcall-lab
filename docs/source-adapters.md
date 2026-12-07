@@ -5,7 +5,7 @@ Transferred from Ironmate main `a24e356503b73b7daf1537c6e5f26a0426a6d876`:
 Ironmate cleanup PR #81 retires its copies; coordinate landing of the transfer
 before that removal. Tracking: #107, related historical integration plan #39.
 
-Import `mcp_toolcall_lab.adapters.niconico_adapter`. The provider adapter owns URL
+Import `makimono.adapters.niconico_adapter`. The provider adapter owns URL
 encoding, validation, HTTP errors, pagination and before/after snapshot-version
 observation. `source_adapter` supplies only provider-neutral URL/provenance helpers.
 The caller owns tool registration, MCP transport and publication. No network work
@@ -18,7 +18,7 @@ that Ironmate still serves a live catalog or MCP endpoint.
 
 ## 🌐 Keyless public APIs (`keyless.py`)
 
-`mcp_toolcall_lab.adapters.keyless` holds one reader per keyless API: 🔗 oEmbed (`fetch_oembed`: the provider comes from
+`makimono.adapters.keyless` holds one reader per keyless API: 🔗 oEmbed (`fetch_oembed`: the provider comes from
 oembed.com's registry by the shape of the URL, `OEMBED_PROVIDERS` pinned to the npm copy; YouTube, Vimeo, SoundCloud,
 Spotify, Flickr, X, Bluesky, …; an endpoint that needs an access token, such as Facebook's Graph API, is refused),
 🕸️ Wikidata (`search_wikidata`, `fetch_wikidata_entity`: P31 instance of / P279 subclass of with labels), 🧬 UniProtKB
@@ -35,7 +35,7 @@ sends no `Access-Control-Allow-Origin`; pixiv Encyclopedia pages are HTML withou
 
 ## Upstream Distillation Engine Adapter (`engine_adapter.py`)
 
-`mcp_toolcall_lab.adapters.engine_adapter` stores **caller-supplied observations**
+`makimono.adapters.engine_adapter` stores **caller-supplied observations**
 and an upstream specification. The historical `distill_engine_adapter` name does
 not mean model weights are distilled. HF/Docker/local specifications are metadata;
 no upstream engine is initialized, downloaded or executed. `runtime_bounds` are
@@ -71,7 +71,7 @@ caller-defined key lookup, **not** a full input/configuration fingerprint or
 semantic cache. Callers own key uniqueness and the meaning of each observation.
 
 ```python
-from mcp_toolcall_lab.adapters.engine_adapter import execute_via_adapter
+from makimono.adapters.engine_adapter import execute_via_adapter
 
 known = execute_via_adapter(adapter, {"position": "startpos"})
 missing = execute_via_adapter(adapter, {"position": "unseen"})
@@ -104,7 +104,7 @@ Returned evaluations are copied so editing a receipt cannot change the cache.
 Standalone example (from the repository root):
 
 ```sh
-PYTHONPATH=src python -S -c 'from mcp_toolcall_lab.adapters.engine_adapter import load_adapter_cache, execute_via_adapter; print(execute_via_adapter(load_adapter_cache("adapter.json"), {"query": "known"}))'
+PYTHONPATH=src python -S -c 'from makimono.adapters.engine_adapter import load_adapter_cache, execute_via_adapter; print(execute_via_adapter(load_adapter_cache("adapter.json"), {"query": "known"}))'
 ```
 
 Focused validation: `PYTHONPATH=src uv run pytest tests/test_engine_adapter*.py`.

@@ -15,7 +15,7 @@ def test_openwebui_smoke_compose_uses_shared_docker_network() -> None:
     dockerfile = (ROOT / "docker" / "Dockerfile.mcp").read_text(
         encoding="utf-8"
     )
-    assert "name: mcp-toolcall-lab-openwebui" in compose
+    assert "name: makimono-openwebui" in compose
     assert "mcp-mock:" in compose
     assert "openai-mock:" in compose
     assert "open-webui:" in compose
@@ -32,7 +32,7 @@ def test_openwebui_smoke_compose_uses_shared_docker_network() -> None:
     assert "host.docker.internal" not in env
     assert "http://openai-mock:8090/v1" in compose
     assert "dockerfile: docker/Dockerfile.mcp" in compose
-    assert 'CMD ["python", "-m", "mcp_toolcall_lab"]' in dockerfile
+    assert 'CMD ["python", "-m", "makimono"]' in dockerfile
     openai_df = (ROOT / "docker" / "librechat-smoke" / "Dockerfile.openai").read_text(
         encoding="utf-8"
     )
@@ -46,25 +46,25 @@ def test_openwebui_smoke_compose_uses_shared_docker_network() -> None:
 
 def test_openwebui_docs_and_workflow_track_the_shared_mock() -> None:
     notes = (ROOT / "docs" / "openwebui-mcp-notes.md").read_text(encoding="utf-8")
-    assert "python -m mcp_toolcall_lab" in notes
+    assert "python -m makimono" in notes
     assert "http://mcp-mock:8000/mcp" in notes
     assert "workflow_dispatch" not in notes
     workflow = (ROOT / ".github" / "workflows" / "openwebui-docker-smoke.yml").read_text(
         encoding="utf-8"
     )
     default_ci = (ROOT / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
-    assert "src/mcp_toolcall_lab/chat_ui.py" in workflow
-    assert "src/mcp_toolcall_lab/frontends.py" in workflow
-    assert "src/mcp_toolcall_lab/mcp_http.py" in workflow
-    assert "src/mcp_toolcall_lab/catalog.py" in workflow
-    assert "src/mcp_toolcall_lab/antipatterns.py" in workflow
-    assert "src/mcp_toolcall_lab/trace_probe.py" in workflow
+    assert "src/makimono/chat_ui.py" in workflow
+    assert "src/makimono/frontends.py" in workflow
+    assert "src/makimono/mcp_http.py" in workflow
+    assert "src/makimono/catalog.py" in workflow
+    assert "src/makimono/antipatterns.py" in workflow
+    assert "src/makimono/trace_probe.py" in workflow
     assert "tests/real_chat_ui/conftest.py" in workflow
     assert "docker/Dockerfile.mcp" in workflow
     assert "demos/openai_toolcall_mock.py" in workflow
     assert "workflow_dispatch:" not in workflow
     assert "tests/real_chat_ui/test_openwebui_docker.py" in workflow
-    assert "mcp_toolcall_lab.docker_logs" in workflow
+    assert "makimono.docker_logs" in workflow
     assert "scripts/ci_checks.py docker-logs" in workflow
     ci_checks = (ROOT / "scripts" / "ci_checks.py").read_text(encoding="utf-8")
     assert "test-results/docker-logs" in ci_checks
@@ -75,7 +75,7 @@ def test_openwebui_docs_and_workflow_track_the_shared_mock() -> None:
 
 
 def test_openwebui_frontend_catalog_points_at_the_smoke_stack() -> None:
-    from mcp_toolcall_lab.frontends import OPENWEBUI
+    from makimono.frontends import OPENWEBUI
 
     assert OPENWEBUI.compose_file == "docker/openwebui-smoke/docker-compose.yml"
     assert OPENWEBUI.mcp.compose_mcp_url == "http://mcp-mock:8000/mcp"

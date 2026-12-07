@@ -3,8 +3,8 @@ import hashlib, json, os, runpy, sys, tempfile
 from pathlib import Path
 
 import pytest
-from mcp_toolcall_lab.browser_entry import entry_module
-from mcp_toolcall_lab.vendor_support import load_cli_args
+from makimono.browser_entry import entry_module
+from makimono.vendor_support import load_cli_args
 
 ROOT = Path(__file__).resolve().parents[1]
 BUILDER = ROOT / "tools/build/browser-modules"
@@ -41,7 +41,7 @@ def test_python_entry_module_without_node(tmp_path):
         entry_module("", "")
     # A separate no-site Python process generates the same source with an empty
     # PATH. This deliberately does not import the package or start an engine.
-    provider = ROOT / "src/mcp_toolcall_lab/browser_entry.py"
+    provider = ROOT / "src/makimono/browser_entry.py"
     script = (
         "import json, runpy, sys;"
         "f=runpy.run_path(sys.argv[1])['entry_module'];"

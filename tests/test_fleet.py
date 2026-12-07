@@ -13,10 +13,10 @@ import pytest
 import yaml
 
 
-from mcp_toolcall_lab.vendor_support import load_cli_args
+from makimono.vendor_support import load_cli_args
 
 
-fleet = load_cli_args().load_vendored("mcp_toolcall_lab_fleet_check", Path(__file__).resolve().parents[1] / "vendor/fleet_check.py")
+fleet = load_cli_args().load_vendored("makimono_fleet_check", Path(__file__).resolve().parents[1] / "vendor/fleet_check.py")
 
 ROOT = fleet.repo_root(__file__)
 PARENT_WORKFLOW_PIN = "main"  # 🔁 own sources follow main (2026-11-28)
@@ -91,8 +91,8 @@ def test_vendor_lock_lists_expected_sources():
         (fleet.PARENT, "fleet_check.py", "vendor/fleet_check.py"),
         ("myon-bioinformatics/cli_args", "cli_args.py", "vendor/cli_args.py"),
         ("myon-bioinformatics/cli_args", "LICENSE", "vendor/cli_args-LICENSE"),
-        ("myon-bioinformatics/TalkCompress", "shared/llama_tokenizer.py", "src/mcp_toolcall_lab/_llama_tokenizer.py"),
-        ("myon-bioinformatics/TalkCompress", "LICENSE", "src/mcp_toolcall_lab/_llama_tokenizer-LICENSE"),
+        ("myon-bioinformatics/TalkCompress", "shared/llama_tokenizer.py", "src/makimono/_llama_tokenizer.py"),
+        ("myon-bioinformatics/TalkCompress", "LICENSE", "src/makimono/_llama_tokenizer-LICENSE"),
     }
     actual = {(e["repository"], e["source"], e["destination"]) for e in lock["files"]}
     assert actual == expected
@@ -184,7 +184,7 @@ def test_archive_workflow_selects_only_group_without_shadowing_source() -> None:
     workflow = (ROOT / ".github/workflows/jsonl-archive.yml").read_text(encoding="utf-8")
     assert "uv run --locked --only-group ci-stdlib --exact pytest -q tests/test_jsonl_log_archive.py" in workflow
     assert "PYTHONPATH: src" in workflow
-    assert "uv run --no-project python -S src/mcp_toolcall_lab/jsonl_log_archive.py --help" in workflow
+    assert "uv run --no-project python -S src/makimono/jsonl_log_archive.py --help" in workflow
     assert "PYTEST_DISABLE_PLUGIN_AUTOLOAD" not in workflow
     # Both PR and main-push path filters must exercise future group/lock changes.
     for path in ("pyproject.toml", "uv.lock", "tests/test_fleet.py"):
@@ -226,7 +226,7 @@ def test_screenshot_group_is_optional_and_reuses_locked_browser():
     ]
     assert 'test' in project['project']['optional-dependencies']
     lock = tomllib.loads((ROOT / 'uv.lock').read_text(encoding="utf-8"))
-    package = next(p for p in lock['package'] if p['name'] == 'mcp-toolcall-lab')
+    package = next(p for p in lock['package'] if p['name'] == 'makimono')
     assert package['dev-dependencies']['ci-wiki-screenshot'] == [{'name': 'playwright'}]
 
 
@@ -247,8 +247,8 @@ def test_all_screenshot_commands_use_the_same_exact_group():
         prefix + 'python scripts/wikipedia_article_screenshot.py --out test-results/wiki-screenshots',
     ]
     assert "workflow_dispatch" not in workflow and "--live" not in workflow
-    assert 'MCP_TOOLCALL_LAB_WIKIPEDIA_FIXTURE: ${{ github.workspace }}/fixtures/wikipedia/exampleville_extract.json' in workflow
-    assert 'MCP_TOOLCALL_LAB_LIVE_WIKIPEDIA' not in workflow
+    assert 'MAKIMONO_WIKIPEDIA_FIXTURE: ${{ github.workspace }}/fixtures/wikipedia/exampleville_extract.json' in workflow
+    assert 'MAKIMONO_LIVE_WIKIPEDIA' not in workflow
     assert 'if: always()' in workflow
     assert 'if-no-files-found: error' in workflow
     for path in ['pyproject.toml', 'uv.lock', 'tests/test_fleet.py']:

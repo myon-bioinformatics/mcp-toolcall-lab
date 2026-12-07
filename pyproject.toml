@@ -3,9 +3,9 @@ requires = ["hatchling==1.32.4"]
 build-backend = "hatchling.build"
 
 [project]
-name = "mcp-toolcall-lab"
+name = "makimono"
 version = "0.1.0"
-description = "Reusable tools assembled from canonical providers and tool-calling experiments"
+description = "Cross-runtime capability integration. Summon the tools you need."
 requires-python = ">=3.12"
 dependencies = [
     "fastmcp>=4.1.3",
@@ -14,14 +14,14 @@ dependencies = [
 ]
 
 [project.scripts]
-mcp-budget-compression = "mcp_toolcall_lab.budget_compression:main"
-mcp-chat-ui = "mcp_toolcall_lab.chat_ui:main"
-mcp-frontends = "mcp_toolcall_lab.frontends:main"
-mcp-trace-probe = "mcp_toolcall_lab.trace_probe:main"
-mcp-stub-front = "mcp_toolcall_lab.stub_front:main"
-mcp-docker-logs = "mcp_toolcall_lab.docker_logs:main"
-mcp-jsonl-log-archive = "mcp_toolcall_lab.jsonl_log_archive:main"
-mcp-portable-execution = "mcp_toolcall_lab.portable_execution:main"
+makimono-budget-compression = "makimono.budget_compression:main"
+makimono-chat-ui = "makimono.chat_ui:main"
+makimono-frontends = "makimono.frontends:main"
+makimono-trace-probe = "makimono.trace_probe:main"
+makimono-stub-front = "makimono.stub_front:main"
+makimono-docker-logs = "makimono.docker_logs:main"
+makimono-jsonl-log-archive = "makimono.jsonl_log_archive:main"
+makimono-portable-execution = "makimono.portable_execution:main"
 
 [project.optional-dependencies]
 galleria = [
@@ -64,13 +64,13 @@ ci-stdlib = [
 allow-direct-references = true
 
 [tool.hatch.build.targets.wheel]
-packages = ["src/mcp_toolcall_lab"]
+packages = ["src/makimono"]
 
 [tool.hatch.build.targets.wheel.force-include]
-"vendor/cli_args.py" = "mcp_toolcall_lab/cli_args.py"
-"vendor/markdown.py" = "mcp_toolcall_lab/vendor/markdown.py"
-"vendor/markdown-LICENSE" = "mcp_toolcall_lab/vendor/markdown-LICENSE"
-"vendor.lock.json" = "mcp_toolcall_lab/vendor.lock.json"
+"vendor/cli_args.py" = "makimono/cli_args.py"
+"vendor/markdown.py" = "makimono/vendor/markdown.py"
+"vendor/markdown-LICENSE" = "makimono/vendor/markdown-LICENSE"
+"vendor.lock.json" = "makimono/vendor.lock.json"
 
 [tool.pytest.ini_options]
 asyncio_mode = "auto"
