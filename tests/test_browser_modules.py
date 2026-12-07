@@ -3,7 +3,7 @@ import base64, hashlib, io, json, os, runpy, sys, tempfile, zipfile
 from pathlib import Path
 
 import pytest
-from makimono.browser_entry import JSExpr, entry_module
+from makimono.browser_entry import JSExpr, await_, entry_module, js, new
 from makimono.vendor_support import load_cli_args
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -136,6 +136,41 @@ def test_const_entry_module_contract():
                                                                 "book": JSExpr("new Workbook()")})
 
 
+def test_symbolic_entry_contract():
+    imports = {"./provider.mjs": ("Workbook", "newPlot")}
+    body = await_(js.newPlot(js.root, [{"type": "bar", "y": js.row,
+                                       "__proto__": {"value": 7}}],
+                            {"title": {"text": "日本語</script>🧬"}}))
+    consts = dict(book=new(js.Workbook), root=js.document.getElementById("chart"),
+                  row=js.input.values, first=js.row[0], property=js.root["source"])
+    source = entry_module(imports, [body, js.console.log(js.first)],
+                          data={"values": [3, 5]}, consts=consts)
+    assert source.startswith('import { Workbook, newPlot } from "./provider.mjs";\n')
+    assert "</script>" not in source and '["__proto__"]' in source
+    assert "const book" in source and "const root" in source and '["source"]' in source
+    assert source.index("const root") < source.index("const row") < source.index("await")
+    for invalid in (
+        lambda: js["a;alert(1)"], lambda: js["await"], lambda: js[1],
+        lambda: js.f(float("nan")), lambda: js.f({1: 2}), lambda: js.f(object()),
+        lambda: js.f(a=1), lambda: bool(js.foo), lambda: list(js.foo),
+        lambda: new("Workbook"), lambda: await_("f()"),
+        lambda: entry_module("./x", [js.f(), "raw"]),
+        lambda: entry_module("./x", None),
+        lambda: entry_module(imports, js.f(), consts={"newPlot": 1}),
+    ):
+        with pytest.raises((ValueError, TypeError)):
+            invalid()
+    # Generation is available without a JavaScript engine or site packages.
+    provider = ROOT / "src/makimono/browser_entry.py"
+    script = ('import runpy,sys;m=runpy.run_path(sys.argv[1]);j=m["js"];'
+              'sys.stdout.write(m["entry_module"]("./x",m["await_"](j.work(j.input.values)),'
+              'data={"values":[3,5]}))')
+    result = CLI.run_command(CLI.Command([sys.executable, "-S", "-c", script, str(provider)]),
+                             env={**os.environ, "PATH": ""}, timeout=10, check=True)
+    assert result.stdout == entry_module("./x", await_(js.work(js.input.values)),
+                                         data={"values": [3, 5]})
+
+
 def test_real_browser_modules(tmp_path):
     """The browser distribution runs under Node here; real DOM/audio is consumer CI."""
     tool = os.environ.get("MAKIMONO_JS_ADOPT")
@@ -253,16 +288,16 @@ window.receipt = {version: Plotly.version, types: observations, updated: [...roo
                   chart_width: bounds.width, viewport: innerWidth,
                   document_width: document.documentElement.scrollWidth};
 """, data={"traces": traces, "sheet": "測定値", "row": [3, 5]}, consts={
-        "book": JSExpr("new Workbook()"),
-        "sheet": JSExpr("book.addWorksheet(input.sheet)"),
-        "row": JSExpr("sheet.addRow(input.row).values.slice(1)"),
-        "root": JSExpr("document.getElementById('chart')"),
+        "book": new(js.Workbook),
+        "sheet": js.book.addWorksheet(js.input.sheet),
+        "row": js.sheet.addRow(js.input.row).values.slice(1),
+        "root": js.document.getElementById("chart"),
         "observations": [],
         "layout": {"height": 280, "margin": {"l": 45, "r": 20, "t": 25, "b": 40}, "showlegend": False},
         "config": {"displayModeBar": False, "responsive": True},
         "label": "日本語</script>🧬",
         "metadata": {"__proto__": {"value": 7}},
-        "initialized": JSExpr("await Promise.resolve(row[0] + row[1])"),
+        "initialized": await_(js.Promise.resolve(JSExpr("row[0] + row[1]"))),
     })
 
     evidence = observe_module(output, ("plotly.min.mjs", "exceljs.mjs"), source,
@@ -368,16 +403,21 @@ def check_fflate_browser(output, module):
             for name, data in files.items():
                 archive.writestr(name, data)
         original = base64.b64encode(stream.getvalue()).decode("ascii")
-    source = entry_module({"./" + module: ("zipSync", "unzipSync")}, """
-const restored = unzipSync(from64(input.archive));
-const read = Object.fromEntries(Object.entries(restored).map(([key, value]) => [key, to64(value)]));
-const archive = zipSync(Object.fromEntries(Object.entries(input.files).map(([key, value]) => [key, from64(value)])));
-window.receipt = {read, archive: to64(archive)};
-""", data={"archive": original, "files": {name: base64.b64encode(data).decode("ascii")
-                                        for name, data in files.items()}}, consts={
-        "from64": JSExpr("text => Uint8Array.from(atob(text), c => c.charCodeAt(0))"),
-        "to64": JSExpr("data => btoa(String.fromCharCode(...data))"),
-    })
+    source = entry_module(
+        {"./" + module: ("zipSync", "unzipSync")},
+        js.Object.assign(js.window, {"receipt": {"read": js.read, "archive": js.to64(js.archive)}}),
+        data={"archive": original, "files": {name: base64.b64encode(data).decode("ascii")
+                                             for name, data in files.items()}},
+        consts={
+            "from64": JSExpr("text => Uint8Array.from(atob(text), c => c.charCodeAt(0))"),
+            "to64": JSExpr("data => btoa(String.fromCharCode(...data))"),
+            "restored": js.unzipSync(js.from64(js.input.archive)),
+            "read": js.Object.fromEntries(js.Object.entries(js.restored).map(
+                JSExpr("([key, value]) => [key, to64(value)]"))),
+            "archive": js.zipSync(js.Object.fromEntries(js.Object.entries(js.input.files).map(
+                JSExpr("([key, value]) => [key, from64(value)]")))),
+        },
+    )
     cases = observe_module(output, module, source, "<main>ZIP</main>")
     for row in cases:
         assert {name: base64.b64decode(data) for name, data in row.pop("read").items()} == files
@@ -412,9 +452,9 @@ window.receipt = {before, after: atoms(), rotated: JSON.stringify(view) !== JSON
     canvas_width: rect.width, canvas_height: rect.height, viewport: innerWidth,
     document_width: document.documentElement.scrollWidth, png: viewer.pngURI()};
 """, data={"pdb": pdb}, consts={
-        "root": JSExpr("document.getElementById('molecule')"),
-        "viewer": JSExpr("createViewer(root, {backgroundColor: 'white'})"),
-        "model": JSExpr("viewer.addModel(input.pdb, 'pdb', {keepH: true})"),
+        "root": js.document.getElementById("molecule"),
+        "viewer": js.createViewer(js.root, {"backgroundColor": "white"}),
+        "model": js.viewer.addModel(js.input.pdb, "pdb", {"keepH": True}),
     })
     cases = observe_module(output, module, source, '<main id="molecule" aria-label="Molecule"></main>',
         "#molecule{position:relative;width:100%;height:280px;min-width:0}", software_gl=True)
