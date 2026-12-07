@@ -8,6 +8,35 @@ The exact ExcelJS npm release is the one in
 [Ironmate's existing lock](https://github.com/myon-bioinformatics/Ironmate/blob/83e3466785ea9408de9ffa755b8183341b092abc/package-lock.json).
 Ironmate's native OOXML implementation and Node ExcelJS oracle remain there.
 
+## Python entry point
+
+The same stdlib-only Python helper works for a native browser ESM or the
+generated module below. The asset is supplied by the caller; the helper
+does not build, acquire or run it.
+
+```python
+from mcp_toolcall_lab.browser_entry import entry_module
+
+source = entry_module(
+    "./exceljs.mjs",
+    """
+const {Workbook} = await load();
+const book = new Workbook();
+book.addWorksheet(input.sheet);
+export const result = await book.xlsx.writeBuffer();
+""",
+    data={"sheet": "売上"},
+)
+```
+
+Write this source as an `.mjs` file, or use PSWB's existing module_script()
+for explicit HTML integration. The browser resolves `import()` when
+`load()` is called; there is no Node requirement for Python source generation
+or the use of a browser-compatible module. A caller-authored body controls
+constructors, async work, event handlers and return values. This is not a
+Python-to-JS interpreter or an arbitrary Node-API translator. Browser
+compatibility and any additional Worker/WASM/assets remain provider contracts.
+
 ## Build
 
 Use Node 26 (the existing Tone build floor) and Python 3.12+.

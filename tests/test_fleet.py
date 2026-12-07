@@ -34,9 +34,11 @@ def test_vendor_lock_matches_checked_in_bytes() -> None:
 
 def test_parent_workflow_references_use_reviewed_rollout_commit():
     # Local rollout contract; adopted vendor locks are deliberately independent.
-    pins = fleet.parent_refs(ROOT, skip=(".vendor-sync-tools",))
+    pins = fleet.parent_refs(ROOT, skip=(".vendor-sync-tools", ".js-adopt-provider"))
     assert pins, "shared parent references must remain observable"
     assert set(pins) == {PARENT_WORKFLOW_PIN}, pins
+    # Fixed acquisition inputs are distinct from shared workflow rollout refs.
+    assert fleet.parent_refs(ROOT, only=(".js-adopt-provider",)) == [JS_ADOPT_PIN]
 
 
 def test_pysaiyanweboo_is_one_pin_and_not_vendored():
@@ -62,6 +64,7 @@ def test_ironmate_sources_are_not_locked_anymore():
 
 WORKFLOW = ROOT / ".github/workflows/ci.yml"
 VENDOR_SYNC_PIN = "main"  # 🔁 own sources follow main (2026-11-28)
+JS_ADOPT_PIN = "298d1123e4b417d49ecb61f50cb979939ff9332e"
 
 
 def _workflow():
@@ -112,13 +115,20 @@ def test_ci_verifies_vendor_lock_without_auto_update_jobs():
     assert "continue-on-error" not in vendor_job
     assert test_job["needs"] == ["changes", "vendor-locked"]
 
-    pins = [
-        step["with"]["ref"]
+    # Classify the two acquisitions by their purpose and exact checkout path.
+    checkouts = [
+        step["with"]
         for job in (vendor_job, test_job)
         for step in job["steps"]
-        if step.get("with", {}).get("repository") == "myon-bioinformatics/myon-bioinformatics"
+        if step.get("with", {}).get("repository") == fleet.PARENT
     ]
-    assert pins == [VENDOR_SYNC_PIN]
+    assert [(row["path"], row["ref"]) for row in checkouts] == [
+        (".vendor-sync-tools", VENDOR_SYNC_PIN), (".js-adopt-provider", JS_ADOPT_PIN),
+    ]
+    assert checkouts[1]["sparse-checkout"].splitlines() == [
+        "js_adopt.py", "repo_cli.py", "vendor/cli_args.py",
+    ]
+    assert checkouts[1]["persist-credentials"] == "false"
 
     vendor_commands = [step.get("run", "") for step in vendor_job["steps"]]
     assert not any("vendor_sync.py check" in command for command in vendor_commands)
