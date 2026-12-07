@@ -10,7 +10,7 @@ Three modes:
   ``CPU_LLM_GGUF_REPO`` via the Hugging Face API, resolved against that
   repo's current commit.
 
-Downloaded bytes are always hashed after the fact. If
+Downloaded bytes are verified in private staging before publication. If
 ``CPU_LLM_GGUF_SHA256`` is set (or the default pin applies), a mismatch
 is a hard failure. Custom-repo discovery with no pin still only records
 the digest to ``<dest>.provenance.json``.
@@ -18,8 +18,12 @@ the digest to ``<dest>.provenance.json``.
 
 from __future__ import annotations
 
-import argparse, hashlib, json, os, sys, urllib.error, urllib.request
+import argparse, json, os, sys, urllib.error, urllib.request
 from datetime import datetime, UTC; from fnmatch import fnmatch; from pathlib import Path; from typing import Any
+
+if __name__ == "__main__":
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
+from makimono.model_prepare import IntegrityError, prepare_model_file
 
 HF_API = "https://huggingface.co/api/models"
 # Verified to exist via the Hugging Face Hub connector (this sandbox's own
@@ -82,31 +86,6 @@ def discover(repo: str, explicit_file: str | None) -> tuple[str, str, str]:
     return commit, filename, url
 
 
-def _download(url: str, dest: Path) -> tuple[str, int]:
-    dest.parent.mkdir(parents=True, exist_ok=True)
-    tmp = dest.with_suffix(dest.suffix + ".part")
-    last_exc: Exception | None = None
-    for attempt in range(RETRIES):
-        try:
-            digest = hashlib.sha256()
-            size = 0
-            request = urllib.request.Request(url)
-            with urllib.request.urlopen(request, timeout=TIMEOUT) as response, tmp.open("wb") as handle:
-                while True:
-                    chunk = response.read(1 << 20)
-                    if not chunk:
-                        break
-                    handle.write(chunk)
-                    digest.update(chunk)
-                    size += len(chunk)
-            tmp.replace(dest)
-            return digest.hexdigest(), size
-        except (urllib.error.URLError, TimeoutError, OSError) as exc:
-            last_exc = exc
-            tmp.unlink(missing_ok=True)
-    raise RuntimeError(f"download {url} failed after {RETRIES} attempts: {last_exc}") from last_exc
-
-
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
         description=__doc__.splitlines()[0],
@@ -120,6 +99,7 @@ def main(argv: list[str] | None = None) -> int:
     repo = os.environ.get("CPU_LLM_GGUF_REPO") or DEFAULT_REPO
     explicit_file = os.environ.get("CPU_LLM_GGUF_FILE") or None
 
+    expected_size = None
     if explicit_url:
         commit, filename, url = "explicit-url", explicit_url.rsplit("/", 1)[-1], explicit_url
         source = "explicit"
@@ -127,6 +107,7 @@ def main(argv: list[str] | None = None) -> int:
         commit, filename = DEFAULT_REVISION, DEFAULT_FILE
         url = f"https://huggingface.co/{DEFAULT_REPO}/resolve/{DEFAULT_REVISION}/{DEFAULT_FILE}"
         source = "pinned-default"
+        expected_size = DEFAULT_SIZE_BYTES
         if not expected_sha256:
             expected_sha256 = DEFAULT_SHA256
     else:
@@ -138,20 +119,19 @@ def main(argv: list[str] | None = None) -> int:
         source = "hf-api-discovery"
 
     print(f"fetch_tiny_cpu_gguf: fetching {url}", file=sys.stderr)
+    provenance_path = dest.with_suffix(dest.suffix + ".provenance.json")
+    provenance_path.unlink(missing_ok=True)
     try:
-        sha256, size = _download(url, dest)
-    except RuntimeError as exc:
+        result = prepare_model_file(url, dest, sha256=expected_sha256 or None,
+                                    size=expected_size, timeout=TIMEOUT, retries=RETRIES,
+                                    allow_unverified=not expected_sha256)
+    except IntegrityError as exc:
+        print(f"fetch_tiny_cpu_gguf: {exc}", file=sys.stderr)
+        return 3
+    except (RuntimeError, ValueError) as exc:
         print(f"fetch_tiny_cpu_gguf: {exc}", file=sys.stderr)
         return 2
-
-    if expected_sha256 and sha256 != expected_sha256:
-        dest.unlink(missing_ok=True)
-        print(
-            f"fetch_tiny_cpu_gguf: sha256 mismatch: got {sha256}, expected {expected_sha256}. "
-            "Refusing to keep an unverified model file.",
-            file=sys.stderr,
-        )
-        return 3
+    sha256, size = result["sha256"], result["bytes"]
 
     provenance = {
         "source": source,
@@ -164,7 +144,6 @@ def main(argv: list[str] | None = None) -> int:
         "sha256_verified_against_pin": bool(expected_sha256),
         "fetched_at": datetime.now(UTC).isoformat(),
     }
-    provenance_path = dest.with_suffix(dest.suffix + ".provenance.json")
     provenance_path.write_text(json.dumps(provenance, indent=2) + "\n", encoding="utf-8")
     print(f"fetch_tiny_cpu_gguf: wrote {dest} ({size} bytes, sha256={sha256})", file=sys.stderr)
     if not expected_sha256:
