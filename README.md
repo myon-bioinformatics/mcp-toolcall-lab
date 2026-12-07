@@ -1,10 +1,17 @@
 <p align="center">
-  <img src="https://myon-bioinformatics.github.io/MAKIMONO/icon.png" alt="MAKIMONO logo: a robot and MCP flask, with the tagline Explore · Test · Trust" width="280">
+  <img src="https://myon-bioinformatics.github.io/MAKIMONO/icon.png" alt="MAKIMONO icon: a white fox holding a scroll that reads MAKIMONO, with the Python logo" width="280">
 </p>
 
 # MAKIMONO (巻物)
 
 **Cross-runtime capability integration — Summon the tools you need.**
+
+<p align="center">
+  <img src="docs/assets/makimono-concept.png" alt="MAKIMONO concept: a white fox and an orange fox open a glowing scroll. Providers and capabilities (Wikipedia, pixiv Encyclopedia, Wave Tool, engines such as models, browser APIs) feed the scroll, which reuses existing capabilities, connects different environments and calls what is needed when it is needed, across execution environments (browser/Worker, Node.js/Deno, Python, MCP, HTTP, CLI) for consumers (humans, applications, repositories, LLMs)." width="640">
+</p>
+
+*Main concept figure. It shows the architectural categories described below, not a claim that every
+provider, environment and consumer combination is implemented.*
 
 MAKIMONO is named after the summoning scrolls in NARUTO: call the needed
 capability when it is needed, rather than owning or reimplementing every tool.
@@ -139,6 +146,8 @@ Model-weight distillation and quantization remain distinct from today's
 observation-cache implementation.
 
 ### Traditional MCP validation view
+
+The three figures in this subsection are the earlier, MCP-validation-focused views of this repository (従来の MCP 検証の見方). The main concept is the figure at the top of this README.
 
 ![Traditional MCP validation concept: a user asks an LLM to discover and call tools through a FastMCP server, and receives the results.](docs/assets/repository-concept-v0.png)
 

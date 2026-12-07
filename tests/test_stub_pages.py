@@ -1032,9 +1032,9 @@ def test_portfolio_redirect_preserves_hash_routes_and_public_export():
         assert completed.returncode == 0, completed.stderr
         html = (Path(directory) / 'index.html').read_text()
         assert 'href="https://myon-bioinformatics.github.io/tools/#mcp"' in html
-        assert 'rel="icon" type="image/png" href="execution/assets/makimono-favicon-artwork.png"' in html
+        assert 'rel="icon" type="image/png" href="execution/assets/makimono-favicon.png"' in html
         assert 'rel="apple-touch-icon"' in html
-        assert 'src="execution/assets/makimono-logo.png"' in html
+        assert 'src="execution/assets/makimono-icon.png"' in html
         js = html.split('<script>')[1].split('</script>')[0]
         node = ("let result; const location = {search: process.argv[1], hash: process.argv[2], "
                 "replace: url => {result = url}};" + js + ";process.stdout.write(result)")

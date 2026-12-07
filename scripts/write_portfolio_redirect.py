@@ -12,10 +12,10 @@ def write_redirect(out: Path) -> None:
     (out / 'index.html').write_text(
         '<!doctype html><html lang="en"><head><meta charset="utf-8">'
         '<meta name="viewport" content="width=device-width,initial-scale=1">'
-        '<link rel="icon" type="image/png" href="execution/assets/makimono-favicon-artwork.png">'
-        '<link rel="apple-touch-icon" href="execution/assets/makimono-favicon-artwork.png">'
+        '<link rel="icon" type="image/png" href="execution/assets/makimono-favicon.png">'
+        '<link rel="apple-touch-icon" href="execution/assets/makimono-favicon.png">'
         '<title>Tool lab moved to portfolio</title></head><body>'
-        '<img src="execution/assets/makimono-logo.png" width="138" height="150" alt="MAKIMONO logo">'
+        '<img src="execution/assets/makimono-icon.png" width="150" height="150" alt="MAKIMONO icon">'
         f'<p>Wiki, Pixiv, Pokémon and the public report moved to <a href="{TARGET}#mcp">the portfolio</a>.</p>'
         '<script>'
         f'const target = new URL({TARGET!r});'

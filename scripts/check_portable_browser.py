@@ -28,8 +28,8 @@ def check(site: Path, screenshot: Path, executable: str | None = None, *, requir
             logo = page.locator('.brand-logo')
             if not (logo.is_visible()):
                 raise SystemExit('check_portable_browser:35: validation failed')
-            page.wait_for_function("document.querySelector('.brand-logo').naturalWidth === 460")
-            if not (logo.evaluate('(img) => img.naturalHeight') == 500):
+            page.wait_for_function("document.querySelector('.brand-logo').naturalWidth === 512")
+            if not (logo.evaluate('(img) => img.naturalHeight') == 512):
                 raise SystemExit('check_portable_browser:37: validation failed')
             favicon = page.locator('link[rel=icon]')
             if not (favicon.get_attribute('type') == 'image/png'):
@@ -296,7 +296,7 @@ def check(site: Path, screenshot: Path, executable: str | None = None, *, requir
                 raise SystemExit('check_portable_browser:236: validation failed')
             if not (logo.is_visible()):
                 raise SystemExit('check_portable_browser:237: validation failed')
-            if not (logo.evaluate('(img) => img.naturalWidth') == 460):
+            if not (logo.evaluate('(img) => img.naturalWidth') == 512):
                 raise SystemExit('check_portable_browser:238: validation failed')
             page.screenshot(path=str(screenshot.with_name(screenshot.stem + '-mobile.png')), full_page=True)
             if not (not errors):

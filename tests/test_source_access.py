@@ -1238,7 +1238,7 @@ page, logo, favicon = MagicMock(), MagicMock(), MagicMock()
 server = MagicMock(server_port=12345)
 base = 'http://127.0.0.1:12345/MAKIMONO/execution/'
 logo.is_visible.return_value = change != 'logo'
-logo.evaluate.side_effect = lambda js, *args: base + 'logo.png' if args else (499 if change == 'height' else 500)
+logo.evaluate.side_effect = lambda js, *args: base + 'logo.png' if args else (511 if change == 'height' else 512)
 logo.get_attribute.return_value = 'logo.png'
 favicon.get_attribute.side_effect = lambda key: {'type': 'text/plain' if change == 'favicon' else 'image/png', 'sizes': '180x180', 'href': 'icon.png'}[key]
 favicon.evaluate.return_value = base + 'icon.png'

@@ -256,8 +256,8 @@ console.log(JSON.stringify([ok,miss,mismatch,offline]));'''.replace('CORE', json
             BrandingParser().feed((target / 'index.html').read_text())
             logo = next(attrs for tag, attrs in elements if tag == 'img' and attrs.get('class') == 'brand-logo')
             favicon = next(attrs for tag, attrs in elements if tag == 'link' and attrs.get('rel') == 'icon')
-            self.assertEqual(logo['src'], 'assets/makimono-logo.png')
-            self.assertEqual(favicon['href'], 'assets/makimono-favicon-artwork.png')
+            self.assertEqual(logo['src'], 'assets/makimono-icon.png')
+            self.assertEqual(favicon['href'], 'assets/makimono-favicon.png')
             self.assertEqual(favicon['type'], 'image/png')
             self.assertEqual(favicon['sizes'], '180x180')
             self.assertTrue(logo['alt'])
@@ -293,7 +293,7 @@ console.log(JSON.stringify([ok,miss,mismatch,offline]));'''.replace('CORE', json
         self.assertIn('ENV LD_LIBRARY_PATH=/app', docker)
         self.assertLess(docker.index('RUN /app/llama-server --version'), docker.index('RUN python3 -S scripts/fetch_tiny_cpu_gguf.py'))
         self.assertNotIn('CMD', docker)
-        for name in ('makimono-logo.png', 'makimono-favicon-artwork.png'):
+        for name in ('makimono-icon.png', 'makimono-favicon.png'):
             self.assertIn('docs/assets/' + name, docker)
 
     def test_export_rejects_private_output_overlap_or_preexisting_files(self):
