@@ -26,7 +26,7 @@ from makimono.markdown_lib import (
 )
 from makimono.pixiv_dictionary_tool import PixivDictionaryFetchError
 from makimono.stub_front import (
-    AVAILABLE_TOOLS, BUILD_META_KEYS, BUILD_META_NAME, CASE_HEADING_HIT, CASE_HEADING_MISS, CASE_MCP_EMPTY, CASE_MCP_SUCCESS, DEFAULT_CORPUS,
+    AVAILABLE_TOOLS, BUILD_META_NAME, CASE_HEADING_HIT, CASE_HEADING_MISS, CASE_MCP_EMPTY, CASE_MCP_SUCCESS, DEFAULT_CORPUS,
     LIBRECHAT_INPUT, LIBRECHAT_SEND, MCP_PATTERNS, OWUI_INPUT, OWUI_RESPONSE, OWUI_SEND, PAGES_FORBIDDEN_NAMES, PAGES_HASH_JS_NAME,
     PAGES_HASH_JS_SOURCE, PAGES_PIXIV_JS_NAME, PAGES_PIXIV_JS_SOURCE, PAGES_SUMMARY_KEYS, PAGES_WIKI_BROWSER_NOTE, PAGES_WIKI_JS_NAME,
     PAGES_WIKI_JS_SOURCE, PAGES_WIKI_SERVE, PIXIV_LOCAL_SERVE, SOURCE_JS_NAME, STUB_DEMO_DATA_NAME, STUB_DEMO_JS_NAME, STUB_DEMO_JS_SOURCE,
@@ -749,7 +749,7 @@ def test_write_pages_emits_build_meta_and_commit(tmp_path: Path) -> None:
     meta_path = out / BUILD_META_NAME
     assert meta_path.is_file()
     meta = json.loads(meta_path.read_text(encoding="utf-8"))
-    assert set(meta) == set(BUILD_META_KEYS)
+    assert set(meta) == {"version", "sha", "shortSha", "ref", "committedAt", "subject", "commitUrl", "dirty"}
     assert meta["shortSha"] == "abcdef12"
     assert meta["sha"] == _FAKE_REVISION["sha"]
     assert meta["commitUrl"] == _FAKE_REVISION["commitUrl"]
@@ -787,7 +787,7 @@ def _stub_identity(monkeypatch, *, paths=(), branch="main", subject="subject",
     monkeypatch.setattr("makimono.stub_front.diagnostics._load_gh_identity", lambda: fake)
 
 
-def test_collect_revision_uses_checkout_head_with_actions_ref(monkeypatch) -> None:
+def test_collect_revision_uses_the_checkout_not_actions_refs(monkeypatch) -> None:
     _stub_identity(monkeypatch, paths=("stub_front.py",), branch="local-branch",
                    subject="local subject", committed="2026-01-01T00:00:00+00:00")
     meta = collect_revision(
@@ -801,7 +801,7 @@ def test_collect_revision_uses_checkout_head_with_actions_ref(monkeypatch) -> No
     )
     assert meta["sha"] == "deadbeefcafebabe000000000000000000000000"
     assert meta["shortSha"] == "deadbeef"
-    assert meta["ref"] == "feature/pr-head"
+    assert meta["ref"] == "local-branch"  # Actions refs never replace the observed branch
     assert meta["commitUrl"] == (
         "https://github.com/myon-bioinformatics/MAKIMONO/commit/"
         "deadbeefcafebabe000000000000000000000000"
@@ -810,7 +810,7 @@ def test_collect_revision_uses_checkout_head_with_actions_ref(monkeypatch) -> No
     assert meta["subject"] == "local subject"
     assert meta["dirty"] is True
     assert meta["version"] is None
-    assert set(meta) == set(BUILD_META_KEYS)
+    assert set(meta) == {"version", "sha", "shortSha", "ref", "committedAt", "subject", "commitUrl", "dirty"}
 
 
 def test_collect_revision_falls_back_to_the_branch_when_actions_env_absent(monkeypatch) -> None:

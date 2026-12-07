@@ -135,11 +135,15 @@ Near the top: a plain-HTML generation block (`Commit <shortSha>`, linked
 when `commitUrl` is known; Version only if `makimono.__version__`
 exists — this package does not invent one). Schema:
 `write_pages()` → `_site/build_meta.json` (`version`, `sha`, `shortSha`,
-`ref`, `committedAt`, `subject`, `commitUrl`, `dirty`). Prefers
-`GITHUB_SHA` / `GITHUB_REF_NAME` / `GITHUB_REPOSITORY` /
-`GITHUB_SERVER_URL` when Actions sets them. `dirty` is source-tree dirty:
-it ignores default `_site/` and the chosen `--out` directory so generating
-(or regenerating) the Pages tree cannot mark a clean checkout dirty.
+`ref`, `committedAt`, `subject`, `commitUrl`, `dirty`). gh_identity
+collects the checkout (`checkout_head` / `git_status`); PySaiyanWeBoo's
+`build_meta()` assembles the record and `build_meta_html()` shows the line,
+the same pair markdown uses. Identity and `ref` are the checkout's own
+(`GITHUB_SHA` and Actions refs never replace them); only
+`GITHUB_REPOSITORY` / `GITHUB_SERVER_URL` build the commit link. `dirty`
+is source-tree dirty (null when unobservable): it ignores default `_site/`
+and the chosen `--out` directory so generating (or regenerating) the Pages
+tree cannot mark a clean checkout dirty.
 
 The home view keeps Last Actions on this host. `#wiki` is a browser
 Wikipedia client (direct MediaWiki by default, optional Streamable HTTP MCP;

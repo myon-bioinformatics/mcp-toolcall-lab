@@ -403,16 +403,6 @@ PIXIV_LOCAL_SERVE = (
     "# then open /pixiv?title=<title>"
 )
 BUILD_META_NAME = "build_meta.json"
-BUILD_META_KEYS = (
-    "version",
-    "sha",
-    "shortSha",
-    "ref",
-    "committedAt",
-    "subject",
-    "commitUrl",
-    "dirty",
-)
 
 # Public Pages may only show these keys. Prompts, arguments, _meta, and ids stay off-site.
 PAGES_SUMMARY_KEYS = (
@@ -471,47 +461,20 @@ def pages_summary(
 PAGES_OUTPUT_NAME = "_site"
 
 
-def _ignore_roots(ignore_paths: Sequence[Path | str] = ()) -> list[Path]:
-    roots = [REPO_ROOT / PAGES_OUTPUT_NAME]
-    for path in ignore_paths:
-        candidate = Path(path)
-        roots.append(candidate if candidate.is_absolute() else REPO_ROOT / candidate)
-    unique: list[Path] = []
-    seen: set[Path] = set()
-    for root in roots:
-        try:
-            key = root.resolve()
-        except OSError:
-            key = root
-        if key in seen:
-            continue
-        seen.add(key)
-        unique.append(root)
-    return unique
-
-
-def _relpath_is_ignored(rel: str, roots: Sequence[Path]) -> bool:
+def _ignore_prefixes(ignore_paths: Sequence[Path | str] = ()) -> tuple[str, ...]:
+    """Repository-relative ``_site`` plus ``ignore_paths`` inside the checkout, for ``build_meta(ignore=...)``."""
     repo = REPO_ROOT.resolve()
-    for root in roots:
+    prefixes = []
+    for path in (PAGES_OUTPUT_NAME, *ignore_paths):
+        candidate = Path(path)
         try:
-            rel_root = os.path.relpath(root.resolve(), repo).replace("\\", "/")
+            rel = os.path.relpath((candidate if candidate.is_absolute() else REPO_ROOT / candidate).resolve(), repo)
         except (OSError, ValueError):
             continue
-        if rel_root.startswith("..") or rel_root in {".", ""}:
-            continue
-        rel_root = rel_root.rstrip("/")
-        if rel == rel_root or rel.startswith(rel_root + "/"):
-            return True
-    return False
-
-
-def _status_is_dirty(status: Mapping[str, Any], ignore_paths: Sequence[Path | str] = ()) -> bool | None:
-    """gh_identity status records outside ``_site/`` and ``ignore_paths``; None when truncated."""
-    if status["truncated"]:
-        return None
-    roots = _ignore_roots(ignore_paths)
-    return any(not (record["path"] and _relpath_is_ignored(record["path"].rstrip("/"), roots))
-               for record in status["records"])
+        rel = rel.replace("\\", "/")
+        if not rel.startswith("..") and rel not in (".", "") and rel not in prefixes:
+            prefixes.append(rel)
+    return tuple(prefixes)
 
 
 def collect_revision(
@@ -519,99 +482,27 @@ def collect_revision(
     *,
     ignore_paths: Sequence[Path | str] = (),
 ) -> dict[str, Any]:
-    """Collect a small revision/generation block for the Pages report.
+    """The Pages ``build_meta.json`` record: gh_identity collects, PySaiyanWeBoo's ``build_meta()`` assembles.
 
-    Schema written to ``_site/build_meta.json`` (same idea as
-    ``myon-bioinformatics/markdown``'s Pages report / flutter_navigation_basic's
-    ``build_meta``, flat — this report has no pubspec / artifact-size fields):
-
-    - ``version``: ``makimono.__version__`` if that attribute exists,
-      else null. Do not invent a version string from ``pyproject.toml``.
-    - ``sha`` / ``shortSha`` (8), ``committedAt``, and ``subject``: the
-      same checkout ``HEAD``. ``GITHUB_SHA`` is deliberately ignored so commit
-      identity cannot mix an Actions-reported SHA with local HEAD metadata.
-    - ``ref``: ``GITHUB_HEAD_REF``, then ``GITHUB_REF_NAME``, then the
-      checked-out branch.
-    - ``dirty``: gh_identity's porcelain-v2 status (null when unobservable, never
-      falsely clean). It ignores the default ``_site/`` tree and ``ignore_paths`` so
-      the generated Pages output cannot mark a clean source tree dirty.
-    - ``commitUrl``: ``{server}/{repo}/commit/{sha}`` when sha and
-      ``GITHUB_REPOSITORY`` are known (``GITHUB_SERVER_URL`` or https://github.com).
-
-    Checkout identity and status come from the locked gh_identity
-    (``checkout_head`` / ``git_status``), not from local git calls.
+    The checkout identity (``checkout_head``) and status (``git_status``) come from the locked
+    gh_identity; Actions refs and ``GITHUB_SHA`` never replace them. ``dirty`` is null when the status
+    cannot be observed, and ignores the default ``_site/`` tree and ``ignore_paths`` so the generated
+    Pages output cannot mark a clean source tree dirty. ``version`` is ``makimono.__version__`` if that
+    attribute exists, else null.
     """
     import makimono as lab
 
-    environ = os.environ if env is None else env
-
-    def _env(name: str) -> str | None:
-        value = (environ.get(name) or "").strip()
-        return value or None
-
-    # Commit identity is always one checkout HEAD. GitHub Actions refs are
-    # presentation context only; GITHUB_SHA must not create mixed identity.
     gh = diagnostics._load_gh_identity()
     try:
         head = gh.checkout_head(REPO_ROOT)
     except (gh.GitInspectionError, OSError, subprocess.SubprocessError, ValueError):
-        head = {}
-    sha = head.get("sha")
-    short_sha = sha[:8] if sha else None
-    ref = _env("GITHUB_HEAD_REF") or _env("GITHUB_REF_NAME") or head.get("branch")
-    committed_at = head.get("timestamp")
-    subject = head.get("subject")
+        head = None
     try:
-        dirty = _status_is_dirty(gh.git_status(REPO_ROOT), ignore_paths)
+        status = gh.git_status(REPO_ROOT)
     except (gh.GitInspectionError, OSError, subprocess.SubprocessError, ValueError):
-        dirty = None
-
-    repo = _env("GITHUB_REPOSITORY")
-    server = (_env("GITHUB_SERVER_URL") or "https://github.com").rstrip("/")
-    commit_url = f"{server}/{repo}/commit/{sha}" if sha and repo else None
-
-    version = getattr(lab, "__version__", None)
-    if version is not None:
-        version = str(version)
-
-    return {
-        "version": version,
-        "sha": sha,
-        "shortSha": short_sha,
-        "ref": ref,
-        "committedAt": committed_at,
-        "subject": subject,
-        "commitUrl": commit_url,
-        "dirty": dirty,
-    }
-
-
-def _revision_html(revision: Mapping[str, Any]) -> str:
-    parts: list[str] = []
-    version = revision.get("version")
-    if version:
-        parts.append(f"Version {html.escape(str(version))}")
-
-    short = revision.get("shortSha") or "unknown"
-    sha = revision.get("sha")
-    title = f' title="{html.escape(str(sha))}"' if sha else ""
-    commit_url = revision.get("commitUrl")
-    label = f"Commit {html.escape(str(short))}"
-    if commit_url:
-        parts.append(f'<a href="{html.escape(str(commit_url))}"{title}>{label}</a>')
-    else:
-        parts.append(f"<span{title}>{label}</span>")
-
-    if revision.get("ref"):
-        parts.append(html.escape(str(revision["ref"])))
-    if revision.get("committedAt"):
-        parts.append(html.escape(str(revision["committedAt"])))
-    if revision.get("subject"):
-        parts.append(html.escape(str(revision["subject"])))
-    if revision.get("dirty"):
-        parts.append("(dirty)")
-
-    return f'<p id="build-meta">{" · ".join(parts)}</p>'
+        status = None
+    return load_pysaiyanweboo().build_meta(head, status=status, env=env, version=getattr(lab, "__version__", None),
+                                           ignore=_ignore_prefixes(ignore_paths))
 
 
 def _pages_nav_html() -> str:
@@ -910,7 +801,7 @@ def write_pages(
         f'<div class="term-meta"><span class="ui-tag">mcp</span><span class="ui-tag">{len(AVAILABLE_TOOLS)} tools</span></div></header>'
         f"{_pages_nav_html()}"
         '<div class="term-workspace"><section class="ui-panel term-result">'
-        f"{_pages_panel_html(view='home', inner=_revision_html(meta) + home_inner)}"
+        f"{_pages_panel_html(view='home', inner=pswb.build_meta_html(meta) + home_inner)}"
         f"{_pages_panel_html(view='wiki', inner=wiki_inner + _pages_wiki_back_html(), hidden=True)}"
         f"{_pages_panel_html(view='pixiv', inner=pixiv_inner + _pages_wiki_back_html(), hidden=True)}"
         f"{_pages_panel_html(view='pokemon', inner=pokemon_inner + _pages_wiki_back_html(), hidden=True)}"
