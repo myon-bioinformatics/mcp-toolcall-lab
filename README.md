@@ -71,8 +71,8 @@ Use existing dependency locks and asset receipts; do not introduce a second
 catalog, package resolver, cache, renderer, player or universal runtime.
 Generated modules and related assets can be emitted at build time and restored
 from a verified cache when the existing contract permits it. The declared
-source/build inputs and the expected output bytes are distinct evidence. No
-new generator or synchronization system is implemented by this naming change.
+source/build inputs and the expected output bytes are distinct evidence. No general package resolver or synchronization system is implemented here.
+The first optional asset recipes are [Tone.js and ExcelJS browser ES modules](docs/browser-modules.md); the existing player and independent Office oracle remain with their providers.
 
 The experiments below describe existing capabilities and their limits; their
 presence does not make this repository the canonical owner of every operation.

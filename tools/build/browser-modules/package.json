@@ -1,0 +1,17 @@
+{
+  "name": "makimono-browser-modules-build",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=26"
+  },
+  "dependencies": {
+    "tone": "15.1.22"
+  },
+  "devDependencies": {
+    "esbuild": "0.25.12"
+  },
+  "scripts": {
+    "build": "python -S build.py"
+  }
+}
