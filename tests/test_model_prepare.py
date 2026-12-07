@@ -4,7 +4,7 @@ import io
 
 import pytest
 
-from makimono import _cacherecycle, model_prepare as models
+from makimonolib import _cacherecycle, model_prepare as models
 
 RAW = b"small model fixture"
 SHA = hashlib.sha256(RAW).hexdigest()

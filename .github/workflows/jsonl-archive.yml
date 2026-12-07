@@ -6,7 +6,7 @@ on:
       - pyproject.toml
       - uv.lock
       - tests/test_fleet.py
-      - src/makimono/jsonl_log_archive.py
+      - makimonolib/jsonl_log_archive.py
       - tests/test_jsonl_log_archive.py
       - tests/fixtures/jsonl_log_archive_sample.jsonl
       - .github/workflows/jsonl-archive.yml
@@ -16,7 +16,7 @@ on:
       - pyproject.toml
       - uv.lock
       - tests/test_fleet.py
-      - src/makimono/jsonl_log_archive.py
+      - makimonolib/jsonl_log_archive.py
       - tests/test_jsonl_log_archive.py
       - tests/fixtures/jsonl_log_archive_sample.jsonl
       - .github/workflows/jsonl-archive.yml
@@ -37,7 +37,7 @@ jobs:
         os: [ubuntu-latest, windows-latest, macos-latest]
         python: ['3.12.15', '3.13.17', '3.14.9']
     env:
-      PYTHONPATH: src
+      PYTHONPATH: .
       PYTHONUTF8: '1'
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -61,6 +61,6 @@ jobs:
         run: uv run --no-project python -S scripts/ci_checks.py check-python-exact --expected "${{ matrix.python }}"
       - run: node --version
       - name: Standalone standard-library CLI import
-        run: uv run --no-project python -S src/makimono/jsonl_log_archive.py --help
+        run: uv run --no-project python -S makimonolib/jsonl_log_archive.py --help
       - name: Exact results and decompression bounds (locked stdlib test group)
         run: uv run --locked --only-group ci-stdlib --exact pytest -q tests/test_jsonl_log_archive.py

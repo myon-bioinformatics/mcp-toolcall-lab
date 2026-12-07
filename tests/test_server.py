@@ -27,7 +27,7 @@ from starlette.responses import RedirectResponse, Response
 from starlette.routing import Route
 
 
-from makimono.vendor_support import load_cli_args
+from makimonolib.vendor_support import load_cli_args
 
 
 _cli_args = load_cli_args()
@@ -35,26 +35,26 @@ Command = _cli_args.Command
 run_command = _cli_args.run_command
 
 ROOT = Path(__file__).resolve().parents[1]
-from makimono.catalog import AVAILABLE_TOOLS, TOOL_DESCRIPTIONS
-from makimono.chat_sim import send_direct, send_via_chat
-from makimono.github_ops_server import create_mcp as create_mcp_github_ops_server
-from makimono.mcp_client import McpClient, normalize_catalog
-from makimono.mcp_http import McpStdlibSession, extract_sse_data
-from makimono.mock.common import (
+from makimonolib.catalog import AVAILABLE_TOOLS, TOOL_DESCRIPTIONS
+from makimonolib.chat_sim import send_direct, send_via_chat
+from makimonolib.github_ops_server import create_mcp as create_mcp_github_ops_server
+from makimonolib.mcp_client import McpClient, normalize_catalog
+from makimonolib.mcp_http import McpStdlibSession, extract_sse_data
+from makimonolib.mock.common import (
     append_jsonl, chat_id_from_headers, close_http11_sse, id_from_headers, new_call_id, new_chat_id,
     read_jsonl,
 )
-from makimono.prompt_experiment import (
+from makimonolib.prompt_experiment import (
     AUDIT_KEYS, DEFAULT_FIXTURE_DIR, MCP_INITIALIZE, MCP_INITIALIZED, MCP_TOOLS_CALL, MCP_TOOLS_LIST, VERDICT_FAIL, VERDICT_PASS, hop_method,
     hop_request, hop_response, hop_was_sent, iter_cases, iter_mcp_hops, load_case, main as main_prompt_experiment, mcp_call_hops, replay_case,
     replay_fixtures, request_header, response_header, tool_result_messages, write_audit,
 )
-from makimono.record import (
+from makimonolib.record import (
     mcp_tool_calls,
     record_call, record_protocol_event, resolve_correlation, usable_session_id,
 )
-from makimono.server import _session_id, create_mcp
-from makimono.trace_probe import (
+from makimonolib.server import _session_id, create_mcp
+from makimonolib.trace_probe import (
     FoundId, Hop, classify_value, cluster_hops, collect_hops, extract_ids_from_text, extract_ids_from_url, kinds_catalog, main, probe,
     resume_chat_path, snapshot_trace,
 )
@@ -384,7 +384,7 @@ def test_cli_kinds_and_probe(tmp_path: Path) -> None:
         encoding="utf-8",
     )
     kinds_proc = run_command(
-        Command([sys.executable, "-m", "makimono.trace_probe", "kinds"]),
+        Command([sys.executable, "-m", "makimonolib.trace_probe", "kinds"]),
         cwd=ROOT,
     )
     assert kinds_proc.returncode == 0, kinds_proc.stderr
@@ -395,7 +395,7 @@ def test_cli_kinds_and_probe(tmp_path: Path) -> None:
         Command([
             sys.executable,
             "-m",
-            "makimono.trace_probe",
+            "makimonolib.trace_probe",
             "--chat-id",
             "chat_" + "a" * 24,
             "--mcp-log",
@@ -618,7 +618,7 @@ def test_live_server_takes_x_chat_id_then_reuses_session() -> None:
 # Shared mock helpers — stdlib only, no FastMCP, no OpenAI decision logic.
 
 def test_mock_helpers_have_one_canonical_import_path() -> None:
-    from makimono import chat_sim, mock, record
+    from makimonolib import chat_sim, mock, record
 
     helpers = ("CHAT_ID_HEADER_KEYS", "MESSAGE_ID_HEADER_KEYS", "append_jsonl",
                "chat_id_from_headers", "close_http11_sse", "id_from_headers",
@@ -761,7 +761,7 @@ def test_stream_branch_closes_http11_connection() -> None:
     source = Path(mock.__file__).read_text(encoding="utf-8")
     assert "close_http11_sse" in source
     assert "MESSAGE_ID_HEADER_KEYS" in source
-    common = (ROOT / "src" / "makimono" / "mock" / "common.py").read_text(
+    common = (ROOT / "makimonolib" / "mock" / "common.py").read_text(
         encoding="utf-8"
     )
     assert 'send_header("Connection", "close")' in common
@@ -887,7 +887,7 @@ def test_http_argument_only_growth_is_logged_without_secrets(tmp_path, monkeypat
     import urllib.request
     import urllib.error
     from http.server import ThreadingHTTPServer
-    from makimono.history_growth import measure
+    from makimonolib.history_growth import measure
 
     log = tmp_path / "ingress.jsonl"
     monkeypatch.setattr(mock, "LOG_PATH", str(log))
@@ -1223,7 +1223,7 @@ def _data(result):
 async def test_observability_failure_is_nonfatal_and_warns_only_when_enabled(
     monkeypatch, capsys, failure_stage, trace_path
 ):
-    import makimono.github_ops_server as gos
+    import makimonolib.github_ops_server as gos
 
     if trace_path is None:
         monkeypatch.delenv("MAKIMONO_LOG", raising=False)
@@ -1231,7 +1231,7 @@ async def test_observability_failure_is_nonfatal_and_warns_only_when_enabled(
         monkeypatch.setenv("MAKIMONO_LOG", trace_path)
     if failure_stage == "import":
         monkeypatch.setitem(
-            sys.modules, "makimono.server", ModuleType("unavailable_server")
+            sys.modules, "makimonolib.server", ModuleType("unavailable_server")
         )
     else:
         def fail_registration(self, middleware):
@@ -1268,7 +1268,7 @@ async def test_observability_failure_is_nonfatal_and_warns_only_when_enabled(
 
 
 async def test_observability_success_does_not_warn(monkeypatch, capsys):
-    import makimono.github_ops_server as gos
+    import makimonolib.github_ops_server as gos
 
     monkeypatch.setenv("MAKIMONO_LOG", "/private/trace.jsonl")
     registered = []
@@ -1290,7 +1290,7 @@ async def test_observability_success_does_not_warn(monkeypatch, capsys):
 @pytest.fixture
 def ghi_routes(monkeypatch):
     """Route GHI's REST reads ({path without query: value}); record every requested path."""
-    import makimono.github_ops_server as gos
+    import makimonolib.github_ops_server as gos
 
     calls = []
 
@@ -1521,7 +1521,7 @@ async def test_url_raw_tool(wired):
 # --- token handling and error surfacing -----------------------------------------------
 
 async def test_github_error_is_ok_false_not_a_crash_and_token_is_scrubbed(wired, ghi_routes, monkeypatch):
-    import makimono.github_ops_server as gos
+    import makimonolib.github_ops_server as gos
 
     mcp, _ = wired
     secret = "sekrit-token-value"
@@ -1631,7 +1631,7 @@ async def test_fleet_query_is_listed_and_reports_a_missing_vendored_planner(wire
     names = {tool.name for tool in await mcp.list_tools()}
     assert "fleet_query" in names
     monkeypatch.delenv("VENDOR_FLEET_PLAN_PY", raising=False)
-    import makimono.github_ops_server as gos
+    import makimonolib.github_ops_server as gos
 
     monkeypatch.setattr(gos, "FLEET_PLAN_PATH", gos.REPO_ROOT / "nowhere" / "vendor_fleet_plan.py")
     async with FastMCPClient(transport=mcp) as client:
@@ -1658,7 +1658,7 @@ async def test_fleet_query_delegates_to_the_vendored_query_and_never_touches_git
 ):
     mcp, install = wired
     github_reads = install({})  # any GitHub read would raise KeyError
-    import makimono.github_ops_server as gos
+    import makimonolib.github_ops_server as gos
     monkeypatch.setenv("VENDOR_FLEET_PLAN_PY", str(_fake_fleet_plan(tmp_path)))
     planner = gos.load_fleet_plan()
     assert gos.load_gh_ops() is gos.gh_ops
@@ -1698,7 +1698,7 @@ async def test_fleet_query_schema_bounds_kind_severity_and_https_graph(wired):
 async def test_fleet_query_uses_real_vendored_planner_for_a_valid_empty_graph(wired, monkeypatch):
     """No matches is a successful query, not an MCP transport/planner error."""
     mcp, _ = wired
-    import makimono.github_ops_server as gos
+    import makimonolib.github_ops_server as gos
     monkeypatch.delenv("VENDOR_FLEET_PLAN_PY", raising=False)
     planner = gos.load_fleet_plan()
     monkeypatch.setattr(planner, "load_graph", lambda *_a, **_kw: FLEET_DOC)
@@ -1716,7 +1716,7 @@ async def test_fleet_query_real_planner_errors_and_recovery(wired, monkeypatch, 
     from io import BytesIO
     from urllib.error import URLError
     import urllib.request
-    import makimono.github_ops_server as gos
+    import makimonolib.github_ops_server as gos
 
     mcp, _ = wired
     monkeypatch.delenv("VENDOR_FLEET_PLAN_PY", raising=False)
@@ -1880,7 +1880,7 @@ def test_failed_mcp_call_records_error_then_reraises(tmp_path, monkeypatch):
 
 
 def test_caller_trace_is_not_counted_as_server_tool_call(tmp_path, monkeypatch):
-    from makimono.record import mcp_tool_calls
+    from makimonolib.record import mcp_tool_calls
 
     log = tmp_path / "calls.jsonl"
     monkeypatch.setenv("MAKIMONO_LOG", str(log))

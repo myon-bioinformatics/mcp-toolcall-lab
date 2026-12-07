@@ -4,7 +4,7 @@ This document is the human-readable anti-pattern catalog for the lab.
 
 The machine-readable/runtime sources remain:
 
-- `src/makimono/antipatterns.py` — classifier constants and runtime classification.
+- `makimonolib/antipatterns.py` — classifier constants and runtime classification.
 - `fixtures/antipatterns/catalog.yaml` — stable runtime IDs and short operational notes.
 - `test-results/antipatterns.jsonl` — append-only observations produced by smoke runs.
 

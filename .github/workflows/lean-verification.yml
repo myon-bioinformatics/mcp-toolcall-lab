@@ -4,16 +4,16 @@ on:
   pull_request:
     paths:
       - "formal/**"
-      - "src/makimono/jev_router.py"
-      - "src/makimono/mcp_inprocess.py"
+      - "makimonolib/jev_router.py"
+      - "makimonolib/mcp_inprocess.py"
       - "tests/test_formal_nli_routing.py"
       - ".github/workflows/lean-verification.yml"
   push:
     branches: [main]
     paths:
       - "formal/**"
-      - "src/makimono/jev_router.py"
-      - "src/makimono/mcp_inprocess.py"
+      - "makimonolib/jev_router.py"
+      - "makimonolib/mcp_inprocess.py"
       - "tests/test_formal_nli_routing.py"
       - ".github/workflows/lean-verification.yml"
 

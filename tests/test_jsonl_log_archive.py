@@ -8,7 +8,7 @@ from pathlib import Path
 import pytest
 
 
-from makimono.jsonl_log_archive import (
+from makimonolib.jsonl_log_archive import (
     ArchiveError,
     JsonlArchive,
     build_archive,
@@ -19,7 +19,7 @@ from makimono.jsonl_log_archive import (
 )
 
 
-from makimono.vendor_support import load_cli_args
+from makimonolib.vendor_support import load_cli_args
 
 
 _cli_args = load_cli_args()
@@ -189,7 +189,7 @@ def test_lookup_full_sha_by_prefix(tmp_path: Path) -> None:
 
 
 def _cli(*args: str) -> list[str]:
-    return [sys.executable, str(Path(__file__).resolve().parents[1] / "src" / "makimono" / "jsonl_log_archive.py"), *args]
+    return [sys.executable, str(Path(__file__).resolve().parents[1] / "makimonolib" / "jsonl_log_archive.py"), *args]
 
 
 def test_cli_get_id_not_found_exit_1(sample_archive: tuple[Path, Path]) -> None:

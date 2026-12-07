@@ -1,7 +1,7 @@
 """Real LibreChat in Docker: type, click Send, then record whether MCP returned.
 
-Selectors and login live in ``makimono.frontends`` /
-``makimono.chat_ui`` so Playwright, CLI one-liners, and this test
+Selectors and login live in ``makimonolib.frontends`` /
+``makimonolib.chat_ui`` so Playwright, CLI one-liners, and this test
 share one definition.
 """
 
@@ -12,21 +12,21 @@ from pathlib import Path
 
 import pytest
 
-from makimono.antipatterns import VERDICT_PASS, write_observation
-from makimono.chat_ui import (
+from makimonolib.antipatterns import VERDICT_PASS, write_observation
+from makimonolib.chat_ui import (
     classify_send_result,
     enable_mcp_picker,
     login,
     type_and_send,
     wait_for_assistant,
 )
-from makimono.frontends import LIBRECHAT
-from makimono.trace_probe import snapshot_trace
+from makimonolib.frontends import LIBRECHAT
+from makimonolib.trace_probe import snapshot_trace
 
 pytest.importorskip("playwright.sync_api")
 from playwright.sync_api import sync_playwright  # noqa: E402
 
-from makimono.chat_ui import _register  # noqa: E402
+from makimonolib.chat_ui import _register  # noqa: E402
 
 LIBRECHAT_BASE_URL = os.environ.get("LIBRECHAT_BASE_URL", "").rstrip("/")
 MCP_LOG = Path(os.environ.get("MAKIMONO_LOG", "test-results/mcp-toolcalls.jsonl"))

@@ -14,18 +14,18 @@ import pytest
 
 
 ROOT = Path(__file__).resolve().parents[1]
-from makimono.antipatterns import (
+from makimonolib.antipatterns import (
     AUTH_BLOCKED, CPU_LLM_UNREACHABLE, KNOWN_IDS, MCP_NOT_CALLED, MCP_PICKER_OFF, MCP_UNREACHABLE, UI_NO_RESULT, VERDICT_ANTIPATTERN, VERDICT_PASS,
     classify_observation, classify_stub_turn, write_observation,
 )
-from makimono.catalog import AVAILABLE_TOOLS as AVAILABLE_TOOLS_frontends, TOOL_DESCRIPTIONS
-from makimono.chat_ui import describe, wait_for_assistant
-from makimono.frontends import FRONTENDS, LIBRECHAT, OPENWEBUI, PRODUCT_CLIENTS, REFERENCE_CLIENTS, STUB, catalog, get_frontend
-from makimono.markdown_lib import (
+from makimonolib.catalog import AVAILABLE_TOOLS as AVAILABLE_TOOLS_frontends, TOOL_DESCRIPTIONS
+from makimonolib.chat_ui import describe, wait_for_assistant
+from makimonolib.frontends import FRONTENDS, LIBRECHAT, OPENWEBUI, PRODUCT_CLIENTS, REFERENCE_CLIENTS, STUB, catalog, get_frontend
+from makimonolib.markdown_lib import (
     assert_markdown_provenance, load_markdown, markdown_py_path, parse_sections as parse_sections_markdown_lib,
 )
-from makimono.pixiv_dictionary_tool import PixivDictionaryFetchError
-from makimono.stub_front import (
+from makimonolib.pixiv_dictionary_tool import PixivDictionaryFetchError
+from makimonolib.stub_front import (
     AVAILABLE_TOOLS, BUILD_META_NAME, CASE_HEADING_HIT, CASE_HEADING_MISS, CASE_MCP_EMPTY, CASE_MCP_SUCCESS, DEFAULT_CORPUS,
     LIBRECHAT_INPUT, LIBRECHAT_SEND, MCP_PATTERNS, OWUI_INPUT, OWUI_RESPONSE, OWUI_SEND, PAGES_FORBIDDEN_NAMES, PAGES_HASH_JS_NAME,
     PAGES_HASH_JS_SOURCE, PAGES_PIXIV_JS_NAME, PAGES_PIXIV_JS_SOURCE, PAGES_SUMMARY_KEYS, PAGES_WIKI_BROWSER_NOTE, PAGES_WIKI_JS_NAME,
@@ -36,7 +36,7 @@ from makimono.stub_front import (
 )
 
 
-from makimono.vendor_support import load_cli_args
+from makimonolib.vendor_support import load_cli_args
 
 
 _cli_args = load_cli_args()
@@ -66,7 +66,7 @@ def test_installed_layout_includes_the_locked_markdown_provider(tmp_path) -> Non
     config = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))
     includes = config["tool"]["hatch"]["build"]["targets"]["wheel"]["force-include"]
     package = tmp_path / "makimono"
-    shutil.copytree(ROOT / "src/makimono", package, ignore=shutil.ignore_patterns("__pycache__"))
+    shutil.copytree(ROOT / "makimonolib", package, ignore=shutil.ignore_patterns("__pycache__"))
     for rel in ("vendor/cli_args.py", "vendor/markdown.py", "vendor/markdown-LICENSE", "vendor.lock.json"):
         expected = "makimono/cli_args.py" if rel == "vendor/cli_args.py" else "makimono/" + rel
         assert includes[rel] == expected
@@ -77,8 +77,8 @@ def test_installed_layout_includes_the_locked_markdown_provider(tmp_path) -> Non
 import json, sys
 from pathlib import Path
 sys.path.insert(0, sys.argv[1])
-from makimono import markdown_lib
-from makimono.vendor_support import REPO_ROOT, load_cli_args
+from makimonolib import markdown_lib
+from makimonolib.vendor_support import REPO_ROOT, load_cli_args
 root = Path(sys.argv[1]) / "makimono"
 assert REPO_ROOT == root
 assert Path(load_cli_args().__file__).resolve() == root / "cli_args.py"
@@ -258,7 +258,7 @@ _VENDOR_OWNED_NAMES = (
 
 def test_lab_source_does_not_reimplement_vendor_converters() -> None:
     """Ownership split: Markdown↔HTML/CSS/Kramdown IAL stay in vendor/."""
-    src_root = ROOT / "src" / "makimono"
+    src_root = ROOT / "makimonolib"
     offenders: list[str] = []
     for path in src_root.rglob("*"):
         if not path.is_file() or path.suffix not in {".py", ".js", ".css"}:
@@ -349,7 +349,7 @@ def test_stub_pages_compose_uses_service_dns() -> None:
     assert "stub-pages-smoke.py" in workflow or "stub_pages_smoke.py" in workflow
     assert "scripts/ci_checks.py docker-logs" in workflow
     ci_checks = (ROOT / "scripts" / "ci_checks.py").read_text(encoding="utf-8")
-    assert "makimono.docker_logs" in ci_checks
+    assert "makimonolib.docker_logs" in ci_checks
     assert "test-results/docker-logs" in ci_checks
     assert "_site/mcp-toolcalls.jsonl" not in workflow
     assert "_site/antipatterns.jsonl" not in workflow
@@ -488,7 +488,7 @@ def test_local_wiki_uses_terminal_stylesheet() -> None:
 
 def test_pixiv_page_response_success_reports_cache_status(monkeypatch) -> None:
     monkeypatch.setattr(
-        "makimono.stub_front.dispatch_tool",
+        "makimonolib.stub_front.dispatch_tool",
         lambda name, arguments: {
             "canonical_title": arguments["title"],
             "markdown": "# sample\nbody",
@@ -512,7 +512,7 @@ def test_pixiv_page_response_maps_upstream_http_403_to_bad_gateway(monkeypatch) 
     def boom(name, arguments):
         raise PixivDictionaryFetchError("blocked", stage="upstream_http", upstream_status=403)
 
-    monkeypatch.setattr("makimono.stub_front.dispatch_tool", boom)
+    monkeypatch.setattr("makimonolib.stub_front.dispatch_tool", boom)
     status, body, headers = pixiv_page_response(title="NARUTO")
     assert status == 502
     assert headers["X-Pixiv-Stage"] == "upstream_http"
@@ -526,7 +526,7 @@ def test_pixiv_page_response_maps_upstream_http_429_to_service_unavailable(monke
     def boom(name, arguments):
         raise PixivDictionaryFetchError("rate limited", stage="upstream_http", upstream_status=429)
 
-    monkeypatch.setattr("makimono.stub_front.dispatch_tool", boom)
+    monkeypatch.setattr("makimonolib.stub_front.dispatch_tool", boom)
     status, _body, headers = pixiv_page_response(title="NARUTO")
     assert status == 503
     assert headers["X-Pixiv-Upstream-Status"] == "429"
@@ -536,7 +536,7 @@ def test_pixiv_page_response_maps_upstream_network_to_bad_gateway(monkeypatch) -
     def boom(name, arguments):
         raise PixivDictionaryFetchError("timed out", stage="upstream_network")
 
-    monkeypatch.setattr("makimono.stub_front.dispatch_tool", boom)
+    monkeypatch.setattr("makimonolib.stub_front.dispatch_tool", boom)
     status, _body, headers = pixiv_page_response(title="NARUTO")
     assert status == 502
     assert headers["X-Pixiv-Stage"] == "upstream_network"
@@ -547,7 +547,7 @@ def test_pixiv_page_response_maps_input_stage_to_bad_request(monkeypatch) -> Non
     def boom(name, arguments):
         raise PixivDictionaryFetchError("article title is required", stage="input")
 
-    monkeypatch.setattr("makimono.stub_front.dispatch_tool", boom)
+    monkeypatch.setattr("makimonolib.stub_front.dispatch_tool", boom)
     status, _body, headers = pixiv_page_response(title="anything")
     assert status == 400
     assert headers["X-Pixiv-Stage"] == "input"
@@ -557,7 +557,7 @@ def test_pixiv_page_response_maps_convert_error_to_internal_error(monkeypatch) -
     def boom(name, arguments):
         raise PixivDictionaryFetchError("bad markdown", stage="convert")
 
-    monkeypatch.setattr("makimono.stub_front.dispatch_tool", boom)
+    monkeypatch.setattr("makimonolib.stub_front.dispatch_tool", boom)
     status, _body, headers = pixiv_page_response(title="NARUTO")
     assert status == 500
     assert headers["X-Pixiv-Stage"] == "convert"
@@ -567,7 +567,7 @@ def test_pixiv_page_response_maps_unexpected_exception_to_internal_error(monkeyp
     def boom(name, arguments):
         raise ValueError("boom")
 
-    monkeypatch.setattr("makimono.stub_front.dispatch_tool", boom)
+    monkeypatch.setattr("makimonolib.stub_front.dispatch_tool", boom)
     status, body, headers = pixiv_page_response(title="NARUTO")
     assert status == 500
     assert headers["X-Pixiv-Stage"] == "internal"
@@ -741,7 +741,7 @@ def test_write_pages_emits_build_meta_and_commit(tmp_path: Path) -> None:
     assert _FAKE_REVISION["committedAt"] in html
     assert _FAKE_REVISION["subject"] in html
     assert _FAKE_REVISION["sha"] in html
-    assert "python -m makimono.stub_front serve --port 8765" in html
+    assert "python -m makimonolib.stub_front serve --port 8765" in html
     assert PAGES_WIKI_SERVE.splitlines()[0] in html
     assert "/wiki" in html
     assert "<h2>Last Actions summary</h2>" in html
@@ -784,7 +784,7 @@ def _stub_identity(monkeypatch, *, paths=(), branch="main", subject="subject",
 
     fake = type("FakeIdentity", (), {"GitInspectionError": _NoGit, "checkout_head": staticmethod(checkout_head),
                                      "git_status": staticmethod(git_status)})
-    monkeypatch.setattr("makimono.stub_front.diagnostics._load_gh_identity", lambda: fake)
+    monkeypatch.setattr("makimonolib.stub_front.diagnostics._load_gh_identity", lambda: fake)
 
 
 def test_collect_revision_uses_the_checkout_not_actions_refs(monkeypatch) -> None:
@@ -841,7 +841,7 @@ def test_collect_revision_git_unavailable_is_unknown_not_clean(monkeypatch) -> N
 
 def test_collect_revision_reads_package_version_when_present(monkeypatch) -> None:
     _stub_identity(monkeypatch, available=False)
-    monkeypatch.setattr("makimono.__version__", "9.9.9", raising=False)
+    monkeypatch.setattr("makimonolib.__version__", "9.9.9", raising=False)
     meta = collect_revision({})
     assert meta["version"] == "9.9.9"
 
@@ -864,7 +864,7 @@ def test_collect_revision_dirty_when_source_changes_alongside_site(monkeypatch) 
 
 def test_write_pages_dirty_tracks_source_changes_across_rebuilds(tmp_path: Path, monkeypatch) -> None:
     subprocess.run(["git", "init", "--quiet"], cwd=tmp_path, check=True)
-    monkeypatch.setattr("makimono.stub_front.REPO_ROOT", tmp_path)
+    monkeypatch.setattr("makimonolib.stub_front.REPO_ROOT", tmp_path)
     out = tmp_path / "published"
     source = tmp_path / "source.txt"
 
@@ -967,7 +967,7 @@ def test_write_pages_has_pokemon_tab_after_wiki_and_pixiv_and_ships_the_shared_s
 
 
 def test_pokemon_spec_writes_the_python_adapter_markdown_byte_for_byte() -> None:
-    from makimono.adapters.pokeapi import parse
+    from makimonolib.adapters.pokeapi import parse
 
     source = POKEMON_FIXTURE.read_text(encoding="utf-8")
     pswb = load_pysaiyanweboo()
@@ -1031,7 +1031,7 @@ def test_stub_pages_remains_a_non_publisher():
     # the tools are the portfolio's 🔌 MCP 実験室, built from main there; `build` runs the portfolio's commands here.
     pages = (ROOT / '.github/workflows/pages.yml').read_text()
     assert 'guide_page: docs/guide.page.json' in pages and 'guide_dir' not in pages and 'actions/deploy-pages' not in pages
-    assert 'uv run --locked --only-group pages python -m makimono.stub_front pages --out site/tools' in pages and 'docker' not in pages.lower()
+    assert 'uv run --locked --only-group pages python -m makimonolib.stub_front pages --out site/tools' in pages and 'docker' not in pages.lower()
     assert 'stub-pages-observations' in workflow
     assert '            _site/' in workflow
     assert 'scripts/stub_pages_smoke.py' in workflow
@@ -1060,7 +1060,7 @@ def test_exact_heading_wins_over_mcp_keyword() -> None:
 
 def test_heading_select_is_on_the_composer_page() -> None:
     sections = load_corpus(DEFAULT_CORPUS)
-    from makimono.stub_front import _page
+    from makimonolib.stub_front import _page
 
     html = _page("chat_" + "c" * 24, [], sections=sections)
     assert 'data-testid="heading-select"' in html
@@ -1098,7 +1098,7 @@ def test_reply_heading_and_mcp_inprocess(tmp_path: Path, monkeypatch) -> None:
 
 
 def test_jsonrpc_error_is_not_classified_empty(monkeypatch) -> None:
-    from makimono import stub_front
+    from makimonolib import stub_front
 
     class _Fake:
         def initialize(self) -> None:
@@ -1124,7 +1124,7 @@ def test_jsonrpc_error_is_not_classified_empty(monkeypatch) -> None:
 
 
 def test_stub_front_lists_tools_before_call(monkeypatch) -> None:
-    from makimono import stub_front
+    from makimonolib import stub_front
 
     seen: list[str] = []
 
@@ -1170,7 +1170,7 @@ def test_mcp_empty_case() -> None:
 
 def test_cli_turn_one_liner() -> None:
     proc = run_command(
-        Command([sys.executable, "-m", "makimono.stub_front", "turn", "--heading", "Exampleville", "--chat-id", "chat_" + "b" * 24]),
+        Command([sys.executable, "-m", "makimonolib.stub_front", "turn", "--heading", "Exampleville", "--chat-id", "chat_" + "b" * 24]),
         cwd=ROOT,
     )
     assert proc.returncode == 0, proc.stderr
@@ -1278,7 +1278,7 @@ def test_catalog_and_describe_are_json() -> None:
 
 def test_frontends_module_one_liner() -> None:
     proc = run_command(
-        Command([sys.executable, "-m", "makimono.frontends", "openwebui"]),
+        Command([sys.executable, "-m", "makimonolib.frontends", "openwebui"]),
         cwd=ROOT,
     )
     assert proc.returncode == 0, proc.stderr
@@ -1289,7 +1289,7 @@ def test_frontends_module_one_liner() -> None:
 
 def test_chat_ui_describe_one_liner() -> None:
     proc = run_command(
-        Command([sys.executable, "-m", "makimono.chat_ui", "describe"]),
+        Command([sys.executable, "-m", "makimonolib.chat_ui", "describe"]),
         cwd=ROOT,
     )
     assert proc.returncode == 0, proc.stderr
@@ -1389,7 +1389,7 @@ def test_librechat_smoke_compose_uses_shared_docker_network() -> None:
     openai_df = (ROOT / "docker" / "librechat-smoke" / "Dockerfile.openai").read_text(
         encoding="utf-8"
     )
-    assert "src/makimono/mock/common.py" in openai_df
+    assert "makimonolib/mock/common.py" in openai_df
     assert "openai_toolcall_mock.py" in openai_df
     assert "server.py" not in openai_df
 
@@ -1411,7 +1411,7 @@ def test_librechat_smoke_workflow_tracks_the_shared_mock() -> None:
     )
     assert "docker/Dockerfile.mcp" in workflow
     assert "scripts/ci_checks.py docker-logs" in workflow
-    assert "makimono.docker_logs" in (ROOT / "scripts" / "ci_checks.py").read_text(encoding="utf-8")
+    assert "makimonolib.docker_logs" in (ROOT / "scripts" / "ci_checks.py").read_text(encoding="utf-8")
     assert "pytest -q" in workflow
 
 
@@ -1469,8 +1469,8 @@ def test_parse_sections_inclusive_nested_bleach_shape_vendored() -> None:
 
 
 def test_missing_markdown_cannot_select_an_alternate_parser_or_renderer(monkeypatch, tmp_path) -> None:
-    import makimono.markdown_lib as markdown_lib
-    import makimono.stub_front as stub_front
+    import makimonolib.markdown_lib as markdown_lib
+    import makimonolib.stub_front as stub_front
 
     monkeypatch.setattr(markdown_lib, "REPO_ROOT", tmp_path)
     with pytest.raises(FileNotFoundError, match="vendor/markdown.py"):

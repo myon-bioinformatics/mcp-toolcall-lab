@@ -10,7 +10,7 @@ Ironmate's native OOXML implementation and Node ExcelJS oracle remain there.
 
 ## Pyodide room composition
 
-`makimono.pyodide.python_room_source()` is the canonical source of the browser
+`makimonolib.pyodide.python_room_source()` is the canonical source of the browser
 Python room. It owns Pyodide loading, source installation, module import,
 keyword calls, shared boot, explicit recovery and Worker/Blob cleanup. PSWB
 owns generic `startTask`/`workerClient` transport and the lab/chat DOM. The
@@ -18,8 +18,8 @@ room uses the caller's `workerClient` binding, without importing a UI package
 or keeping a second implementation of the transport.
 
 ```python
-from makimono.browser_entry import entry_module
-from makimono.pyodide import python_room_source
+from makimonolib.browser_entry import entry_module
+from makimonolib.pyodide import python_room_source
 
 source = entry_module(
     {"./vendor/pswb/js/async-task.js": ("workerClient",)},
@@ -71,7 +71,7 @@ generated module below. The asset is supplied by the caller; the helper
 does not build, acquire or run it.
 
 ```python
-from makimono.browser_entry import await_, entry_module, js
+from makimonolib.browser_entry import await_, entry_module, js
 
 root = js.document.getElementById("chart")
 traces = [{"type": "bar", "y": [3, 5, 8]}]
@@ -105,7 +105,7 @@ the declared modules. This is native ESM, not tree-shaking of served files.
 No registry, additional package, or per-library runtime wrapper is required.
 
 ```python
-from makimono.browser_entry import await_, entry_module, js, new
+from makimonolib.browser_entry import await_, entry_module, js, new
 
 source = entry_module(
     {"./exceljs.mjs": ("Workbook",),
@@ -162,7 +162,7 @@ code-generation path.
 ### Python-style symbolic calls
 
 ```python
-from makimono.browser_entry import await_, entry_module, js
+from makimonolib.browser_entry import await_, entry_module, js
 
 source = entry_module(
     {"./plotly.min.mjs": ("newPlot",)},
@@ -253,7 +253,7 @@ existing pinned esbuild. It emits `plotly.min.mjs`, `plotly.LICENSE.txt`
 and `plotly.build.json`. Python does not need Node to construct an entry:
 
 ```python
-from makimono.browser_entry import await_, entry_module, js
+from makimonolib.browser_entry import await_, entry_module, js
 
 figure = {"data": [{"type": "scatter", "x": [1, 2], "y": [3, 5]}],
           "layout": {"title": {"text": "測定値"}}}
@@ -301,7 +301,7 @@ python -S "$ADOPT" --root /tmp/native-modules add-npm fflate 0.8.3 LICENSE --nam
 python -S "$ADOPT" --root /tmp/native-modules check
 ```
 
-Pass the unchanged local module to `makimono.browser_entry.entry_module`.
+Pass the unchanged local module to `makimonolib.browser_entry.entry_module`.
 Initial acquisition checks npm tarball integrity; the resulting adoption
 receipt fixes the exact bytes. The fflate tarball integrity is independently
 checked; 3Dmol's first acquisition still requires a reviewed receipt.

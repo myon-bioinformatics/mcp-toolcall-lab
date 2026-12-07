@@ -44,7 +44,7 @@ were removed without compatibility aliases.
 The first extracted tool is the [wave workbench](docs/wave-tool.md): SSIS owns
 sampling, DRAgoWing owns figures, and PSWB owns the browser controls. This
 repository owns only the existing load/retune/reset interaction and its result
-assembly. The [in-process session](src/makimono/mcp_inprocess.py) is a
+assembly. The [in-process session](makimonolib/mcp_inprocess.py) is a
 separate callable boundary for protocol messages and tool execution; its
 stdlib core can be supplied without optional readers or a model backend.
 
@@ -90,7 +90,7 @@ runtime source. Runtime acquisition and engine execution remain separate.
 
 ### Rich Markdown: provider source of truth
 
-[`render_sources.json`](src/makimono/render_sources.json) is the build-time
+[`render_sources.json`](makimonolib/render_sources.json) is the build-time
 declaration of the rich Markdown capability: canonical repository, module,
 public exports and the exact source files needed by each selected provider.
 The recipe identifies required and optional providers. A host-local entry
@@ -153,16 +153,16 @@ package or reading a source specification is not evidence that a real model ran.
 
 - **Source adapters** normalize retrieval/extraction and retain provider-specific
   errors, pagination, version, and provenance. The registry lives in
-  [`source_access.py`](src/makimono/source_access.py); the provider modules
-  live under [`adapters/`](src/makimono/adapters/). They do not automatically
+  [`source_access.py`](makimonolib/source_access.py); the provider modules
+  live under [`adapters/`](makimonolib/adapters/). They do not automatically
   register every operation as an MCP tool.
 - **Judgment backends** implement the `Backend.answer()` boundary for fixture,
   TypeSafe-mock, or injected OpenAI-compatible transports. `prob_source` keeps
   fixture values, self-reported model confidence, and other probability sources
-  distinct. [`jev_router.py`](src/makimono/jev_router.py) decides;
-  [`jev_assisted.py`](src/makimono/jev_assisted.py) executes or falls back.
+  distinct. [`jev_router.py`](makimonolib/jev_router.py) decides;
+  [`jev_assisted.py`](makimonolib/jev_assisted.py) executes or falls back.
 - **Engine observation adapters** store a specification and supplied observations
-  in [`engine_adapter.py`](src/makimono/adapters/engine_adapter.py).
+  in [`engine_adapter.py`](makimonolib/adapters/engine_adapter.py).
   `DistilledAdapter` is the current artifact/API name, not proof of learned-model
   distillation, a LoRA/PEFT adapter, or a portable replacement for an upstream model.
 
@@ -234,7 +234,7 @@ The current shared catalog has seven tools:
 
 The three mock tools run offline. The Wikipedia and pixiv Encyclopedia tools
 access their respective public sources when called. See
-[`catalog.py`](src/makimono/catalog.py) for the shared catalog.
+[`catalog.py`](makimonolib/catalog.py) for the shared catalog.
 
 On another host, install the project from its checkout and start it with
 `python -m makimono`. The package includes the locked Markdown parser.
@@ -250,9 +250,9 @@ From a source checkout, these entry points can run with the standard library
 alone. They do not call a provider or load a model:
 
 ```bash
-PYTHONPATH=src python -S -m makimono.prompt_experiment replay --case 'available*' --list
-PYTHONPATH=src python -S -m makimono.prompt_experiment replay --out test-results/prompt-experiments.jsonl
-PYTHONPATH=src python -S -m makimono.jev_shim replay --case 'noul*' --exclude '*malformed*'
+PYTHONPATH=. python -S -m makimonolib.prompt_experiment replay --case 'available*' --list
+PYTHONPATH=. python -S -m makimonolib.prompt_experiment replay --out test-results/prompt-experiments.jsonl
+PYTHONPATH=. python -S -m makimonolib.jev_shim replay --case 'noul*' --exclude '*malformed*'
 ```
 
 Repeated `--case` rules are ORed; `--exclude` applies afterward. Selection is
@@ -270,7 +270,7 @@ key and never loads weights, starts Docker, or contacts Hugging Face:
 
 ```python
 from pathlib import Path
-from makimono.adapters.engine_adapter import (
+from makimonolib.adapters.engine_adapter import (
     distill_engine_adapter, execute_via_adapter, export_adapter_cache,
     extract_engine_spec, load_adapter_cache,
 )
@@ -313,14 +313,14 @@ by default; do not expose it as a public service. For LibreChat, run
 the same endpoint rather than starting a second independent mock.
 
 ```bash
-python -m makimono.frontends
-python -m makimono.chat_ui describe openwebui
+python -m makimonolib.frontends
+python -m makimonolib.chat_ui describe openwebui
 # With the real UI running and browser-test dependencies installed:
-python -m makimono.chat_ui send --client openwebui --url http://127.0.0.1:3000
-python -m makimono.chat_ui send --client librechat --url http://127.0.0.1:3080
+python -m makimonolib.chat_ui send --client openwebui --url http://127.0.0.1:3000
+python -m makimonolib.chat_ui send --client librechat --url http://127.0.0.1:3080
 ```
 
-The client definitions in [`frontends.py`](src/makimono/frontends.py) are
+The client definitions in [`frontends.py`](makimonolib/frontends.py) are
 the shared selector/authentication source. A product conversation ID resumes a
 product conversation; a lab `chat_*` ID is a trace pin, not a product session ID.
 
@@ -332,11 +332,11 @@ metadata. Protocol events, durations, call outcomes, and chat/call IDs can be
 joined with the OpenAI mock's wire projection:
 
 ```bash
-python -m makimono.trace_probe kinds
-python -m makimono.trace_probe --chat-id chat_lab1 \
+python -m makimonolib.trace_probe kinds
+python -m makimonolib.trace_probe --chat-id chat_lab1 \
   --mcp-log test-results/mcp-toolcalls.jsonl \
   --openai-log test-results/openai-mock.jsonl
-python -m makimono.history_growth test-results/openai-mock.jsonl
+python -m makimonolib.history_growth test-results/openai-mock.jsonl
 ```
 
 An empty successful result (`[]`) is not an error. Unknown tools, invalid
@@ -368,9 +368,9 @@ extracts pasted revision source offline; it does not fetch the live article
 like the Python tools. The local `/wiki` endpoint is a separate stub:
 
 ```bash
-python -m makimono.stub_front turn --heading Exampleville
-python -m makimono.stub_front serve --port 8765
-python -m makimono.stub_front pages --out _site --last-run test-results/last-run.json
+python -m makimonolib.stub_front turn --heading Exampleville
+python -m makimonolib.stub_front serve --port 8765
+python -m makimonolib.stub_front pages --out _site --last-run test-results/last-run.json
 ```
 
 Pages also publishes repository diagnostics (🩺 the `#diagnostics` panel of the same page), 🤝 an in-page MCP server to try the protocol on (the `#protocol` panel, PySaiyanWeBoo's MCP lab; nothing is sent) and build/run identity. The UI shell
@@ -379,7 +379,7 @@ remain owned here. See [Pages/stub boundaries](docs/stub-pages.md),
 [local stub roadmap](docs/stub-front-roadmap.md), and the separate
 [Wikipedia-only Deno MCP deployment](docs/wikipedia-mcp-deploy.md).
 
-A page that runs Python itself (Pyodide) has no socket to listen on. [`mcp_inprocess.py`](src/makimono/mcp_inprocess.py)
+A page that runs Python itself (Pyodide) has no socket to listen on. [`mcp_inprocess.py`](makimonolib/mcp_inprocess.py)
 is MCP without HTTP for that case: `Session` answers initialize, ping, tools/list and tools/call in one process, with the same
 refusals (an unlisted tool or arguments against the `inputSchema` are `-32602`; a tool that ran and failed is `isError`), is its
 own client, and keeps the JSONL trace. The host registers its tools and injects the transport (`browser_tools(get)` gives this
@@ -410,9 +410,9 @@ offline article fixtures are synthetic.
 🔁 Re-record (every page is self-contained; the `#diagnostics` panel and the stub pages' `terminal.css` come from the pinned PySaiyanWeBoo dependency in the `test` extra — `scripts/build_terminal_css.py` regenerates the stylesheet):
 
 ```sh
-PYTHONPATH=src uv run --locked --only-group pages python -m makimono.stub_front pages --out /tmp/site
-PYTHONPATH=src uv run --locked --only-group pages python -m makimono.makimono_repository_diagnostics /tmp/site
-PYTHONPATH=src python -S scripts/build_portable_pages.py --out /tmp/site/MAKIMONO --source-sha "$(git rev-parse HEAD)"
+PYTHONPATH=. uv run --locked --only-group pages python -m makimonolib.stub_front pages --out /tmp/site
+PYTHONPATH=. uv run --locked --only-group pages python -m makimonolib.makimono_repository_diagnostics /tmp/site
+PYTHONPATH=. python -S scripts/build_portable_pages.py --out /tmp/site/MAKIMONO --source-sha "$(git rev-parse HEAD)"
 uvx --from git+https://github.com/myon-bioinformatics/BrowserTestKit evidence-gif docs/evidence/browser.gif --serve /tmp/site --force   # 🧾 plan: browser.json
 ```
 
@@ -497,7 +497,7 @@ confidence is not a calibrated probability. See
 
 ```bash
 uv sync --locked --extra test --extra galleria
-uv run --locked --extra test --extra galleria python -m makimono.gradio_galleria
+uv run --locked --extra test --extra galleria python -m makimonolib.gradio_galleria
 ```
 
 Run from a source checkout because the vendored ASCII/Markdown helpers are
@@ -555,3 +555,7 @@ separate, and preserve an explicit fallback when a route is unsupported.
 See [standard-library discovery commands](docs/unittest-discovery.md) for
 validated `python -S -m unittest discover` recipes, filename/name filtering,
 and the boundary with the full pytest suite.
+
+### Public Python API
+
+Use `import makimono` from the checkout or installed wheel. The public entry is `makimono.py`; implementations and resources live in `makimonolib/`. Import public functions directly, for example `from makimono import call_node, entry_module, prepare_model_file`. Importing the public module does not initialize MCP, launch a process, or access the network. CLI implementation modules use `python -m makimonolib.<module>`; `python -m makimono` starts the MCP server explicitly.

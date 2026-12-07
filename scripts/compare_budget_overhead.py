@@ -1,7 +1,7 @@
 """Paired 800/512 comparison; explicit running llama-server, no downloads."""
 import argparse, hashlib, importlib.util, json, subprocess, tempfile
 from pathlib import Path
-from makimono import budget_compression as new
+from makimonolib import budget_compression as new
 
 
 def evaluate_with_completion(mod, case, *, count, post, base):
@@ -65,7 +65,7 @@ def main(argv=None):
     code = baseline_module_source(args.baseline)
     with tempfile.TemporaryDirectory() as tmp:
         path = Path(tmp) / 'old.py'; path.write_bytes(code)
-        spec = importlib.util.spec_from_file_location('makimono._baseline', path)
+        spec = importlib.util.spec_from_file_location('makimonolib._baseline', path)
         old = importlib.util.module_from_spec(spec); spec.loader.exec_module(old)
     raw = Path('fixtures/budget_compression/cases.json').read_bytes()
     cases = json.loads(raw)

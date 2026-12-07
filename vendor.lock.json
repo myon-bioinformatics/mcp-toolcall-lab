@@ -114,7 +114,7 @@
       "ref": "main",
       "commit": "bb4a83390a0dfe0d27ea603b92e65839ec180d0e",
       "source": "shared/llama_tokenizer.py",
-      "destination": "src/makimono/_llama_tokenizer.py",
+      "destination": "makimonolib/_llama_tokenizer.py",
       "blob_sha": "7e45e44c412d2ac466cba688c5eeb176240edb38",
       "sha256": "2fe8942cacd80f73f615d8c0c0accfe9f4984058afe021dce35d519a501f3bd3"
     },
@@ -123,7 +123,7 @@
       "ref": "main",
       "commit": "bb4a83390a0dfe0d27ea603b92e65839ec180d0e",
       "source": "LICENSE",
-      "destination": "src/makimono/_llama_tokenizer-LICENSE",
+      "destination": "makimonolib/_llama_tokenizer-LICENSE",
       "blob_sha": "4ec4989b801bf1a3df6184d21f79e6e7ed5931f6",
       "sha256": "15f66204c4a6a1ce0c94f0ed4319ff9400f872e85fd32c95f21695c2f231af59"
     },
@@ -132,7 +132,7 @@
       "ref": "main",
       "commit": "d85f0d804ece05ddd11b210f823ec1430b510570",
       "source": "cacherecycle.py",
-      "destination": "src/makimono/_cacherecycle.py",
+      "destination": "makimonolib/_cacherecycle.py",
       "blob_sha": "6374445420d2d2a02788cfaefa50abb131ece200",
       "sha256": "eb739838a44ed6910c31165cb2308bbcef674ddd1805c49a694c28f3386dd9dd"
     },
@@ -141,7 +141,7 @@
       "ref": "main",
       "commit": "d85f0d804ece05ddd11b210f823ec1430b510570",
       "source": "LICENSE",
-      "destination": "src/makimono/_cacherecycle-LICENSE",
+      "destination": "makimonolib/_cacherecycle-LICENSE",
       "blob_sha": "4ec4989b801bf1a3df6184d21f79e6e7ed5931f6",
       "sha256": "15f66204c4a6a1ce0c94f0ed4319ff9400f872e85fd32c95f21695c2f231af59"
     }

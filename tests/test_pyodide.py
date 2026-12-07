@@ -4,8 +4,8 @@ from pathlib import Path
 
 import pytest
 import pysaiyanweboo as ui
-from makimono.pyodide import python_room_source
-from makimono.vendor_support import load_cli_args
+from makimonolib.pyodide import python_room_source
+from makimonolib.vendor_support import load_cli_args
 
 ROOT = Path(__file__).resolve().parents[1]
 CLI = load_cli_args()
@@ -31,7 +31,7 @@ def test_source_generation_is_standalone_and_does_not_start_an_engine():
     source = python_room_source()
     code = "import runpy,sys; sys.stdout.write(runpy.run_path(sys.argv[1])['python_room_source']())"
     result = CLI.run_command(CLI.Command([sys.executable, "-I", "-S", "-c", code,
-        str(ROOT / "src/makimono/pyodide.py")]), env={**os.environ, "PATH": ""}, timeout=10, check=True)
+        str(ROOT / "makimonolib/pyodide.py")]), env={**os.environ, "PATH": ""}, timeout=10, check=True)
     assert result.stdout == source
     assert "export function pythonRoom" in source
     assert "export function workerClient" not in source

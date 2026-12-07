@@ -9,7 +9,7 @@ ROOT = Path(__file__).resolve().parents[1]
 
 class RenderSourceDefinitionTests(unittest.TestCase):
     def test_rich_markdown_definition_is_complete_and_explicit(self):
-        definition = json.loads((ROOT / "src/makimono/render_sources.json").read_text(encoding="utf-8"))
+        definition = json.loads((ROOT / "makimonolib/render_sources.json").read_text(encoding="utf-8"))
         self.assertEqual(definition["schema"], "makimono-render-sources/1")
         providers = definition["providers"]
         recipe = definition["recipes"]["rich-markdown"]
@@ -45,4 +45,4 @@ class RenderSourceDefinitionTests(unittest.TestCase):
         self.assertIn("formula", providers["mathml"]["exports"])
         self.assertIn("loads", providers["toon"]["exports"])
         self.assertIn("LICENSE", [item["path"] for item in providers["toon"]["files"]])
-        self.assertFalse((ROOT / "src/makimono/rich_markdown.py").exists())
+        self.assertFalse((ROOT / "makimonolib/rich_markdown.py").exists())

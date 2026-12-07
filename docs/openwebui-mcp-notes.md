@@ -45,7 +45,7 @@ same compose network (`makimono-openwebui`) as:
 Open WebUI talks to them by service DNS (`http://mcp-mock:8000/mcp`,
 `http://openai-mock:8090/v1`). Playwright on the host types into
 `#chat-input` and clicks `#send-message-button`. Selectors live in
-[`src/makimono/frontends.py`](../src/makimono/frontends.py).
+[`makimonolib/frontends.py`](../makimonolib/frontends.py).
 
 `TOOL_SERVER_CONNECTIONS` (type `mcp`, not OpenAPI) plus
 `DEFAULT_MODEL_METADATA.toolIds=["server:mcp:lab"]` pre-selects the mock
@@ -94,10 +94,10 @@ also prints the same events on stderr so they show up in the compose
 capture. Pages still does not host this stack.
 
 ```bash
-python -m makimono.docker_logs capture \
+python -m makimonolib.docker_logs capture \
   -f docker/openwebui-smoke/docker-compose.yml \
   -o test-results/docker-logs
-python -m makimono.docker_logs timeline \
+python -m makimonolib.docker_logs timeline \
   --dir test-results -o test-results/timeline.jsonl
 ```
 

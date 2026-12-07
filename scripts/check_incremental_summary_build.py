@@ -9,9 +9,9 @@ from __future__ import annotations
 import argparse, hashlib, io, json, os, re, shutil, stat, struct, subprocess, sys, zipfile, zlib
 from pathlib import Path; from typing import Any
 
-from makimono.portable_execution import canonical_request, execute
-from makimono.portable_summary_build import build_summaries, declared_sources, prepare_summary_request
-from makimono.portable_summary_corpus import (SummaryCorpus, iter_jsonl, make_case, validate_case,
+from makimonolib.portable_execution import canonical_request, execute
+from makimonolib.portable_summary_build import build_summaries, declared_sources, prepare_summary_request
+from makimonolib.portable_summary_corpus import (SummaryCorpus, iter_jsonl, make_case, validate_case,
     iter_reviewed_requests, load_reviewed_corpus_window, load_verified_cached_artifact, summarize_case_coverage)
 
 ROOT = Path(__file__).resolve().parents[1]

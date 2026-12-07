@@ -3,8 +3,8 @@ import base64, hashlib, io, json, os, runpy, shutil, sys, tempfile, zipfile
 from pathlib import Path
 
 import pytest
-from makimono.browser_entry import JSExpr, await_, entry_module, js, new
-from makimono.vendor_support import load_cli_args
+from makimonolib.browser_entry import JSExpr, await_, entry_module, js, new
+from makimonolib.vendor_support import load_cli_args
 
 ROOT = Path(__file__).resolve().parents[1]
 BUILDER = ROOT / "tools/build/browser-modules"
@@ -46,7 +46,7 @@ def test_python_entry_module_without_node(tmp_path):
         entry_module("", "")
     # A separate no-site Python process generates the same source with an empty
     # PATH. This deliberately does not import the package or start an engine.
-    provider = ROOT / "src/makimono/browser_entry.py"
+    provider = ROOT / "makimonolib/browser_entry.py"
     script = (
         "import json, runpy, sys;"
         "f=runpy.run_path(sys.argv[1])['entry_module'];"
@@ -89,7 +89,7 @@ def test_static_entry_module_contract():
         with pytest.raises(ValueError):
             entry_module(bad, "")
     # Static entries also generate without Node, site packages or PATH.
-    provider = ROOT / "src/makimono/browser_entry.py"
+    provider = ROOT / "makimonolib/browser_entry.py"
     script = ('import json,runpy,sys;'
               'f=runpy.run_path(sys.argv[1])["entry_module"];'
               'sys.stdout.write(f(json.loads(sys.argv[2]),sys.argv[3],data=json.loads(sys.argv[4])))')
@@ -126,7 +126,7 @@ def test_const_entry_module_contract():
     for expression in ("", " ", 3, '"</SCRIPT>"', '"<!--"'):
         with pytest.raises(ValueError):
             JSExpr(expression)
-    provider = ROOT / "src/makimono/browser_entry.py"
+    provider = ROOT / "makimonolib/browser_entry.py"
     script = ("import runpy,sys;m=runpy.run_path(sys.argv[1]);"
               "sys.stdout.write(m['entry_module']({'./provider.mjs':('Workbook',)},'',"
               "consts={'label':'日本語','book':m['JSExpr']('new Workbook()')}))")
@@ -163,7 +163,7 @@ def test_symbolic_entry_contract():
         with pytest.raises((ValueError, TypeError)):
             invalid()
     # Generation is available without a JavaScript engine or site packages.
-    provider = ROOT / "src/makimono/browser_entry.py"
+    provider = ROOT / "makimonolib/browser_entry.py"
     script = ('import runpy,sys;m=runpy.run_path(sys.argv[1]);j=m["js"];'
               'sys.stdout.write(m["entry_module"]("./x",m["await_"](j.work(j.input.values)),'
               'data={"values":[3,5]}))')

@@ -43,11 +43,11 @@ Requires Python 3.12+ and Node 26+. No Python/npm packages are installed by this
 slice. From the repository root (or the extracted `runtime.zip` root):
 
 ```sh
-PYTHONPATH=src python -S -m makimono.portable_execution < request.json
-node src/makimono/static/portable_cli.mjs < request.json
+PYTHONPATH=. python -S -m makimonolib.portable_execution < request.json
+node makimonolib/static/portable_cli.mjs < request.json
 # The adapter is a caller-selected, locally trusted artifact, not user JSON code.
-PYTHONPATH=src python -S -m makimono.portable_execution --adapter adapter.json < adapter-request.json
-node src/makimono/static/portable_cli.mjs --adapter adapter.json < adapter-request.json
+PYTHONPATH=. python -S -m makimonolib.portable_execution --adapter adapter.json < adapter-request.json
+node makimonolib/static/portable_cli.mjs --adapter adapter.json < adapter-request.json
 ```
 
 The Python bridge uses the locked `cli_args.node_command()` and
@@ -102,7 +102,7 @@ one source file, so there is no mirrored log-analysis algorithm to drift.
 docker build --file docker/portable-pages/Dockerfile --target artifact \
   --build-arg SOURCE_SHA="$(git rev-parse HEAD)" --output type=local,dest=_portable_site .
 # Equivalent source-level export when Docker is not available:
-PYTHONPATH=src python -S scripts/build_portable_pages.py \
+PYTHONPATH=. python -S scripts/build_portable_pages.py \
   --source-sha "$(git rev-parse HEAD)" --out _portable_site
 ```
 
@@ -122,7 +122,7 @@ the usage guide through the parent's reusable Pages workflow. The portfolio
 publishes the execution tool from its own build. `stub-pages.yml` retains the
 separate Docker/MCP smoke and observation artifacts.
 
-Validation: `PYTHONPATH=src python -m unittest discover -s tests -p 'test_portable_execution.py'`.
+Validation: `PYTHONPATH=. python -m unittest discover -s tests -p 'test_portable_execution.py'`.
 Docker export itself is a separate required CI job; source-level generation is
 not evidence that Docker ran.
 
@@ -172,8 +172,8 @@ CLI hosts. `--summary-dir` selects local static artifacts out of band and never
 performs network or model execution:
 
 ```sh
-PYTHONPATH=src python -S -m makimono.portable_execution --summary-dir exported/execution < source-selection.json
-node src/makimono/static/portable_cli.mjs --summary-dir exported/execution < source-selection.json
+PYTHONPATH=. python -S -m makimonolib.portable_execution --summary-dir exported/execution < source-selection.json
+node makimonolib/static/portable_cli.mjs --summary-dir exported/execution < source-selection.json
 ```
 
 The Docker BuildKit result cache is local to that builder. Fresh hosted runners

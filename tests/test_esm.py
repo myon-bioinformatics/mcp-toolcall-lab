@@ -4,10 +4,10 @@ from pathlib import Path
 
 import pytest
 
-from makimono.esm import NodeArgumentError, call_node
-from makimono.portable_execution import execute
+from makimonolib.esm import NodeArgumentError, call_node
+from makimonolib.portable_execution import execute
 
-CORE = Path(__file__).resolve().parents[1] / "src/makimono/static/portable_execution.mjs"
+CORE = Path(__file__).resolve().parents[1] / "makimonolib/static/portable_execution.mjs"
 
 
 @pytest.fixture

@@ -5,10 +5,10 @@ import json, runpy, sys, tempfile, unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT / 'src'))
-from makimono.vendor_support import load_cli_args
+sys.path.insert(0, str(ROOT))
+from makimonolib.vendor_support import load_cli_args
 
-SOURCE = ROOT / 'src/makimono/mcp_inprocess.py'
+SOURCE = ROOT / 'makimonolib/mcp_inprocess.py'
 
 
 class StandaloneSessionTest(unittest.TestCase):
@@ -40,7 +40,7 @@ print(json.dumps(session.summary()))
         self.assertEqual(summary['outcomes'], {'✅': 1, '⚠️': 0, '❌': 1})
 
     def test_standalone_source_can_use_the_canonical_optional_router(self):
-        from makimono.jev_backend import KeywordBackend
+        from makimonolib.jev_backend import KeywordBackend
 
         session_type = runpy.run_path(str(SOURCE))['Session']
         tool = {'name': 'repo', 'description': 'repository', 'inputSchema': {'type': 'object'}}

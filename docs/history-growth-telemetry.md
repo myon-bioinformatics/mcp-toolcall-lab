@@ -25,7 +25,7 @@ the metrics helper and receive HTTP 400 at mock ingress. Function arguments must
 be strings; malformed JSON *inside* a string still counts as opaque text.
 Unsupported multimodal content remains rejected rather than estimated.
 
-`python -m makimono.history_growth "$OPENAI_MOCK_LOG"` reports only
+`python -m makimonolib.history_growth "$OPENAI_MOCK_LOG"` reports only
 validated telemetry. Projection-only legacy rows retain
 `content_measurement: unavailable_in_wire_projection`; older content-only rows
 can keep their valid body breakdown. Both have null total/argument counts and

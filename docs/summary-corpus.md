@@ -25,7 +25,7 @@ IDs cannot be reused after editing the text. There must be selected evidence.
 Run from the checkout, using an environment with Python and Node available:
 
 ```sh
-PYTHONPATH=src python -m makimono.portable_summary_corpus \
+PYTHONPATH=. python -m makimonolib.portable_summary_corpus \
   --corpus /path/to/private-local-corpus ingest /path/to/source-selection.json \
   --request-id local-round-001
 ```
@@ -60,7 +60,7 @@ Only after a person has checked the text and selection for privacy and publicati
 rights, ingest into a **separate reviewed corpus**, explicitly asserting that review:
 
 ```sh
-PYTHONPATH=src python -m makimono.portable_summary_corpus \
+PYTHONPATH=. python -m makimonolib.portable_summary_corpus \
   --corpus /path/to/reviewed-public-corpus ingest /path/to/reviewed-selection.json \
   --request-id public-round-001 --reviewed-public-by reviewer-name \
   --reviewed-at 2026-10-23T00:00:00+00:00
@@ -76,9 +76,9 @@ to bypass this check.
 Export and import case records, preserving their review status:
 
 ```sh
-PYTHONPATH=src python -m makimono.portable_summary_corpus \
+PYTHONPATH=. python -m makimonolib.portable_summary_corpus \
   --corpus /path/to/reviewed-public-corpus export-jsonl /path/to/new-reviewed-cases.jsonl
-PYTHONPATH=src python -m makimono.portable_summary_corpus \
+PYTHONPATH=. python -m makimonolib.portable_summary_corpus \
   --corpus /path/to/another-local-corpus import-jsonl /path/to/new-reviewed-cases.jsonl
 ```
 
@@ -94,7 +94,7 @@ The build accepts an explicitly reviewed JSONL file or corpus directory and a lo
 persistent result cache:
 
 ```sh
-PYTHONPATH=src python -m makimono.portable_summary_build \
+PYTHONPATH=. python -m makimonolib.portable_summary_build \
   --out /path/to/fresh-build-round-001 --source-sha FULL_40_CHARACTER_COMMIT \
   --reviewed-corpus /path/to/reviewed-public-corpus \
   --result-cache /path/to/persistent-local-results --case-offset 0 --case-limit 16
@@ -157,9 +157,9 @@ stored once even when multiple receipts reference it. Existing result keys canno
 be overwritten by different generated outputs or changed build metadata.
 
 ```sh
-PYTHONPATH=src python -m makimono.portable_summary_corpus \
+PYTHONPATH=. python -m makimonolib.portable_summary_corpus \
   --corpus /path/to/persistent-local-results archive
-PYTHONPATH=src python -m makimono.portable_summary_corpus \
+PYTHONPATH=. python -m makimonolib.portable_summary_corpus \
   --corpus /path/to/persistent-local-results check
 ```
 
@@ -201,7 +201,7 @@ Do not mutate the same directory concurrently outside this API.
 ## Python API
 
 ```python
-from makimono.portable_summary_corpus import SummaryCorpus
+from makimonolib.portable_summary_corpus import SummaryCorpus
 
 corpus = SummaryCorpus('/local/corpus')
 case = corpus.ingest_request(selection_request, 'round-002')  # private by default
@@ -248,7 +248,7 @@ Pages. The complete helper output is not a deployable static-site directory.
 To capture an existing build without running the model again:
 
 ```sh
-PYTHONPATH=src python -S scripts/check_incremental_summary_build.py capture \
+PYTHONPATH=. python -S scripts/check_incremental_summary_build.py capture \
   --execution /path/to/site/execution --out /path/to/fresh-pages-handoff \
   --source-sha FULL_40_CHARACTER_COMMIT
 ```
@@ -266,7 +266,7 @@ After explicitly retrieving and checking the artifact you intend to reuse, run a
 new process with that complete input and newly reviewed case records:
 
 ```sh
-PYTHONPATH=src python -S scripts/check_incremental_summary_build.py round \
+PYTHONPATH=. python -S scripts/check_incremental_summary_build.py round \
   --input-corpus /path/to/restored-handoff/pages/corpus \
   --append-reviewed-jsonl /path/to/new-reviewed-cases.jsonl \
   --out /path/to/fresh-next-round --source-sha FULL_40_CHARACTER_COMMIT \

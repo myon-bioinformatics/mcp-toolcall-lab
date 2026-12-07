@@ -93,11 +93,11 @@ mocks plus `host.docker.internal`. Playwright on the host still types into
 `[data-testid=text-input]` and clicks `[data-testid=send-button]`. That UI
 contract is a hard assertion. Selectors, OWUI twins (`#chat-input` /
 `#send-message-button`), and MCP tool-key rules live in
-[`src/makimono/frontends.py`](../src/makimono/frontends.py)
-and are driven by `python -m makimono.chat_ui`.
+[`makimonolib/frontends.py`](../makimonolib/frontends.py)
+and are driven by `python -m makimonolib.chat_ui`.
 
 Whether MCP actually ran is classified afterwards
-(`src/makimono/antipatterns.py` + `fixtures/antipatterns/catalog.yaml`):
+(`makimonolib/antipatterns.py` + `fixtures/antipatterns/catalog.yaml`):
 
 | Verdict | Meaning |
 | --- | --- |

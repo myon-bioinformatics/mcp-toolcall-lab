@@ -24,11 +24,11 @@ DEFAULT_TITLE = "Exampleville"
 DEFAULT_HEADING = "Geography"
 LIVE_ENV = "MAKIMONO_LIVE_WIKIPEDIA"
 
-if str(ROOT / "src") not in sys.path:
-    sys.path.insert(0, str(ROOT / "src"))
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
 
-from makimono.stub_front import DEFAULT_CORPUS, StubState, load_corpus, make_handler  # noqa: E402
-from makimono.wikipedia_tool import FIXTURE_ENV, reset_article_cache  # noqa: E402
+from makimonolib.stub_front import DEFAULT_CORPUS, StubState, load_corpus, make_handler  # noqa: E402
+from makimonolib.wikipedia_tool import FIXTURE_ENV, reset_article_cache  # noqa: E402
 
 
 def screenshot_argv(url: str, path: Path) -> list[str]:

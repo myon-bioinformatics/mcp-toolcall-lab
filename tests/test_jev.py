@@ -10,22 +10,22 @@ from typing import Any
 import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
-from makimono.mcp_client import McpClient
-from makimono.jev_assisted import benchmark_row, benchmark_summary, execute_jev_assisted
-from makimono.jev_backend import (
+from makimonolib.mcp_client import McpClient
+from makimonolib.jev_assisted import benchmark_row, benchmark_summary, execute_jev_assisted
+from makimonolib.jev_backend import (
     BackendError, DEFAULT_FIXTURE_DIR, FixtureBackend, KeywordBackend, PROB_SOURCE_FIXTURE, PROB_SOURCE_KEYWORD, PROB_SOURCE_TYPESAFE_MOCK,
     TypeSafeMockBackend, answer_with_trace,
 )
-from makimono.jev_benchmark import load_cases, run_offline_comparison
-from makimono.jev_live_benchmark import run_backend_routing_benchmark, urllib_json_post
-from makimono.jev_openai_compat import OpenAICompatBackend, PROB_SOURCE_SELF_REPORTED, answer_schema
-from makimono.jev_router import calibration, confusion_matrix, decide_route, latency_summary
-from makimono.jev_shim import (
+from makimonolib.jev_benchmark import load_cases, run_offline_comparison
+from makimonolib.jev_live_benchmark import run_backend_routing_benchmark, urllib_json_post
+from makimonolib.jev_openai_compat import OpenAICompatBackend, PROB_SOURCE_SELF_REPORTED, answer_schema
+from makimonolib.jev_router import calibration, confusion_matrix, decide_route, latency_summary
+from makimonolib.jev_shim import (
     DEFAULT_FIXTURE_DIR as DEFAULT_FIXTURE_DIR_jev_shim, VERDICT_PASS, brier_score, calibration_summary, iter_cases, main,
     parse_completion as parse_completion_jev_shim, replay_case, replay_fixtures, validate_choice_payload, validate_noul_payload,
     validate_payload as validate_payload_jev_backend, validate_score_payload,
 )
-from makimono.jev_typesafe import (
+from makimonolib.jev_typesafe import (
     SYSTEM_ONE_PATH, TypeSafeClient, build_system_one_request, choice_question, noul_question, parse_system_one_response, score_question,
     urllib_post as urllib_post_jev_typesafe,
 )
@@ -411,7 +411,7 @@ BENCHMARK = Path(__file__).parents[1] / "fixtures" / "jev_assisted" / "benchmark
 
 
 def _route(text):
-    from makimono.jev_router import decide_route
+    from makimonolib.jev_router import decide_route
 
     return decide_route(KeywordBackend(), text)
 
@@ -421,7 +421,7 @@ def test_keyword_backend_never_routes_wrong_on_the_benchmark_cases():
     # regression guard for the policy, not held-out evidence of accuracy.
     from dataclasses import asdict
 
-    from makimono.jev_router import confusion_matrix, decide_route
+    from makimonolib.jev_router import confusion_matrix, decide_route
 
     backend = KeywordBackend()
     rows = []
@@ -468,8 +468,8 @@ def test_keyword_backend_answers_are_valid_payloads_and_reject_unknown_questions
 
 def test_keyword_judgment_then_keyword_fetch_end_to_end_offline():
     # judge -> caller-supplied keyword -> pokeapi/source (pasted view-source JSON) -> Markdown
-    from makimono.jev_assisted import execute_jev_assisted
-    from makimono.source_access import default_registry
+    from makimonolib.jev_assisted import execute_jev_assisted
+    from makimonolib.source_access import default_registry
 
     source = (Path(__file__).parents[1] / "fixtures" / "pokeapi" / "ditto.json").read_text(encoding="utf-8")
     result = execute_jev_assisted(

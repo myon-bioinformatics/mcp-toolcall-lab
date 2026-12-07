@@ -11,7 +11,7 @@ from pathlib import Path
 
 import pytest
 
-from makimono.vendor_support import load_cli_args
+from makimonolib.vendor_support import load_cli_args
 
 ROOT = Path(__file__).resolve().parents[1]
 PYPROJECT = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))
@@ -21,7 +21,7 @@ def test_project_and_console_scripts_use_the_makimono_names():
     assert PYPROJECT["project"]["name"] == "makimono"
     scripts = PYPROJECT["project"]["scripts"]
     assert scripts and all(name.startswith("makimono-") for name in scripts)
-    assert PYPROJECT["tool"]["hatch"]["build"]["targets"]["wheel"]["packages"] == ["src/makimono"]
+    assert PYPROJECT["tool"]["hatch"]["build"]["targets"]["wheel"]["packages"] == ["makimonolib"]
     for target in scripts.values():
         module, _, function = target.partition(":")
         assert module.startswith("makimono.")
@@ -31,7 +31,9 @@ def test_project_and_console_scripts_use_the_makimono_names():
 def test_the_previous_package_name_is_not_importable_and_the_directory_is_gone():
     assert importlib.util.find_spec("mcp_toolcall_lab") is None
     assert not (ROOT / "src" / "mcp_toolcall_lab").exists()
-    assert (ROOT / "src" / "makimono" / "__init__.py").is_file()
+    assert (ROOT / "makimonolib" / "__init__.py").is_file()
+    assert (ROOT / "makimono.py").is_file()
+    assert not (ROOT / "src" / "makimono").exists()
 
 
 def test_browser_entry_import_does_not_load_application_modules():
@@ -39,24 +41,26 @@ def test_browser_entry_import_does_not_load_application_modules():
 import json, sys
 sys.path.insert(0, sys.argv[1])
 import makimono
-from makimono.browser_entry import entry_module
+from makimono import entry_module
+from makimonolib.browser_entry import entry_module as implementation
+assert entry_module is implementation
 assert entry_module('./provider.mjs', '').startswith('const load = ')
-for name in ('AVAILABLE_TOOLS', 'TOOL_DESCRIPTIONS', 'create_mcp', 'mcp', 'run_server'):
-    assert not hasattr(makimono, name), name
+assert not hasattr(makimono, '__path__')
+assert 'makimonolib.server' not in sys.modules
 print(json.dumps(sorted(name for name in sys.modules
-                        if name == 'makimono' or name.startswith('makimono.'))))
+                        if name == 'makimono' or name.startswith('makimonolib')))))
 """
     cli = load_cli_args()
     result = cli.run_command(cli.Command([sys.executable, "-I", "-S", "-c", script,
-                                         str(ROOT / "src")]), timeout=10, check=True)
-    assert json.loads(result.stdout) == ["makimono", "makimono.browser_entry"]
+                                         str(ROOT)]), timeout=10, check=True)
+    assert json.loads(result.stdout) == ["makimono", "makimonolib", "makimonolib.browser_entry"]
 
 
 def test_frontends_help_names_the_new_module(capsys):
-    from makimono import frontends
+    from makimonolib import frontends
 
     assert frontends.main(["--help"]) == 0
-    assert "usage: python -m makimono.frontends [librechat|openwebui|stub]" in capsys.readouterr().out
+    assert "usage: python -m makimonolib.frontends [librechat|openwebui|stub]" in capsys.readouterr().out
 
 
 @pytest.mark.parametrize("env, expected", [
@@ -64,7 +68,7 @@ def test_frontends_help_names_the_new_module(capsys):
     ({}, "test-results/mcp-toolcalls.jsonl"),
 ])
 def test_chat_ui_send_reads_the_mcp_log_default_from_makimono_log(monkeypatch, env, expected):
-    from makimono import chat_ui
+    from makimonolib import chat_ui
 
     monkeypatch.delenv("MAKIMONO_LOG", raising=False)
     for key, value in env.items():
@@ -79,7 +83,7 @@ def test_chat_ui_send_reads_the_mcp_log_default_from_makimono_log(monkeypatch, e
 
 
 def test_portable_execution_cli_logs_to_makimono_log(monkeypatch, tmp_path):
-    from makimono import portable_execution
+    from makimonolib import portable_execution
 
     log = tmp_path / "ledger.jsonl"
     monkeypatch.setenv("MAKIMONO_LOG", str(log))
@@ -90,7 +94,7 @@ def test_portable_execution_cli_logs_to_makimono_log(monkeypatch, tmp_path):
 
 
 def test_portable_execution_cli_writes_no_ledger_without_makimono_log(monkeypatch, tmp_path, capsys):
-    from makimono import portable_execution
+    from makimonolib import portable_execution
 
     monkeypatch.delenv("MAKIMONO_LOG", raising=False)
     monkeypatch.chdir(tmp_path)
@@ -114,7 +118,7 @@ def test_ci_helper_commands_launch_the_makimono_modules(monkeypatch):
     assert ci_checks.cmd_docker_logs(compose="compose.yml", use_browser_extra=False) == 0
     assert ci_checks.cmd_stub_build_pages(endpoint="https://example.test/mcp") == 0
     modules = [argv[argv.index("-m") + 1] for argv in launched]
-    assert modules == ["makimono.docker_logs", "makimono.docker_logs", "makimono.stub_front", "makimono.makimono_repository_diagnostics"]
+    assert modules == ["makimonolib.docker_logs", "makimonolib.docker_logs", "makimonolib.stub_front", "makimonolib.makimono_repository_diagnostics"]
     assert [argv[argv.index("-m") + 2] for argv in launched[:2]] == ["capture", "timeline"]
 
 
@@ -124,7 +128,7 @@ def test_public_resolver_smoke_compiles_the_renamed_resolver(monkeypatch):
     real = ci_checks._cli_args.run_command
     monkeypatch.setattr(ci_checks._cli_args, "run_command", lambda command, **kw: compiled.append(command.argv[-1]) or real(command, **kw))
     assert ci_checks.cmd_public_resolver_smoke() == 0
-    assert compiled == [str(ROOT / "src" / "makimono" / "github_public_resolver.py")]
+    assert compiled == [str(ROOT / "makimonolib" / "github_public_resolver.py")]
     assert Path(compiled[0]).is_file()
 
 

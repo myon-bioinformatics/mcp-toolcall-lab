@@ -30,7 +30,7 @@ import json
 import httpx
 import pytest
 
-from makimono.mcp_http import ACCEPT, extract_sse_data
+from makimonolib.mcp_http import ACCEPT, extract_sse_data
 from tests.test_schema import EXPECTED_TOOL_SPECS
 from tests.test_streamable_http_protocol import running_mcp_server
 

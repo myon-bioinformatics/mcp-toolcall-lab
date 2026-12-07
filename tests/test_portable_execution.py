@@ -2,12 +2,12 @@
 import hashlib, json, os, subprocess, sys, tempfile, unittest, zipfile
 from html.parser import HTMLParser; from pathlib import Path; from unittest.mock import patch
 
-from makimono import portable_execution
-from makimono.adapters.engine_adapter import distill_engine_adapter, export_adapter_cache, extract_engine_spec
-from makimono.portable_execution import CONTRACT, execute, request_sha256
+from makimonolib import portable_execution
+from makimonolib.adapters.engine_adapter import distill_engine_adapter, export_adapter_cache, extract_engine_spec
+from makimonolib.portable_execution import CONTRACT, execute, request_sha256
 
 
-from makimono.vendor_support import load_cli_args
+from makimonolib.vendor_support import load_cli_args
 
 
 _cli_args = load_cli_args()
@@ -16,9 +16,9 @@ run_cli = _cli_args.run_cli
 run_command = _cli_args.run_command
 
 ROOT = Path(__file__).resolve().parents[1]
-CLI = ROOT / 'src/makimono/static/portable_cli.mjs'
-CORE = ROOT / 'src/makimono/static/portable_execution.mjs'
-ENV = {**os.environ, 'PYTHONPATH': str(ROOT / 'src'), 'PYTHON': sys.executable}
+CLI = ROOT / 'makimonolib/static/portable_cli.mjs'
+CORE = ROOT / 'makimonolib/static/portable_execution.mjs'
+ENV = {**os.environ, 'PYTHONPATH': str(ROOT), 'PYTHON': sys.executable}
 
 
 def request(operation='trace_summary', **data):
@@ -178,7 +178,7 @@ class PortableExecutionTests(unittest.TestCase):
         self.assertEqual(execute(value, native_only=True)['error']['code'], 'runtime_unavailable')
 
     def test_summary_directory_uses_shared_verifier_in_both_clis(self):
-        from makimono.portable_summary_build import build_summaries
+        from makimonolib.portable_summary_build import build_summaries
         with tempfile.TemporaryDirectory() as directory:
             out = Path(directory) / 'artifacts with spaces'
             manifest = build_summaries(out, source_sha='a' * 40)
@@ -267,7 +267,7 @@ class PortableExecutionTests(unittest.TestCase):
 
     def test_malformed_utf8_is_rejected_by_both_clis(self):
         raw = b'{"schema":"lab-execution/1","operation":"trace_summary","input":{"jsonl":"\xff"}}'
-        for command in [['node', str(CLI)], [sys.executable, '-S', '-m', 'makimono.portable_execution']]:
+        for command in [['node', str(CLI)], [sys.executable, '-S', '-m', 'makimonolib.portable_execution']]:
             proc = run_command(Command(command), stdin=raw, env=ENV)
             self.assertEqual(proc.returncode, 0, proc.stderr)
             self.assertEqual(json.loads(proc.stdout)['error']['code'], 'invalid_input')
@@ -275,7 +275,7 @@ class PortableExecutionTests(unittest.TestCase):
     def test_python_rejects_non_utf8_and_excessive_json_depth(self):
         values = [b'\xef\xbb\xbf' + json.dumps(request()).encode(), json.dumps(request()).encode('utf-16'), json.dumps(request()).encode('utf-32'), ('[' * 10000 + '0' + ']' * 10000).encode()]
         for raw in values:
-            proc = run_command(Command([sys.executable, '-S', '-m', 'makimono.portable_execution']), stdin=raw, env=ENV)
+            proc = run_command(Command([sys.executable, '-S', '-m', 'makimonolib.portable_execution']), stdin=raw, env=ENV)
             self.assertEqual(proc.returncode, 0, proc.stderr)
             self.assertEqual(json.loads(proc.stdout)['error']['code'], 'invalid_input')
 
@@ -322,7 +322,7 @@ console.log(JSON.stringify([ok,miss,mismatch,offline]));'''.replace('CORE', json
         with tempfile.TemporaryDirectory() as directory:
             log = Path(directory) / 'audit.jsonl'
             value = request(jsonl='{"secret":"do-not-log"}')
-            result = run_command(Command([sys.executable, '-S', '-m', 'makimono.portable_execution']), stdin=json.dumps(value), env={**ENV, 'MAKIMONO_LOG': str(log)})
+            result = run_command(Command([sys.executable, '-S', '-m', 'makimonolib.portable_execution']), stdin=json.dumps(value), env={**ENV, 'MAKIMONO_LOG': str(log)})
             self.assertEqual(result.returncode, 0, result.stderr)
             self.assertEqual(json.loads(result.stdout)['status'], 'ok')
             row = json.loads(log.read_text())
@@ -390,11 +390,11 @@ console.log(JSON.stringify([ok,miss,mismatch,offline]));'''.replace('CORE', json
             self.assertEqual(example[0]['result'], [{'code': '90001', 'name': 'Exampleville', 'prefecture': 'Example Region'}])
             for filename, digest in meta['assets'].items():
                 self.assertEqual(hashlib.sha256((target / filename).read_bytes()).hexdigest(), digest)
-            self.assertEqual((target / 'runtime/src/makimono/static/portable_execution.mjs').read_bytes(), CORE.read_bytes())
+            self.assertEqual((target / 'runtime/makimonolib/static/portable_execution.mjs').read_bytes(), CORE.read_bytes())
             extracted = Path(directory) / 'extracted'
             with zipfile.ZipFile(target / 'runtime.zip') as archive:
                 archive.extractall(extracted)
-            proc = run_command(Command([sys.executable, '-S', '-m', 'makimono.portable_execution']), stdin=(target / 'example-request.json').read_text(), cwd=extracted, env={**os.environ, 'PYTHONPATH': str(extracted / 'src')})
+            proc = run_command(Command([sys.executable, '-S', '-m', 'makimonolib.portable_execution']), stdin=(target / 'example-request.json').read_text(), cwd=extracted, env={**os.environ, 'PYTHONPATH': str(extracted)})
             self.assertEqual(proc.returncode, 0, proc.stderr)
             self.assertEqual(json.loads(proc.stdout)['metrics']['tool_calls'], 2)
             self.assertTrue((extracted / 'LICENSE').is_file())
