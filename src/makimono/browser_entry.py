@@ -50,7 +50,7 @@ def _argument(value):
     return _literal(value)
 
 
-@dataclass(frozen=True, slots=True)
+@dataclass(frozen=True, slots=True, eq=False)
 class JSExpr:
     """A symbolic JavaScript expression; raw source must be explicitly trusted."""
     source: str
@@ -74,6 +74,12 @@ class JSExpr:
 
     def __bool__(self):
         raise TypeError("a JavaScript expression is not a Python truth value")
+
+    def __eq__(self, other):
+        raise TypeError("JavaScript expressions cannot be compared in Python")
+
+    def __ne__(self, other):
+        raise TypeError("JavaScript expressions cannot be compared in Python")
 
     def __iter__(self):
         raise TypeError("a JavaScript expression is not a Python iterable")

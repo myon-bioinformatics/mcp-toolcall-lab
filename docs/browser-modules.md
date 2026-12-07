@@ -15,16 +15,15 @@ generated module below. The asset is supplied by the caller; the helper
 does not build, acquire or run it.
 
 ```python
-from makimono.browser_entry import await_, entry_module, js, new
+from makimono.browser_entry import await_, entry_module, js
+
+root = js.document.getElementById("chart")
+traces = [{"type": "bar", "y": [3, 5, 8]}]
+layout = {"title": {"text": "測定結果"}}
 
 source = entry_module(
-    {"./exceljs.mjs": ("Workbook",)},
-    """
-book.addWorksheet(input.sheet);
-export const result = await book.xlsx.writeBuffer();
-""",
-    data={"sheet": "売上"},
-    consts=dict(book=new(js.Workbook)),
+    {"./plotly.min.mjs": ("newPlot",)},
+    await_(js.newPlot(root, traces, layout)),
 )
 ```
 
@@ -32,8 +31,11 @@ Write this source as an `.mjs` file, or use PSWB's existing module_script()
 for explicit HTML integration. Python generates native static imports from
 the declared exports; the browser resolves them before executing the body.
 There is no Node requirement for Python source generation
-or the use of a browser-compatible module. A caller-authored body controls
-constructors, async work, event handlers and return values. This is not a
+or the use of a browser-compatible module. Python variables and ordinary
+lists/dictionaries compose the arguments; symbolic calls describe the work
+that will run in the browser. No raw JavaScript strings or `consts` mapping
+are needed for this example. A caller-authored body remains available for
+event handlers, control flow and exports. This is not a
 Python-to-JS interpreter or an arbitrary Node-API translator. Browser
 compatibility and any additional Worker/WASM/assets remain provider contracts.
 
@@ -47,6 +49,8 @@ the declared modules. This is native ESM, not tree-shaking of served files.
 No registry, additional package, or per-library runtime wrapper is required.
 
 ```python
+from makimono.browser_entry import await_, entry_module, js, new
+
 source = entry_module(
     {"./exceljs.mjs": ("Workbook",),
      "./plotly.min.mjs": ("newPlot",)},
@@ -125,7 +129,7 @@ ordinary authored text remains available for control flow, exports and other
 constructs. Use `JSExpr` only for explicitly trusted expressions that cannot
 be written as symbolic calls (e.g. arrow functions). For a JavaScript property
 that collides with a Python attribute such as `source`, use `expr["source"]`.
-Python truth tests, iteration and keyword arguments are not JavaScript
+Python truth tests, comparisons, iteration and keyword arguments are not JavaScript
 semantics and are rejected; references are resolved by the browser, not
 Python. A Python variable assigned an expression does not create a JavaScript
 binding: use `consts` when a result must be evaluated once and reused.
