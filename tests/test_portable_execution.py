@@ -38,26 +38,56 @@ def stable(value):
 
 
 class PortableBridgeTests(unittest.TestCase):
-    """Exercise the real shared process runner with controlled local children."""
+    """Exercise the canonical ESM/CLI process boundary with controlled local children."""
 
     def test_checked_binary_bridge_preserves_input_and_summary_arguments(self):
         value = request('source_selection', text='日本語🧪', keywords=[], sentence_ids=[])
+        directory = Path('summary artifacts 日本語')
         script = ('import json,sys; value=json.load(sys.stdin);'
-                  'print(json.dumps({"schema":"lab-summary-receipt/1","received":value},ensure_ascii=False))')
+                  'print(json.dumps({"result":{"schema":"lab-summary-receipt/1","received":value}},ensure_ascii=False))')
         command = Command((sys.executable, '-S', '-c', script))
-        with patch.object(_cli_args, 'node_command', return_value=command) as build_command:
-            result = execute(value, summary_dir=Path('summary artifacts'))
-        build_command.assert_called_once_with(portable_execution.CORE, '--native-only',
-                                              '--summary-dir', 'summary artifacts')
-        self.assertEqual(result, {'schema': 'lab-summary-receipt/1', 'received': value})
+        limit = len(portable_execution.canonical_request(value).encode('utf-8'))
+        with patch.object(_cli_args, 'node_command', return_value=command) as build_command, \
+                patch.object(portable_execution, 'MAX_REQUEST_BYTES', limit):
+            result = execute(value, summary_dir=directory)
+        build_command.assert_called_once()
+        self.assertEqual(build_command.call_args.args[-3:], ('--', CLI.as_uri(), 'execute'))
+        self.assertEqual(build_command.call_args.kwargs, {'node': None, 'node_flags': ('--input-type=module',)})
+        self.assertEqual(result, {'schema': 'lab-summary-receipt/1',
+                                  'received': [value, {'nativeOnly': True, 'summaryDir': str(directory)}]})
+
+    def test_request_byte_budget_excludes_argument_framing(self):
+        value = request(jsonl='日本語🧪')
+        limit = len(portable_execution.canonical_request(value).encode('utf-8'))
+        script = ('import json,sys; value=json.load(sys.stdin);'
+                  'print(json.dumps({"result":{"schema":"lab-execution/1","received":value}},ensure_ascii=False))')
+        with patch.object(_cli_args, 'node_command',
+                return_value=Command((sys.executable, '-S', '-c', script))) as build_command, \
+                patch.object(portable_execution, 'MAX_REQUEST_BYTES', limit):
+            self.assertEqual(execute(value)['received'], [value, {'nativeOnly': True}])
+            self.assertEqual(execute(request(jsonl='日本語🧪x'))['error']['code'], 'invalid_input')
+        build_command.assert_called_once()
+
+    def test_invalid_esm_arguments_are_input_failures_before_launch(self):
+        with patch.object(_cli_args, 'node_command') as build_command:
+            for value in [request(jsonl=2**53), request(jsonl={1: 'bad key'}),
+                          request('source_selection', text='Source.', keywords=[2**53], sentence_ids=[])]:
+                with self.subTest(value=value):
+                    result = execute(value)
+                    self.assertEqual(result['error']['code'], 'invalid_input')
+                    self.assertIsNone(result['metrics'])
+        build_command.assert_not_called()
 
     def test_failed_or_invalid_receipts_never_return_partial_success(self):
         cases = {
             'malformed JSON': "print('not JSON')",
-            'wrong schema': "print('{\"schema\":\"other\"}')",
-            'not an object': "print('[]')",
-            'invalid UTF-8': "import sys;sys.stdout.buffer.write(b'{\"schema\":\"lab-execution/1\",\"text\":\"\\xff\"}')",
-            'nonzero with valid receipt': "import sys;print('{\"schema\":\"lab-execution/1\",\"status\":\"ok\"}');sys.exit(3)",
+            'missing envelope': "print('{\"schema\":\"lab-execution/1\"}')",
+            'wrong schema': "print('{\"result\":{\"schema\":\"other\"}}')",
+            'unexpected summary receipt': "print('{\"result\":{\"schema\":\"lab-summary-receipt/1\"}}')",
+            'not an object': "print('{\"result\":[]}')",
+            'nonfinite result': "print('{\"result\":{\"schema\":\"lab-execution/1\",\"value\":NaN}}')",
+            'invalid UTF-8': "import sys;sys.stdout.buffer.write(b'{\"result\":{\"schema\":\"lab-execution/1\",\"text\":\"\\xff\"}}')",
+            'nonzero with valid receipt': "import sys;print('{\"result\":{\"schema\":\"lab-execution/1\",\"status\":\"ok\"}}');sys.exit(3)",
         }
         for label, script in cases.items():
             with self.subTest(label=label), patch.object(_cli_args, 'node_command',
@@ -74,7 +104,7 @@ class PortableBridgeTests(unittest.TestCase):
         self.assertIsNone(result['metrics'])
 
     def test_stdout_and_stderr_share_the_output_limit(self):
-        receipt = '{"schema":"lab-execution/1","status":"ok"}'
+        receipt = '{"result":{"schema":"lab-execution/1","status":"ok"}}'
         script = f'import sys;sys.stdout.write({receipt!r});sys.stdout.flush();sys.stderr.write("x"*128)'
         with patch.object(_cli_args, 'node_command',
                 return_value=Command((sys.executable, '-S', '-c', script))), \
@@ -84,7 +114,7 @@ class PortableBridgeTests(unittest.TestCase):
         self.assertIsNone(result['metrics'])
 
     def test_timeout_rejects_a_partial_valid_receipt(self):
-        script = ('import threading;print(\'{"schema":"lab-execution/1","status":"ok"}\',flush=True);'
+        script = ('import threading;print(\'{"result":{"schema":"lab-execution/1","status":"ok"}}\',flush=True);'
                   'threading.Event().wait(2)')
         with patch.object(_cli_args, 'node_command',
                 return_value=Command((sys.executable, '-S', '-c', script))), \
@@ -171,12 +201,23 @@ class PortableExecutionTests(unittest.TestCase):
             original.symlink_to(outside)
             self.assertEqual(execute(value, summary_dir=out)['error']['code'], 'artifact_unavailable')
             self.assertEqual(execute(value, summary_dir=out), node(value, '--summary-dir', out))
+            original.unlink()
+            outside.rename(original)
+            original.write_bytes(b' ' * (2 * 1024 * 1024 + 1))
+            self.assertEqual(execute(value, summary_dir=out)['error']['code'], 'artifact_unavailable')
+            self.assertEqual(execute(value, summary_dir=out), node(value, '--summary-dir', out))
+            original.unlink()
+            self.assertEqual(execute(value, summary_dir=out)['status'], 'cache_miss')
+            self.assertEqual(execute(value, summary_dir=out), node(value, '--summary-dir', out))
+            self.assertEqual(execute(value, summary_dir=out / 'missing')['error']['code'], 'artifact_unavailable')
 
     def test_summary_cli_rejects_missing_or_conflicting_options(self):
         value = request('source_selection', text='Source.', keywords=[], sentence_ids=[])
         for args in [('--summary-dir',), ('--summary-dir', '--native-only'), ('--summary-dir', '.', '--summary-dir', '.')]:
             self.assertEqual(node(value, *args)['error']['code'], 'invalid_input')
         self.assertEqual(execute(value, summary_dir='.', adapter_path='x')['error']['code'], 'invalid_input')
+        for directory in ('', '--native-only'):
+            self.assertEqual(execute(value, summary_dir=directory)['error']['code'], 'invalid_input')
 
     def test_empty_logs_are_zero_observations_not_confidence(self):
         result = execute(request(jsonl=' \n\n'))

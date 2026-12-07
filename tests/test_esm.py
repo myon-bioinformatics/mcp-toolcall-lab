@@ -4,7 +4,7 @@ from pathlib import Path
 
 import pytest
 
-from makimono.esm import call_node
+from makimono.esm import NodeArgumentError, call_node
 from makimono.portable_execution import execute
 
 CORE = Path(__file__).resolve().parents[1] / "src/makimono/static/portable_execution.mjs"
@@ -40,7 +40,7 @@ def test_named_default_async_and_unicode(module):
     assert call_node(module, "default", [value]) == {"value": value}
 
 
-def test_existing_portable_module_matches_its_fixed_bridge():
+def test_portable_host_matches_shared_trace_export():
     request = {"schema": "lab-execution/1", "operation": "trace_summary",
                "input": {"jsonl": json.dumps({"event": "tools/call", "outcome": "success"})}}
     direct = call_node(CORE, "executeTrace", [request])
@@ -67,12 +67,12 @@ def test_invalid_receipt_never_succeeds(module, export):
     "not an argument list", [2**53], [float("nan")], [{1: "non-string key"}],
 ])
 def test_invalid_input_is_rejected_before_node(module, args):
-    with pytest.raises((TypeError, ValueError)):
+    with pytest.raises(NodeArgumentError):
         call_node(module, "echo", args, node="/nonexistent/node")
 
 
 def test_process_and_input_limits(module):
-    with pytest.raises(ValueError, match="input exceeds"):
+    with pytest.raises(NodeArgumentError, match="input exceeds"):
         call_node(module, "echo", ["too long"], max_input_bytes=1, node="/nonexistent/node")
     with pytest.raises(subprocess.SubprocessError, match="output byte limit"):
         call_node(module, "tooMuch", max_output_bytes=1024)

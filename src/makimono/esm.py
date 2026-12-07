@@ -60,6 +60,10 @@ def _validate_json(value):
         raise TypeError("ES module arguments and result must be JSON data")
 
 
+class NodeArgumentError(ValueError):
+    """The caller's positional JSON arguments were rejected before Node launch."""
+
+
 def call_node(module, export, args=(), *, node=None, timeout=15,
               max_input_bytes=2 * 1024 * 1024, max_output_bytes=4 * 1024 * 1024):
     """Await a named/default function export of a trusted local .mjs or ESM .js file.
@@ -73,16 +77,19 @@ def call_node(module, export, args=(), *, node=None, timeout=15,
         raise ValueError("expected a local ES module file")
     if not isinstance(export, str) or not export or "\0" in export:
         raise ValueError("expected a nonempty export name")
-    if not isinstance(args, (tuple, list)):
-        raise TypeError("args must be a list or tuple of positional arguments")
     if type(max_input_bytes) is not int or max_input_bytes < 0:
         raise ValueError("max_input_bytes must be a nonnegative integer")
     if type(max_output_bytes) is not int or max_output_bytes < 0:
         raise ValueError("max_output_bytes must be a nonnegative integer")
-    _validate_json(args)
-    payload = json.dumps(args, ensure_ascii=False, allow_nan=False, separators=(",", ":")).encode("utf-8")
+    try:
+        if not isinstance(args, (tuple, list)):
+            raise TypeError("args must be a list or tuple of positional arguments")
+        _validate_json(args)
+        payload = json.dumps(args, ensure_ascii=False, allow_nan=False, separators=(",", ":")).encode("utf-8")
+    except (TypeError, ValueError, RecursionError) as exc:
+        raise NodeArgumentError(str(exc)) from exc
     if len(payload) > max_input_bytes:
-        raise ValueError("ES module input exceeds byte limit")
+        raise NodeArgumentError("ES module input exceeds byte limit")
     cli = load_cli_args()
     command = cli.node_command("-e", _ENTRY, "--", path.as_uri(), export,
                                node=node, node_flags=("--input-type=module",))

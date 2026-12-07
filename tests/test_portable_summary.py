@@ -404,6 +404,30 @@ console.log(createHash('sha256').update(JSON.stringify(sort(JSON.parse(readFileS
                 self.assertIn('not guarantee', artifact['receipt']['determinism_note'])
                 self.assertNotIn('model_path', artifact['receipt'])
             self.assertEqual(len(list((out / 'summaries').iterdir())), self.case_count)
+            # The Python ESM bridge must preserve the independent browser
+            # verifier's entire receipt, including source and log identity.
+            result = execute(self.selection, summary_dir=out)
+            self.assertEqual(result, fetch_static_in_node(out, [self.selection])[0])
+            self.assertEqual(result['status'], 'generated')
+            self.assertTrue(result['provenance']['observation_log_verified'])
+            self.assertEqual(result['source_selection_request_sha256'], request_sha256(self.selection))
+            artifact_path = out / manifest['entries'][request_sha256(self.selection)]['receipt']
+            artifact_bytes = artifact_path.read_bytes()
+            artifact = json.loads(artifact_bytes)
+            artifact['receipt']['generated_text'] += ' tampered'
+            artifact_path.write_text(json.dumps(artifact), encoding='utf-8')
+            rejected = execute(self.selection, summary_dir=out)
+            self.assertEqual(rejected['error']['code'], 'artifact_mismatch')
+            self.assertIsNone(rejected['generated_text'])
+            artifact_path.write_bytes(artifact_bytes)
+            log_path = out / result['observation_log']['path']
+            log_bytes = log_path.read_bytes()
+            log_path.write_bytes(log_bytes + b' ')
+            rejected = execute(self.selection, summary_dir=out)
+            self.assertEqual(rejected['error']['code'], 'artifact_mismatch')
+            self.assertIsNone(rejected['generated_text'])
+            log_path.write_bytes(log_bytes)
+            self.assertEqual(execute(self.selection, summary_dir=out), result)
 
     def test_partial_generation_failure_never_publishes_receipts(self):
         client = Mock()
