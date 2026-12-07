@@ -1,7 +1,7 @@
 name: OpenWebUI Docker smoke
 
 # Real Open WebUI + MCP mock + OpenAI mock on one Docker network, then Playwright.
-# MCP: python -m mcp_toolcall_lab. OpenAI: demos/openai_toolcall_mock.py.
+# MCP: python -m makimono. OpenAI: demos/openai_toolcall_mock.py.
 # Default `test` workflow stays `pytest -q` only (this module skips without
 # OPEN_WEBUI_BASE_URL). Docker/Playwright live on this dedicated lane.
 on:
@@ -17,20 +17,20 @@ on:
       - "vendor/markdown.py"
       - "vendor.lock.json"
       - "demos/openai_toolcall_mock.py"
-      - "src/mcp_toolcall_lab/chat_ui.py"
-      - "src/mcp_toolcall_lab/frontends.py"
-      - "src/mcp_toolcall_lab/mcp_http.py"
-      - "src/mcp_toolcall_lab/__main__.py"
-      - "src/mcp_toolcall_lab/server.py"
-      - "src/mcp_toolcall_lab/markdown_lib.py"
-      - "src/mcp_toolcall_lab/wikipedia_tool.py"
-      - "src/mcp_toolcall_lab/pixiv*.py"
-      - "src/mcp_toolcall_lab/record.py"
-      - "src/mcp_toolcall_lab/catalog.py"
-      - "src/mcp_toolcall_lab/antipatterns.py"
-      - "src/mcp_toolcall_lab/trace_probe.py"
-      - "src/mcp_toolcall_lab/mock/**"
-      - "src/mcp_toolcall_lab/docker_logs.py"
+      - "src/makimono/chat_ui.py"
+      - "src/makimono/frontends.py"
+      - "src/makimono/mcp_http.py"
+      - "src/makimono/__main__.py"
+      - "src/makimono/server.py"
+      - "src/makimono/markdown_lib.py"
+      - "src/makimono/wikipedia_tool.py"
+      - "src/makimono/pixiv*.py"
+      - "src/makimono/record.py"
+      - "src/makimono/catalog.py"
+      - "src/makimono/antipatterns.py"
+      - "src/makimono/trace_probe.py"
+      - "src/makimono/mock/**"
+      - "src/makimono/docker_logs.py"
       - "tests/real_chat_ui/test_openwebui_docker.py"
       - "tests/real_chat_ui/openwebui_loop.py"
       - "tests/real_chat_ui/conftest.py"
@@ -66,12 +66,12 @@ jobs:
 
       - name: Record Open WebUI image digest
         if: always()
-        run: uv run --locked --extra test --extra browser-test python -m mcp_toolcall_lab.docker_logs image --compose docker/openwebui-smoke/docker-compose.yml --service open-webui --out test-results/openwebui-image.json
+        run: uv run --locked --extra test --extra browser-test python -m makimono.docker_logs image --compose docker/openwebui-smoke/docker-compose.yml --service open-webui --out test-results/openwebui-image.json
 
       - name: Playwright — input, Send, assert OpenAI + MCP wire loop
         env:
           OPEN_WEBUI_BASE_URL: http://127.0.0.1:3000
-          MCP_TOOLCALL_LOG: ${{ github.workspace }}/test-results/mcp-toolcalls.jsonl
+          MAKIMONO_LOG: ${{ github.workspace }}/test-results/mcp-toolcalls.jsonl
           OPENAI_MOCK_LOG: ${{ github.workspace }}/test-results/openai-mock.jsonl
           ANTIPATTERN_LOG: ${{ github.workspace }}/test-results/antipatterns.jsonl
           OPENWEBUI_CHAT_MESSAGE: Find municipalities named Exampleville

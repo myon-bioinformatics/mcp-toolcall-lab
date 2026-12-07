@@ -15,7 +15,7 @@ split. It is not a product clone and not a CommonMark engine.
 - MCP pattern table (`SUCCESS` / `EMPTY` / `ERROR` / `UNREACHABLE` vs heading)
 - `chat_id` on URL, form, `_meta`, and `X-Chat-Id`
 - README-shaped + Wikipedia-shaped ATX fixtures
-- Shared mock helpers (`mcp_toolcall_lab.mock.common`: JSONL, id mints,
+- Shared mock helpers (`makimono.mock.common`: JSONL, id mints,
   chat headers, SSE close). MCP log schema and OpenAI `tool_calls`
   decision stay in their own files
 - `dispatch_tool`, stdlib `McpStdlibSession`
@@ -35,13 +35,13 @@ split. It is not a product clone and not a CommonMark engine.
   published index (`stub_demo.js` remains a local/test asset via
   `write_stub_demo_page()`). `pages-hash.js` hide/shows home vs `#wiki`;
   `pages-wiki.js` `POST`s `/mcp` (`initialize` → `tools/call`). Bake
-  `MCP_TOOLCALL_LAB_PAGES_MCP_URL` into `data-mcp-url`. github.io `/wiki`
+  `MAKIMONO_PAGES_MCP_URL` into `data-mcp-url`. github.io `/wiki`
   stays 404
 - Offline prompt/model experiment fixtures (`fixtures/prompt_experiments/`):
   official Chat Completions `tools`/`tool_calls` + MCP Streamable HTTP
   JSON-RPC request/response hops; advertised-tool success and fictional-tool
   reject; audit JSONL for comparison only (not a wire log)
-  (`python -m mcp_toolcall_lab.prompt_experiment replay`)
+  (`python -m makimono.prompt_experiment replay`)
 - `fetch_wikipedia_section` / `fetch_wikipedia_article` MCP tools
   (`wikipedia_tool.py`): the tools in `catalog.py` that are not
   deterministic mocks — a real Wikipedia article as a MediaWiki
@@ -69,7 +69,7 @@ split. It is not a product clone and not a CommonMark engine.
 ## One-liners
 
 ```bash
-python -m mcp_toolcall_lab.stub_front turn --heading "Exampleville"
-python -m mcp_toolcall_lab.stub_front serve --port 8765   # then open /wiki
-python -m mcp_toolcall_lab.trace_probe --chat-id chat_lab1
+python -m makimono.stub_front turn --heading "Exampleville"
+python -m makimono.stub_front serve --port 8765   # then open /wiki
+python -m makimono.trace_probe --chat-id chat_lab1
 ```

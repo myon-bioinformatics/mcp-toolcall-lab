@@ -1029,6 +1029,76 @@ wheels = [
 ]
 
 [[package]]
+name = "makimono"
+version = "0.1.0"
+source = { editable = "." }
+dependencies = [
+    { name = "fastmcp" },
+    { name = "mcp" },
+    { name = "pydantic" },
+]
+
+[package.optional-dependencies]
+browser-test = [
+    { name = "playwright" },
+]
+galleria = [
+    { name = "fastapi" },
+    { name = "gradio" },
+]
+test = [
+    { name = "httpx" },
+    { name = "pysaiyanweboo" },
+    { name = "pytest" },
+    { name = "pytest-asyncio" },
+    { name = "pyyaml" },
+    { name = "starlette" },
+    { name = "uvicorn" },
+]
+
+[package.dev-dependencies]
+ci-stdlib = [
+    { name = "anyio" },
+    { name = "platformdirs" },
+    { name = "pytest" },
+    { name = "pytest-asyncio" },
+]
+ci-wiki-screenshot = [
+    { name = "playwright" },
+]
+pages = [
+    { name = "pysaiyanweboo" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "fastapi", marker = "extra == 'galleria'", specifier = ">=0.162.0" },
+    { name = "fastmcp", specifier = ">=4.1.3" },
+    { name = "gradio", marker = "extra == 'galleria'", specifier = ">=6.30.0" },
+    { name = "httpx", marker = "extra == 'test'", specifier = ">=0.28.1" },
+    { name = "mcp", specifier = ">=2.3.0" },
+    { name = "playwright", marker = "extra == 'browser-test'", specifier = ">=1.64.1" },
+    { name = "pydantic", specifier = ">=2.14.1" },
+    { name = "pysaiyanweboo", marker = "extra == 'test'", git = "https://github.com/myon-bioinformatics/PySaiyanWeBoo?rev=main" },
+    { name = "pytest", marker = "extra == 'test'", specifier = ">=9.1.1" },
+    { name = "pytest-asyncio", marker = "extra == 'test'", specifier = ">=1.4.0" },
+    { name = "pyyaml", marker = "extra == 'test'", specifier = ">=6.0.3" },
+    { name = "starlette", marker = "extra == 'test'", specifier = ">=1.9.0" },
+    { name = "uvicorn", marker = "extra == 'test'", specifier = ">=0.54.0" },
+]
+provides-extras = ["galleria", "test", "browser-test"]
+
+[package.metadata.requires-dev]
+ci-stdlib = [
+    { name = "anyio", specifier = ">=4.15.1" },
+    { name = "platformdirs", specifier = ">=4.13.5" },
+    { name = "pytest", specifier = ">=9.1.1" },
+    { name = "pytest-asyncio", specifier = ">=1.4.0" },
+]
+ci-wiki-screenshot = [{ name = "playwright", specifier = ">=1.64.1" }]
+pages = [{ name = "pysaiyanweboo", git = "https://github.com/myon-bioinformatics/PySaiyanWeBoo?rev=main" }]
+
+[[package]]
 name = "markdown-it-py"
 version = "4.2.0"
 source = { registry = "https://pypi.org/simple" }
@@ -1177,76 +1247,6 @@ sdist = { url = "https://files.pythonhosted.org/packages/9d/8d/e0d339616f4810e90
 wheels = [
     { url = "https://files.pythonhosted.org/packages/20/d7/4a2878f128df729db3ca04e71bfce26405cc2e0c9ebe19c592feeb4c61b9/mcp-2.3.0-py3-none-any.whl", hash = "sha256:dd0c44c089d16453e8ae31a3877a0054d7a2314caaa81f5e0541b9b1734b2377", size = 368664, upload-time = "2026-10-02T22:06:52.119Z" },
 ]
-
-[[package]]
-name = "mcp-toolcall-lab"
-version = "0.1.0"
-source = { editable = "." }
-dependencies = [
-    { name = "fastmcp" },
-    { name = "mcp" },
-    { name = "pydantic" },
-]
-
-[package.optional-dependencies]
-browser-test = [
-    { name = "playwright" },
-]
-galleria = [
-    { name = "fastapi" },
-    { name = "gradio" },
-]
-test = [
-    { name = "httpx" },
-    { name = "pysaiyanweboo" },
-    { name = "pytest" },
-    { name = "pytest-asyncio" },
-    { name = "pyyaml" },
-    { name = "starlette" },
-    { name = "uvicorn" },
-]
-
-[package.dev-dependencies]
-ci-stdlib = [
-    { name = "anyio" },
-    { name = "platformdirs" },
-    { name = "pytest" },
-    { name = "pytest-asyncio" },
-]
-ci-wiki-screenshot = [
-    { name = "playwright" },
-]
-pages = [
-    { name = "pysaiyanweboo" },
-]
-
-[package.metadata]
-requires-dist = [
-    { name = "fastapi", marker = "extra == 'galleria'", specifier = ">=0.162.0" },
-    { name = "fastmcp", specifier = ">=4.1.3" },
-    { name = "gradio", marker = "extra == 'galleria'", specifier = ">=6.30.0" },
-    { name = "httpx", marker = "extra == 'test'", specifier = ">=0.28.1" },
-    { name = "mcp", specifier = ">=2.3.0" },
-    { name = "playwright", marker = "extra == 'browser-test'", specifier = ">=1.64.1" },
-    { name = "pydantic", specifier = ">=2.14.1" },
-    { name = "pysaiyanweboo", marker = "extra == 'test'", git = "https://github.com/myon-bioinformatics/PySaiyanWeBoo?rev=main" },
-    { name = "pytest", marker = "extra == 'test'", specifier = ">=9.1.1" },
-    { name = "pytest-asyncio", marker = "extra == 'test'", specifier = ">=1.4.0" },
-    { name = "pyyaml", marker = "extra == 'test'", specifier = ">=6.0.3" },
-    { name = "starlette", marker = "extra == 'test'", specifier = ">=1.9.0" },
-    { name = "uvicorn", marker = "extra == 'test'", specifier = ">=0.54.0" },
-]
-provides-extras = ["galleria", "test", "browser-test"]
-
-[package.metadata.requires-dev]
-ci-stdlib = [
-    { name = "anyio", specifier = ">=4.15.1" },
-    { name = "platformdirs", specifier = ">=4.13.5" },
-    { name = "pytest", specifier = ">=9.1.1" },
-    { name = "pytest-asyncio", specifier = ">=1.4.0" },
-]
-ci-wiki-screenshot = [{ name = "playwright", specifier = ">=1.64.1" }]
-pages = [{ name = "pysaiyanweboo", git = "https://github.com/myon-bioinformatics/PySaiyanWeBoo?rev=main" }]
 
 [[package]]
 name = "mcp-types"

@@ -7,7 +7,7 @@ mandatory literal anchors. It does not silently truncate or claim that arbitrary
 translation is lossless.
 
 This is the first bounded tool-selection experiment under the [existing roadmap
-#122](https://github.com/myon-bioinformatics/mcp-toolcall-lab/issues/122), not a new
+#122](https://github.com/myon-bioinformatics/MAKIMONO/issues/122), not a new
 production proxy, a learned language, or an implementation of weight compression.
 
 ## Corpus and independent oracle
@@ -72,7 +72,7 @@ start an explicitly installed pinned llama-server and invoke this in the same
 network namespace:
 
 ```bash
-PYTHONPATH=src python -m mcp_toolcall_lab.budget_compression \
+PYTHONPATH=src python -m makimono.budget_compression \
   --cases fixtures/budget_compression/cases.json \
   --base-url http://127.0.0.1:8080 \
   --char-budget 850 1200 --token-budget 220 512 \
@@ -95,7 +95,7 @@ task result and optional-quality result for every trial.
 An offline plan intentionally produces no quality claims:
 
 ```bash
-PYTHONPATH=src python -m mcp_toolcall_lab.budget_compression \
+PYTHONPATH=src python -m makimono.budget_compression \
   --cases fixtures/budget_compression/cases.json \
   --output test-results/budget-quality-plan.json
 ```

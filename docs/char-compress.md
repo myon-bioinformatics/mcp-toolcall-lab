@@ -1,13 +1,13 @@
 # Character-budget compression (`char_compress`)
 
-`src/mcp_toolcall_lab/char_compress.py` shrinks English text for outputs with a
+`src/makimono/char_compress.py` shrinks English text for outputs with a
 character limit (for example an X post) while keeping as much information as
 possible. It is stdlib-only; `tiktoken` (o200k_base) is optional and only used to
 record token counts and to guard against token-increasing rules.
 
 ```bash
-uv run python -m mcp_toolcall_lab.char_compress --limit 140 "We need at least 3 reviewers..."
-uv run python -m mcp_toolcall_lab.char_compress --mode chars < post.txt
+uv run python -m makimono.char_compress --limit 140 "We need at least 3 reviewers..."
+uv run python -m makimono.char_compress --mode chars < post.txt
 ```
 
 The CLI prints JSON (`text`, `fits`, `over_by`, `applied`, `risky`, `before`/`after`

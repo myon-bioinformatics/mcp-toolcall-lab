@@ -7,7 +7,7 @@ Default path is deterministic: MediaWiki fixture, no live Wikipedia.
 
 Live Wikipedia is an explicit opt-in (same gate as the unit tests):
 
-    MCP_TOOLCALL_LAB_LIVE_WIKIPEDIA=1 python scripts/wikipedia_article_screenshot.py --live
+    MAKIMONO_LIVE_WIKIPEDIA=1 python scripts/wikipedia_article_screenshot.py --live
 
 This is not part of ``pytest -q``. The dedicated workflow
 ``.github/workflows/wikipedia-article-screenshot.yml`` runs it.
@@ -22,13 +22,13 @@ ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_FIXTURE = ROOT / "fixtures" / "wikipedia" / "exampleville_extract.json"
 DEFAULT_TITLE = "Exampleville"
 DEFAULT_HEADING = "Geography"
-LIVE_ENV = "MCP_TOOLCALL_LAB_LIVE_WIKIPEDIA"
+LIVE_ENV = "MAKIMONO_LIVE_WIKIPEDIA"
 
 if str(ROOT / "src") not in sys.path:
     sys.path.insert(0, str(ROOT / "src"))
 
-from mcp_toolcall_lab.stub_front import DEFAULT_CORPUS, StubState, load_corpus, make_handler  # noqa: E402
-from mcp_toolcall_lab.wikipedia_tool import FIXTURE_ENV, reset_article_cache  # noqa: E402
+from makimono.stub_front import DEFAULT_CORPUS, StubState, load_corpus, make_handler  # noqa: E402
+from makimono.wikipedia_tool import FIXTURE_ENV, reset_article_cache  # noqa: E402
 
 
 def screenshot_argv(url: str, path: Path) -> list[str]:

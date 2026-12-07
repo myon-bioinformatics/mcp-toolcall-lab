@@ -1,7 +1,7 @@
 # Real LibreChat + MCP mock + OpenAI tool-call mock on one Docker network.
 #
 # Service DNS (reproducible; no host.docker.internal):
-#   mcp-mock:8000/mcp     → python -m mcp_toolcall_lab
+#   mcp-mock:8000/mcp     → python -m makimono
 #   openai-mock:8090/v1   → demos/openai_toolcall_mock.py
 #   mongodb:27017
 #   librechat:3080        (published to the host for Playwright)
@@ -10,7 +10,7 @@
 #   docker compose -f docker/librechat-smoke/docker-compose.yml up --build -d
 #   # wait for http://127.0.0.1:3080
 #   LIBRECHAT_BASE_URL=http://127.0.0.1:3080 \
-#     MCP_TOOLCALL_LOG=$PWD/test-results/mcp-toolcalls.jsonl \
+#     MAKIMONO_LOG=$PWD/test-results/mcp-toolcalls.jsonl \
 #     OPENAI_MOCK_LOG=$PWD/test-results/openai-mock.jsonl \
 #     pytest tests/real_chat_ui/test_librechat_docker.py -v
 #
@@ -19,7 +19,7 @@
 # MongoDB below is for fresh disposable smoke data only, not volume migration.
 networks:
   lab:
-    name: mcp-toolcall-lab
+    name: makimono
     driver: bridge
 
 services:
@@ -30,7 +30,7 @@ services:
     environment:
       MCP_HOST: "0.0.0.0"
       MCP_PORT: "8000"
-      MCP_TOOLCALL_LOG: /logs/mcp-toolcalls.jsonl
+      MAKIMONO_LOG: /logs/mcp-toolcalls.jsonl
     volumes:
       - ../../test-results:/logs
     networks: [lab]

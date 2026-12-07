@@ -7,10 +7,10 @@ name: Wikipedia article screenshot
 on:
   pull_request:
     paths:
-      - "src/mcp_toolcall_lab/wikipedia_tool.py"
-      - "src/mcp_toolcall_lab/stub_front.py"
-      - "src/mcp_toolcall_lab/catalog.py"
-      - "src/mcp_toolcall_lab/server.py"
+      - "src/makimono/wikipedia_tool.py"
+      - "src/makimono/stub_front.py"
+      - "src/makimono/catalog.py"
+      - "src/makimono/server.py"
       - "scripts/wikipedia_article_screenshot.py"
       - "fixtures/wikipedia/**"
       - "docs/wikipedia-tool.md"
@@ -42,7 +42,7 @@ jobs:
           cli: uv run --locked --only-group ci-wiki-screenshot --exact playwright
       - name: Screenshot title-entered and heading-selected (fixture)
         env:
-          MCP_TOOLCALL_LAB_WIKIPEDIA_FIXTURE: ${{ github.workspace }}/fixtures/wikipedia/exampleville_extract.json
+          MAKIMONO_WIKIPEDIA_FIXTURE: ${{ github.workspace }}/fixtures/wikipedia/exampleville_extract.json
         run: uv run --locked --only-group ci-wiki-screenshot --exact python scripts/wikipedia_article_screenshot.py --out test-results/wiki-screenshots
       - name: Upload screenshots
         if: always()

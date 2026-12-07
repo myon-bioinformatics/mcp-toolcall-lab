@@ -15,7 +15,7 @@ import json, shutil, subprocess
 
 import pytest
 
-from mcp_toolcall_lab.mcp_http import ACCEPT, extract_sse_data
+from makimono.mcp_http import ACCEPT, extract_sse_data
 from tests.test_schema import EXPECTED_TOOL_SPECS
 from tests.test_streamable_http_protocol import running_mcp_server
 

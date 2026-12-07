@@ -10,22 +10,22 @@ from typing import Any
 import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
-from mcp_toolcall_lab.mcp_client import McpClient
-from mcp_toolcall_lab.jev_assisted import benchmark_row, benchmark_summary, execute_jev_assisted
-from mcp_toolcall_lab.jev_backend import (
+from makimono.mcp_client import McpClient
+from makimono.jev_assisted import benchmark_row, benchmark_summary, execute_jev_assisted
+from makimono.jev_backend import (
     BackendError, DEFAULT_FIXTURE_DIR, FixtureBackend, KeywordBackend, PROB_SOURCE_FIXTURE, PROB_SOURCE_KEYWORD, PROB_SOURCE_TYPESAFE_MOCK,
     TypeSafeMockBackend, answer_with_trace,
 )
-from mcp_toolcall_lab.jev_benchmark import load_cases, run_offline_comparison
-from mcp_toolcall_lab.jev_live_benchmark import run_backend_routing_benchmark, urllib_json_post
-from mcp_toolcall_lab.jev_openai_compat import OpenAICompatBackend, PROB_SOURCE_SELF_REPORTED, answer_schema
-from mcp_toolcall_lab.jev_router import calibration, confusion_matrix, decide_route, latency_summary
-from mcp_toolcall_lab.jev_shim import (
+from makimono.jev_benchmark import load_cases, run_offline_comparison
+from makimono.jev_live_benchmark import run_backend_routing_benchmark, urllib_json_post
+from makimono.jev_openai_compat import OpenAICompatBackend, PROB_SOURCE_SELF_REPORTED, answer_schema
+from makimono.jev_router import calibration, confusion_matrix, decide_route, latency_summary
+from makimono.jev_shim import (
     DEFAULT_FIXTURE_DIR as DEFAULT_FIXTURE_DIR_jev_shim, VERDICT_PASS, brier_score, calibration_summary, iter_cases, main,
     parse_completion as parse_completion_jev_shim, replay_case, replay_fixtures, validate_choice_payload, validate_noul_payload,
     validate_payload as validate_payload_jev_backend, validate_score_payload,
 )
-from mcp_toolcall_lab.jev_typesafe import (
+from makimono.jev_typesafe import (
     SYSTEM_ONE_PATH, TypeSafeClient, build_system_one_request, choice_question, noul_question, parse_system_one_response, score_question,
     urllib_post as urllib_post_jev_typesafe,
 )
@@ -353,7 +353,7 @@ def test_typesafe_mock_backend_rejects_invalid_response_shape() -> None:
 
 
 def test_answer_with_trace_returns_payload_unchanged_without_log_env(monkeypatch) -> None:
-    monkeypatch.delenv("MCP_TOOLCALL_LOG", raising=False)
+    monkeypatch.delenv("MAKIMONO_LOG", raising=False)
     backend = _sample_fixture_backend()
     payload = answer_with_trace(backend, "is_actionable", noul_question(), state="s")
     assert payload == {"type": "noul", "noul": 0.88}
@@ -361,7 +361,7 @@ def test_answer_with_trace_returns_payload_unchanged_without_log_env(monkeypatch
 
 def test_answer_with_trace_appends_jsonl_row_when_log_set(tmp_path: Path, monkeypatch) -> None:
     log = tmp_path / "toolcalls.jsonl"
-    monkeypatch.setenv("MCP_TOOLCALL_LOG", str(log))
+    monkeypatch.setenv("MAKIMONO_LOG", str(log))
     backend = _sample_fixture_backend()
     answer_with_trace(
         backend,
@@ -371,7 +371,7 @@ def test_answer_with_trace_appends_jsonl_row_when_log_set(tmp_path: Path, monkey
         meta={"chat_id": "chat_wire"},
         debug={"chat_id": "chat_wire", "chat_id_source": "meta"},
     )
-    monkeypatch.delenv("MCP_TOOLCALL_LOG", raising=False)
+    monkeypatch.delenv("MAKIMONO_LOG", raising=False)
 
     rows = [json.loads(line) for line in log.read_text(encoding="utf-8").splitlines()]
     assert len(rows) == 1
@@ -391,14 +391,14 @@ def test_answer_with_trace_appends_jsonl_row_when_log_set(tmp_path: Path, monkey
 
 def test_answer_with_trace_tags_typesafe_mock_prob_source(tmp_path: Path, monkeypatch) -> None:
     log = tmp_path / "toolcalls.jsonl"
-    monkeypatch.setenv("MCP_TOOLCALL_LOG", str(log))
+    monkeypatch.setenv("MAKIMONO_LOG", str(log))
 
     def respond(name: str, question: dict, state) -> dict:
         return {"type": "noul", "noul": 0.9}
 
     backend = TypeSafeMockBackend(respond=respond)
     answer_with_trace(backend, "is_ready", noul_question(), state="s")
-    monkeypatch.delenv("MCP_TOOLCALL_LOG", raising=False)
+    monkeypatch.delenv("MAKIMONO_LOG", raising=False)
 
     row = json.loads(log.read_text(encoding="utf-8").splitlines()[0])
     assert row["prob_source"] == "typesafe_mock"
@@ -411,7 +411,7 @@ BENCHMARK = Path(__file__).parents[1] / "fixtures" / "jev_assisted" / "benchmark
 
 
 def _route(text):
-    from mcp_toolcall_lab.jev_router import decide_route
+    from makimono.jev_router import decide_route
 
     return decide_route(KeywordBackend(), text)
 
@@ -421,7 +421,7 @@ def test_keyword_backend_never_routes_wrong_on_the_benchmark_cases():
     # regression guard for the policy, not held-out evidence of accuracy.
     from dataclasses import asdict
 
-    from mcp_toolcall_lab.jev_router import confusion_matrix, decide_route
+    from makimono.jev_router import confusion_matrix, decide_route
 
     backend = KeywordBackend()
     rows = []
@@ -468,8 +468,8 @@ def test_keyword_backend_answers_are_valid_payloads_and_reject_unknown_questions
 
 def test_keyword_judgment_then_keyword_fetch_end_to_end_offline():
     # judge -> caller-supplied keyword -> pokeapi/source (pasted view-source JSON) -> Markdown
-    from mcp_toolcall_lab.jev_assisted import execute_jev_assisted
-    from mcp_toolcall_lab.source_access import default_registry
+    from makimono.jev_assisted import execute_jev_assisted
+    from makimono.source_access import default_registry
 
     source = (Path(__file__).parents[1] / "fixtures" / "pokeapi" / "ditto.json").read_text(encoding="utf-8")
     result = execute_jev_assisted(
@@ -800,7 +800,7 @@ def test_non_json_completion_is_rejected() -> None:
 
 def test_trace_records_self_reported_probability_source(tmp_path, monkeypatch) -> None:
     log = tmp_path / "trace.jsonl"
-    monkeypatch.setenv("MCP_TOOLCALL_LOG", str(log))
+    monkeypatch.setenv("MAKIMONO_LOG", str(log))
     backend = OpenAICompatBackend(
         base_url="http://cpu-llm:8080",
         model="tiny",
@@ -847,7 +847,7 @@ def test_no_tool_skips_family_question() -> None:
 
 def test_route_decision_is_traced(tmp_path, monkeypatch) -> None:
     log = tmp_path / "trace.jsonl"
-    monkeypatch.setenv("MCP_TOOLCALL_LOG", str(log))
+    monkeypatch.setenv("MAKIMONO_LOG", str(log))
     backend = FixtureBackend(fixtures={"needs_tool": {"type": "noul", "noul": 0.1}})
     decide_route(backend, "hello", debug={"chat_id": "chat_1"})
     row = json.loads(log.read_text(encoding="utf-8"))

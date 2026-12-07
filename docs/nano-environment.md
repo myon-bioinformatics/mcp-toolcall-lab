@@ -63,15 +63,17 @@ HASHES
 )
 
 mkdir "$WORK/src" "$WORK/prepared"
-snapshot "$WORK/src/mcp-toolcall-lab" myon-bioinformatics/mcp-toolcall-lab \
+# This pinned commit predates the MAKIMONO rename: inside it the package is still
+# `mcp_toolcall_lab` and the log variable is still `MCP_TOOLCALL_LOG`.
+snapshot "$WORK/src/MAKIMONO" myon-bioinformatics/MAKIMONO \
   06cdc8e4e14d50de45c8b8122a5ccff6911c3404
-test "$("$GIT" hash-object "$WORK/src/mcp-toolcall-lab/pyproject.toml")" = \
+test "$("$GIT" hash-object "$WORK/src/MAKIMONO/pyproject.toml")" = \
   4c3d89820b99fd11717ce0c454e0149226e8d8cd
-test "$("$GIT" hash-object "$WORK/src/mcp-toolcall-lab/uv.lock")" = \
+test "$("$GIT" hash-object "$WORK/src/MAKIMONO/uv.lock")" = \
   6fd1a4b3a927120d9684d5d3a4e3941de7b13415
 "$PYTHON" -S "$WORK/parent/tools/nano_export.py" \
   --feature mcp-chat-client --uv "$UV" \
-  --source "$WORK/src/mcp-toolcall-lab" --output-parent "$WORK/prepared" \
+  --source "$WORK/src/MAKIMONO" --output-parent "$WORK/prepared" \
   > "$WORK/preparation.json"
 FEATURE_DIR=$("$PYTHON" -S -c \
   'import json,sys; print(json.load(open(sys.argv[1]))["directory"])' \
@@ -131,7 +133,7 @@ This is additional server capacity, not dependency elimination.
 mkdir "$WORK/server-cache" "$WORK/server-home" "$WORK/server-tmp"
 env -i PATH="$PATH" HOME="$WORK/installer-home" TMPDIR="$WORK/installer-tmp" \
   UV_CACHE_DIR="$WORK/server-cache" \
-  "$UV" --no-config export --project "$WORK/src/mcp-toolcall-lab" \
+  "$UV" --no-config export --project "$WORK/src/MAKIMONO" \
   --offline --locked --no-python-downloads --python "$PYTHON" \
   --no-default-groups --no-emit-project --no-header --format requirements.txt \
   > "$WORK/server-requirements.txt"
@@ -149,7 +151,7 @@ in both terminal commands. Do not fall back to a public listener.
 
 ```sh
 env -i PATH="$PATH" HOME="$WORK/server-home" TMPDIR="$WORK/server-tmp" \
-  PYTHONDONTWRITEBYTECODE=1 PYTHONPATH="$WORK/src/mcp-toolcall-lab/src" \
+  PYTHONDONTWRITEBYTECODE=1 PYTHONPATH="$WORK/src/MAKIMONO/src" \
   MCP_HOST=127.0.0.1 MCP_PORT=8765 MCP_TOOLCALL_LOG="$WORK/server-calls.jsonl" \
   "$WORK/server-venv/bin/python" -m mcp_toolcall_lab.server
 ```
@@ -169,7 +171,7 @@ the real MCP session/serialization, not a simulated SDK or a real chat UI.
 cd "$WORK"
 mkdir "$WORK/caller-home" "$WORK/caller-tmp"
 env -i PATH="$PATH" HOME="$WORK/caller-home" TMPDIR="$WORK/caller-tmp" \
-  PYTHONDONTWRITEBYTECODE=1 PYTHONPATH="$WORK/src/mcp-toolcall-lab/src" \
+  PYTHONDONTWRITEBYTECODE=1 PYTHONPATH="$WORK/src/MAKIMONO/src" \
   "$WORK/caller-venv/bin/python" - <<'PY'
 import asyncio, json
 from mcp_toolcall_lab.chat_sim import send_direct, send_via_chat

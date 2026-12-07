@@ -4,16 +4,16 @@ from __future__ import annotations
 import argparse, hashlib, json, os, shutil, subprocess, tempfile, zipfile
 from pathlib import Path
 
-from mcp_toolcall_lab.adapters.engine_adapter import distill_engine_adapter, export_adapter_cache, extract_engine_spec
-from mcp_toolcall_lab.catalog import dispatch_tool
-from mcp_toolcall_lab.portable_execution import CONTRACT, execute, request_sha256
-from mcp_toolcall_lab.record import record_call
-from mcp_toolcall_lab.portable_summary_build import build_summaries
+from makimono.adapters.engine_adapter import distill_engine_adapter, export_adapter_cache, extract_engine_spec
+from makimono.catalog import dispatch_tool
+from makimono.portable_execution import CONTRACT, execute, request_sha256
+from makimono.record import record_call
+from makimono.portable_summary_build import build_summaries
 from write_portfolio_redirect import write_redirect
 import sys
 
 ROOT = Path(__file__).resolve().parents[1]
-STATIC = ROOT / 'src/mcp_toolcall_lab/static'
+STATIC = ROOT / 'src/makimono/static'
 
 
 def write_json(path: Path, value: object) -> None:
@@ -43,7 +43,7 @@ def build(out: Path, source_sha: str, *, model_path: Path | None = None, llama_s
     # The CLI package is directly reusable, not a Pages-specific fork. No models
     # or private log files are copied; only allowlisted source/dependencies/fixtures.
     runtime = target / 'runtime'
-    shutil.copytree(ROOT / 'src/mcp_toolcall_lab', runtime / 'src/mcp_toolcall_lab', ignore=shutil.ignore_patterns('__pycache__', '*.pyc'), dirs_exist_ok=True)
+    shutil.copytree(ROOT / 'src/makimono', runtime / 'src/makimono', ignore=shutil.ignore_patterns('__pycache__', '*.pyc'), dirs_exist_ok=True)
     # Existing markdown_lib resolves vendor relative to the source package.
     shutil.copytree(ROOT / 'vendor', runtime / 'vendor', ignore=shutil.ignore_patterns('__pycache__', '*.pyc'), dirs_exist_ok=True)
     shutil.copyfile(ROOT / 'LICENSE', runtime / 'LICENSE')
@@ -57,22 +57,22 @@ def build(out: Path, source_sha: str, *, model_path: Path | None = None, llama_s
         shutil.copyfile(STATIC / source, target / destination)
     # Reuse the README branding byte-for-byte, with execution-local URLs.
     (target / 'assets').mkdir()
-    for name in ('mcp-toolcall-lab-logo.png', 'mcp-toolcall-lab-favicon-artwork.png'):
+    for name in ('makimono-logo.png', 'makimono-favicon-artwork.png'):
         shutil.copyfile(ROOT / 'docs/assets' / name, target / 'assets' / name)
-    meta = {'schema': 'lab-portable-build/1', 'source_sha': source_sha, 'source_url': f'https://github.com/myon-bioinformatics/mcp-toolcall-lab/commit/{source_sha}', 'build_run': os.environ.get('GITHUB_RUN_ID') or None, 'build_attempt': os.environ.get('GITHUB_RUN_ATTEMPT') or None, 'execution': 'build-time deterministic mock functions; no MCP transport or model inference', 'runtime': {'python': subprocess.check_output(['python3', '--version'], text=True).strip(), 'node': subprocess.check_output(['node', '--version'], text=True).strip()}}
+    meta = {'schema': 'lab-portable-build/1', 'source_sha': source_sha, 'source_url': f'https://github.com/myon-bioinformatics/MAKIMONO/commit/{source_sha}', 'build_run': os.environ.get('GITHUB_RUN_ID') or None, 'build_attempt': os.environ.get('GITHUB_RUN_ATTEMPT') or None, 'execution': 'build-time deterministic mock functions; no MCP transport or model inference', 'runtime': {'python': subprocess.check_output(['python3', '--version'], text=True).strip(), 'node': subprocess.check_output(['node', '--version'], text=True).strip()}}
     with tempfile.TemporaryDirectory() as temporary:
         log = Path(temporary) / 'calls.jsonl'
-        previous = os.environ.get('MCP_TOOLCALL_LOG')
-        os.environ['MCP_TOOLCALL_LOG'] = str(log)
+        previous = os.environ.get('MAKIMONO_LOG')
+        os.environ['MAKIMONO_LOG'] = str(log)
         try:
             for query in ('Exampleville', 'not-a-known-municipality'):
                 result = dispatch_tool('find_municipalities', {'query': query})
                 record_call(tool='find_municipalities', arguments={'query': query}, outcome='success' if result else 'empty', result=result, meta={'source': 'build-time deterministic mock; no MCP transport'})
         finally:
             if previous is None:
-                os.environ.pop('MCP_TOOLCALL_LOG', None)
+                os.environ.pop('MAKIMONO_LOG', None)
             else:
-                os.environ['MCP_TOOLCALL_LOG'] = previous
+                os.environ['MAKIMONO_LOG'] = previous
         jsonl = log.read_text(encoding='utf-8')
         (target / 'example.jsonl').write_text(jsonl, encoding='utf-8')
         request = {'schema': CONTRACT, 'operation': 'trace_summary', 'input': {'jsonl': jsonl}}

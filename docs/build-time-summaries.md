@@ -104,11 +104,11 @@ bridge. From a source checkout:
 
 ```sh
 # Preview the declared public cases without invoking or downloading a model.
-PYTHONPATH=src python -S -m mcp_toolcall_lab.portable_summary_build \
+PYTHONPATH=src python -S -m makimono.portable_summary_build \
   --out /tmp/summary-preview --source-sha "$(git rev-parse HEAD)"
 
 # Generate with already-prepared pinned local dependencies.
-PYTHONPATH=src python -S -m mcp_toolcall_lab.portable_summary_build \
+PYTHONPATH=src python -S -m makimono.portable_summary_build \
   --out /tmp/summary-generated --source-sha "$(git rev-parse HEAD)" \
   --model docker/stub-pages/models/model.gguf --llama-server /app/llama-server
 ```
@@ -148,7 +148,7 @@ directory, including resolved symlink targets. The exporter rejects nested paths
 before writing so private corpus/cache contents cannot become accidental assets.
 
 ```sh
-PYTHONPATH=src python -S -m mcp_toolcall_lab.portable_summary_build \
+PYTHONPATH=src python -S -m makimono.portable_summary_build \
   --out /tmp/summary-round-1 --source-sha "$(git rev-parse HEAD)" \
   --reviewed-corpus /path/to/reviewed-corpus --result-cache /path/to/result-cache \
   --case-offset 0 --case-limit 16 \

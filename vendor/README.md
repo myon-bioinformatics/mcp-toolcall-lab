@@ -7,7 +7,7 @@ this file by path so the Pages/Docker image does not grow a pip dependency.
 Identity and byte hashes live in the repo-root [`vendor.lock.json`](../vendor.lock.json)
 entry for `vendor/markdown.py`. Refresh by updating that lock entry and the
 checked-in bytes together; `tests/test_fleet.py` and
-`mcp_toolcall_lab.markdown_lib.assert_markdown_provenance()` guard drift.
+`makimono.markdown_lib.assert_markdown_provenance()` guard drift.
 
 # Vendored `ascii_artist.py`
 
@@ -18,7 +18,7 @@ and is used only as an optional presentation adapter (not article parsing).
 
 Pinned snapshot of [`myon-bioinformatics/myon-bioinformatics`](https://github.com/myon-bioinformatics/myon-bioinformatics)
 `gh_ops.py` (stdlib-only GitHub REST operations). Loaded by path by
-[`src/mcp_toolcall_lab/github_ops_server.py`](../src/mcp_toolcall_lab/github_ops_server.py)
+[`src/makimono/github_ops_server.py`](../src/makimono/github_ops_server.py)
 — see [`docs/github-ops-mcp.md`](../docs/github-ops-mcp.md).
 
 Pins and hashes: `vendor.lock.json` entry `vendor/gh_ops.py`.
@@ -26,7 +26,7 @@ Pins and hashes: `vendor.lock.json` entry `vendor/gh_ops.py`.
 # Vendored `gh_identity.py`
 
 Pinned snapshot from [`myon-bioinformatics/gh_identity`](https://github.com/myon-bioinformatics/gh_identity).
-`mcp_toolcall_lab.mcp_toolcall_lab_repository_diagnostics` builds repository metadata v1 records
+`makimono.makimono_repository_diagnostics` builds repository metadata v1 records
 through `validate_repository_metadata_v1` / `repository_metadata_v1` from this
 module (the retired Ironmate `repository_metadata_contract.py` shim is not vendored).
 
@@ -68,4 +68,4 @@ Pins and hashes: `vendor.lock.json` entry `vendor/fleet_check.py`.
 # Vendored TalkCompress payload tokenizer
 
 The strict stdlib-only `shared/llama_tokenizer.py` from [TalkCompress](https://github.com/myon-bioinformatics/TalkCompress/blob/bb4a83390a0dfe0d27ea603b92e65839ec180d0e/shared/llama_tokenizer.py)
-is locked at `src/mcp_toolcall_lab/_llama_tokenizer.py`, beside its MIT license. This destination is inside the installed package so source checkouts and wheels import the same locked bytes without a runtime loader or additional dependency. The budget CLI and paired comparison share the same payload counter; invalid token IDs never become successful counts. Previously recorded experiments are unchanged.
+is locked at `src/makimono/_llama_tokenizer.py`, beside its MIT license. This destination is inside the installed package so source checkouts and wheels import the same locked bytes without a runtime loader or additional dependency. The budget CLI and paired comparison share the same payload counter; invalid token IDs never become successful counts. Previously recorded experiments are unchanged.

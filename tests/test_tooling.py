@@ -16,14 +16,14 @@ import pytest
 import yaml
 
 ROOT = Path(__file__).resolve().parents[1]
-from mcp_toolcall_lab import mcp_toolcall_lab_repository_diagnostics as diagnostics
-from mcp_toolcall_lab.docker_logs import (
+from makimono import makimono_repository_diagnostics as diagnostics
+from makimono.docker_logs import (
     digests_from_inspect, parse_compose_line, parse_compose_text, parse_docker_images_digests, redact, timeline_rows,
 )
-from mcp_toolcall_lab.github_public_resolver import candidate_urls, diagnostics_payload, probe_url
+from makimono.github_public_resolver import candidate_urls, diagnostics_payload, probe_url
 
 
-# ═══ · mcp toolcall lab repository diagnostics ═══════════════════════════════════════════════════════════
+# ═══ · makimono repository diagnostics ═══════════════════════════════════════════════════════════
 
 class Response(BytesIO):
     def __init__(self, status=200, url="https://example.test/final", headers=None):
@@ -44,7 +44,7 @@ def sample_record():
     return gh.validate_repository_metadata(
         {
             "schema_version": gh.REPOSITORY_METADATA_SCHEMA,
-            "repository": {"full_name": "myon-bioinformatics/mcp-toolcall-lab"},
+            "repository": {"full_name": "myon-bioinformatics/MAKIMONO"},
             "head": {
                 "sha": "168a284ff33fff88217e7f4252d50c6723a94ef9",
                 "short_sha": "168a284f",
@@ -64,11 +64,11 @@ def sample_record():
 
 
 def test_diagnostics_delegates_tracked_bytes(monkeypatch):
-    from mcp_toolcall_lab.vendor_support import load_cli_args
+    from makimono.vendor_support import load_cli_args
 
     gh = diagnostics._load_gh_identity()
     assert gh is load_cli_args().load_vendored(
-        "mcp_toolcall_lab_vendor_gh_identity", diagnostics.GH_IDENTITY_PATH)
+        "makimono_vendor_gh_identity", diagnostics.GH_IDENTITY_PATH)
     calls = []
 
     def measure(root):
@@ -234,7 +234,7 @@ def test_payload_reuses_public_resolver_without_probe():
 
 def test_diagnostics_is_a_panel_of_the_lab_page_with_the_shared_renderer():
     html = diagnostics.panel_html()
-    assert "<h2 class=\"ui-title\">myon-bioinformatics/mcp-toolcall-lab repository diagnostics</h2>" in html and "<h1" not in html
+    assert "<h2 class=\"ui-title\">myon-bioinformatics/MAKIMONO repository diagnostics</h2>" in html and "<h1" not in html
     assert "cdn.jsdelivr.net" not in html and '<link rel="stylesheet"' not in html
     assert ".repo-diagnostics{" in html and "global.RepositoryDiagnostics = api" in html
     assert 'RepositoryDiagnostics.mount(document, "./repository-diagnostics.json");' in html
@@ -461,7 +461,7 @@ def test_jsonl_archive_portability_uses_locked_uv():
     assert verify_python[0]["run"] == (
         'uv run --no-project python -S scripts/ci_checks.py check-python-exact --expected "${{ matrix.python }}"'
     )
-    assert "run: uv run --no-project python -S src/mcp_toolcall_lab/jsonl_log_archive.py --help" in workflow
+    assert "run: uv run --no-project python -S src/makimono/jsonl_log_archive.py --help" in workflow
     assert "pip install pytest" not in workflow
     assert "python -m pytest" not in workflow
 
@@ -639,11 +639,11 @@ def test_title_task_and_mcp_initialize_are_visible_as_product_text() -> None:
 
 
 def test_secrets_are_redacted_in_the_projection() -> None:
-    hidden = redact("Authorization: Bearer sk-mcp-toolcall-lab-example")
+    hidden = redact("Authorization: Bearer sk-makimono-example")
     assert "sk-mcp" not in hidden
     assert "[REDACTED]" in hidden
     line = parse_compose_line(
-        "open-webui-1  | 2026-09-19T12:55:12.000000000Z ERROR failed with Authorization: Bearer sk-mcp-toolcall-lab-example"
+        "open-webui-1  | 2026-09-19T12:55:12.000000000Z ERROR failed with Authorization: Bearer sk-makimono-example"
     )
     assert line is not None
     assert "sk-mcp" not in line["message"]
@@ -704,7 +704,7 @@ def test_result_parity_uses_one_automatic_workflow():
     job = text.split('\n  python-result-parity:\n', 1)[1].split('\n  changes:\n', 1)[0]
     assert 'candidate-versions: "3.12"' in job
     assert 'compare-python-results@main' in job
-    assert 'src/mcp_toolcall_lab/char_compress.py' in job
+    assert 'src/makimono/char_compress.py' in job
 
 
 def test_actionlint_and_follow_main_use_canonical_ci():
@@ -731,7 +731,7 @@ def test_ci_command_uses_locked_cli_args_and_preserves_failure_status():
     from runpy import run_path
 
     checks = run_path(str(ROOT / "scripts/ci_checks.py"))
-    from mcp_toolcall_lab.vendor_support import load_cli_args
+    from makimono.vendor_support import load_cli_args
     shared = load_cli_args()
     assert checks["_cli_args"] is shared
     assert "_run_checked" not in checks

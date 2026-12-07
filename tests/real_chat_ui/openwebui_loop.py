@@ -10,8 +10,8 @@ from __future__ import annotations
 
 from typing import Any
 
-from mcp_toolcall_lab.record import EVENT_INITIALIZE, EVENT_TOOLS_CALL, EVENT_TOOLS_LIST, mcp_tool_calls
-from mcp_toolcall_lab.trace_probe import classify_value, extract_ids_from_url, snapshot_trace
+from makimono.record import EVENT_INITIALIZE, EVENT_TOOLS_CALL, EVENT_TOOLS_LIST, mcp_tool_calls
+from makimono.trace_probe import classify_value, extract_ids_from_url, snapshot_trace
 
 
 def openai_completions(events: list[dict[str, Any]]) -> list[dict[str, Any]]:

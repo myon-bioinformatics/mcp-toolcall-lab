@@ -10,7 +10,7 @@ def check(site: Path, screenshot: Path, executable: str | None = None, *, requir
     # Serve beneath a project prefix, as GitHub project Pages does. Absolute
     # root paths must not accidentally work in this browser regression check.
     temporary = tempfile.TemporaryDirectory()
-    shutil.copytree(site, Path(temporary.name) / 'mcp-toolcall-lab')
+    shutil.copytree(site, Path(temporary.name) / 'MAKIMONO')
     server = ThreadingHTTPServer(('127.0.0.1', 0), partial(SimpleHTTPRequestHandler, directory=temporary.name))
     thread = threading.Thread(target=server.serve_forever, daemon=True)
     thread.start()
@@ -20,7 +20,7 @@ def check(site: Path, screenshot: Path, executable: str | None = None, *, requir
             page = browser.new_page(viewport={'width': 1280, 'height': 900})
             errors = []
             page.on('pageerror', lambda error: errors.append(str(error)))
-            base = f'http://127.0.0.1:{server.server_port}/mcp-toolcall-lab/execution/'
+            base = f'http://127.0.0.1:{server.server_port}/MAKIMONO/execution/'
             page.goto(base)
             # Legacy trace controls live inside a collapsed disclosure. Exercise
             # the real visible control rather than forcing clicks on hidden UI.

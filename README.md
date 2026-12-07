@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="https://myon-bioinformatics.github.io/mcp-toolcall-lab/icon.png" alt="mcp-toolcall-lab logo: a robot and MCP flask, with the tagline Explore · Test · Trust" width="280">
+  <img src="https://myon-bioinformatics.github.io/MAKIMONO/icon.png" alt="MAKIMONO logo: a robot and MCP flask, with the tagline Explore · Test · Trust" width="280">
 </p>
 
 # MAKIMONO (巻物)
@@ -29,13 +29,15 @@ Its working scope now also includes useful tools that otherwise live only in
 the Portfolio: ordinary callable modules with explicit inputs and results,
 usable without that site's routes, profile or page layout. MAKIMONO is the
 project's chosen name, replacing the working label Tool Workbench. The GitHub
-repository and Python package identifiers are still `mcp-toolcall-lab` /
-`mcp_toolcall_lab`; this documentation change does not rename them.
+repository is `myon-bioinformatics/MAKIMONO`, the Python package and PyPI name
+are `makimono`, and the command-line tools and environment variables use the
+`makimono-` / `MAKIMONO_` prefix. The earlier `mcp-toolcall-lab` identifiers
+were removed without compatibility aliases.
 
 The first extracted tool is the [wave workbench](docs/wave-tool.md): SSIS owns
 sampling, DRAgoWing owns figures, and PSWB owns the browser controls. This
 repository owns only the existing load/retune/reset interaction and its result
-assembly. The [in-process session](src/mcp_toolcall_lab/mcp_inprocess.py) is a
+assembly. The [in-process session](src/makimono/mcp_inprocess.py) is a
 separate callable boundary for protocol messages and tool execution; its
 stdlib core can be supplied without optional readers or a model backend.
 
@@ -78,7 +80,7 @@ The experiments below describe existing capabilities and their limits; their
 presence does not make this repository the canonical owner of every operation.
 Routing, compression, statistics and observation caches require their own
 provider review before relocation. The earlier adaptive-inference proposal in
-[Issue #147](https://github.com/myon-bioinformatics/mcp-toolcall-lab/issues/147)
+[Issue #147](https://github.com/myon-bioinformatics/MAKIMONO/issues/147)
 remains a research proposal, not the admission rule for reusable tools.
 
 - [Implemented lanes and their limits](#implemented-lanes-and-their-limits)
@@ -109,16 +111,16 @@ package or reading a source specification is not evidence that a real model ran.
 
 - **Source adapters** normalize retrieval/extraction and retain provider-specific
   errors, pagination, version, and provenance. The registry lives in
-  [`source_access.py`](src/mcp_toolcall_lab/source_access.py); the provider modules
-  live under [`adapters/`](src/mcp_toolcall_lab/adapters/). They do not automatically
+  [`source_access.py`](src/makimono/source_access.py); the provider modules
+  live under [`adapters/`](src/makimono/adapters/). They do not automatically
   register every operation as an MCP tool.
 - **Judgment backends** implement the `Backend.answer()` boundary for fixture,
   TypeSafe-mock, or injected OpenAI-compatible transports. `prob_source` keeps
   fixture values, self-reported model confidence, and other probability sources
-  distinct. [`jev_router.py`](src/mcp_toolcall_lab/jev_router.py) decides;
-  [`jev_assisted.py`](src/mcp_toolcall_lab/jev_assisted.py) executes or falls back.
+  distinct. [`jev_router.py`](src/makimono/jev_router.py) decides;
+  [`jev_assisted.py`](src/makimono/jev_assisted.py) executes or falls back.
 - **Engine observation adapters** store a specification and supplied observations
-  in [`engine_adapter.py`](src/mcp_toolcall_lab/adapters/engine_adapter.py).
+  in [`engine_adapter.py`](src/makimono/adapters/engine_adapter.py).
   `DistilledAdapter` is the current artifact/API name, not proof of learned-model
   distillation, a LoRA/PEFT adapter, or a portable replacement for an upstream model.
 
@@ -129,7 +131,7 @@ a default observation exists. A literal default selector is itself an observatio
 `runtime_bounds` are metadata, not enforced limits. SHA-256 checks consistency,
 not producer authenticity. No inference is performed.
 
-The planned contract in [#147](https://github.com/myon-bioinformatics/mcp-toolcall-lab/issues/147)
+The planned contract in [#147](https://github.com/myon-bioinformatics/MAKIMONO/issues/147)
 separates cached observations, actual model inference, and approximation/retrieval;
 adds explicit miss/unsupported results and measured backend/device provenance;
 and only then expands CPU execution, cache/recomputation, and optional optimizers.
@@ -205,7 +207,7 @@ or a replacement for the full test environment.
 python -m venv .venv
 . .venv/bin/activate
 pip install -e '.[test]'
-python -m mcp_toolcall_lab
+python -m makimono
 ```
 
 If activation is unavailable, use `.venv/bin/python` directly. The server exposes
@@ -228,10 +230,10 @@ The current shared catalog has seven tools:
 
 The three mock tools run offline. The Wikipedia and pixiv Encyclopedia tools
 access their respective public sources when called. See
-[`catalog.py`](src/mcp_toolcall_lab/catalog.py) for the shared catalog.
+[`catalog.py`](src/makimono/catalog.py) for the shared catalog.
 
 On another host, install the project from its checkout and start it with
-`python -m mcp_toolcall_lab`. The package includes the locked Markdown parser.
+`python -m makimono`. The package includes the locked Markdown parser.
 The Docker stacks use the same package via [docker/Dockerfile.mcp](docker/Dockerfile.mcp).
 Set `MCP_HOST=0.0.0.0` only when a trusted client must reach it across network
 namespaces. The lab server has no authentication by default.
@@ -244,9 +246,9 @@ From a source checkout, these entry points can run with the standard library
 alone. They do not call a provider or load a model:
 
 ```bash
-PYTHONPATH=src python -S -m mcp_toolcall_lab.prompt_experiment replay --case 'available*' --list
-PYTHONPATH=src python -S -m mcp_toolcall_lab.prompt_experiment replay --out test-results/prompt-experiments.jsonl
-PYTHONPATH=src python -S -m mcp_toolcall_lab.jev_shim replay --case 'noul*' --exclude '*malformed*'
+PYTHONPATH=src python -S -m makimono.prompt_experiment replay --case 'available*' --list
+PYTHONPATH=src python -S -m makimono.prompt_experiment replay --out test-results/prompt-experiments.jsonl
+PYTHONPATH=src python -S -m makimono.jev_shim replay --case 'noul*' --exclude '*malformed*'
 ```
 
 Repeated `--case` rules are ORed; `--exclude` applies afterward. Selection is
@@ -264,7 +266,7 @@ key and never loads weights, starts Docker, or contacts Hugging Face:
 
 ```python
 from pathlib import Path
-from mcp_toolcall_lab.adapters.engine_adapter import (
+from makimono.adapters.engine_adapter import (
     distill_engine_adapter, execute_via_adapter, export_adapter_cache,
     extract_engine_spec, load_adapter_cache,
 )
@@ -302,35 +304,35 @@ In Open WebUI, add an **MCP (Streamable HTTP)** connection, not OpenAPI:
 
 Use the correct bind address/network route. The lab server has no authentication
 by default; do not expose it as a public service. For LibreChat, run
-`python -m mcp_toolcall_lab` and use
+`python -m makimono` and use
 [`examples/librechat.mcp.example.yaml`](examples/librechat.mcp.example.yaml) against
 the same endpoint rather than starting a second independent mock.
 
 ```bash
-python -m mcp_toolcall_lab.frontends
-python -m mcp_toolcall_lab.chat_ui describe openwebui
+python -m makimono.frontends
+python -m makimono.chat_ui describe openwebui
 # With the real UI running and browser-test dependencies installed:
-python -m mcp_toolcall_lab.chat_ui send --client openwebui --url http://127.0.0.1:3000
-python -m mcp_toolcall_lab.chat_ui send --client librechat --url http://127.0.0.1:3080
+python -m makimono.chat_ui send --client openwebui --url http://127.0.0.1:3000
+python -m makimono.chat_ui send --client librechat --url http://127.0.0.1:3080
 ```
 
-The client definitions in [`frontends.py`](src/mcp_toolcall_lab/frontends.py) are
+The client definitions in [`frontends.py`](src/makimono/frontends.py) are
 the shared selector/authentication source. A product conversation ID resumes a
 product conversation; a lab `chat_*` ID is a trace pin, not a product session ID.
 
 ### Trace what actually happened
 
-Set `MCP_TOOLCALL_LOG=toolcalls.jsonl` before starting the server. Direct MCP calls
+Set `MAKIMONO_LOG=toolcalls.jsonl` before starting the server. Direct MCP calls
 and chat-simulated calls share JSONL records, distinguished by correlation
 metadata. Protocol events, durations, call outcomes, and chat/call IDs can be
 joined with the OpenAI mock's wire projection:
 
 ```bash
-python -m mcp_toolcall_lab.trace_probe kinds
-python -m mcp_toolcall_lab.trace_probe --chat-id chat_lab1 \
+python -m makimono.trace_probe kinds
+python -m makimono.trace_probe --chat-id chat_lab1 \
   --mcp-log test-results/mcp-toolcalls.jsonl \
   --openai-log test-results/openai-mock.jsonl
-python -m mcp_toolcall_lab.history_growth test-results/openai-mock.jsonl
+python -m makimono.history_growth test-results/openai-mock.jsonl
 ```
 
 An empty successful result (`[]`) is not an error. Unknown tools, invalid
@@ -357,14 +359,14 @@ The [Tool Lab on the portfolio](https://myon-bioinformatics.github.io/tools/#mcp
 workspace/report, not a hosted Python inference service. Its tool catalog is
 generated from the shared Python catalog; the `#wiki` panel is a browser
 Streamable HTTP MCP client of the Wikipedia-only Deno server (`POST /mcp`;
-set `MCP_TOOLCALL_LAB_PAGES_MCP_URL` when publishing). The `#pixiv` panel
+set `MAKIMONO_PAGES_MCP_URL` when publishing). The `#pixiv` panel
 extracts pasted revision source offline; it does not fetch the live article
 like the Python tools. The local `/wiki` endpoint is a separate stub:
 
 ```bash
-python -m mcp_toolcall_lab.stub_front turn --heading Exampleville
-python -m mcp_toolcall_lab.stub_front serve --port 8765
-python -m mcp_toolcall_lab.stub_front pages --out _site --last-run test-results/last-run.json
+python -m makimono.stub_front turn --heading Exampleville
+python -m makimono.stub_front serve --port 8765
+python -m makimono.stub_front pages --out _site --last-run test-results/last-run.json
 ```
 
 Pages also publishes repository diagnostics (🩺 the `#diagnostics` panel of the same page), 🤝 an in-page MCP server to try the protocol on (the `#protocol` panel, PySaiyanWeBoo's MCP lab; nothing is sent) and build/run identity. The UI shell
@@ -373,7 +375,7 @@ remain owned here. See [Pages/stub boundaries](docs/stub-pages.md),
 [local stub roadmap](docs/stub-front-roadmap.md), and the separate
 [Wikipedia-only Deno MCP deployment](docs/wikipedia-mcp-deploy.md).
 
-A page that runs Python itself (Pyodide) has no socket to listen on. [`mcp_inprocess.py`](src/mcp_toolcall_lab/mcp_inprocess.py)
+A page that runs Python itself (Pyodide) has no socket to listen on. [`mcp_inprocess.py`](src/makimono/mcp_inprocess.py)
 is MCP without HTTP for that case: `Session` answers initialize, ping, tools/list and tools/call in one process, with the same
 refusals (an unlisted tool or arguments against the `inputSchema` are `-32602`; a tool that ran and failed is `isError`), is its
 own client, and keeps the JSONL trace. The host registers its tools and injects the transport (`browser_tools(get)` gives this
@@ -404,9 +406,9 @@ offline article fixtures are synthetic.
 🔁 Re-record (every page is self-contained; the `#diagnostics` panel and the stub pages' `terminal.css` come from the pinned PySaiyanWeBoo dependency in the `test` extra — `scripts/build_terminal_css.py` regenerates the stylesheet):
 
 ```sh
-PYTHONPATH=src uv run --locked --only-group pages python -m mcp_toolcall_lab.stub_front pages --out /tmp/site
-PYTHONPATH=src uv run --locked --only-group pages python -m mcp_toolcall_lab.mcp_toolcall_lab_repository_diagnostics /tmp/site
-PYTHONPATH=src python -S scripts/build_portable_pages.py --out /tmp/site/mcp-toolcall-lab --source-sha "$(git rev-parse HEAD)"
+PYTHONPATH=src uv run --locked --only-group pages python -m makimono.stub_front pages --out /tmp/site
+PYTHONPATH=src uv run --locked --only-group pages python -m makimono.makimono_repository_diagnostics /tmp/site
+PYTHONPATH=src python -S scripts/build_portable_pages.py --out /tmp/site/MAKIMONO --source-sha "$(git rev-parse HEAD)"
 uvx --from git+https://github.com/myon-bioinformatics/BrowserTestKit evidence-gif docs/evidence/browser.gif --serve /tmp/site --force   # 🧾 plan: browser.json
 ```
 
@@ -445,14 +447,14 @@ successful MCP return or a classified anti-pattern. They use separate stacks:
 mkdir -p test-results
 docker compose -f docker/librechat-smoke/docker-compose.yml up --build -d
 LIBRECHAT_BASE_URL=http://127.0.0.1:3080 \
-  MCP_TOOLCALL_LOG=$PWD/test-results/mcp-toolcalls.jsonl \
+  MAKIMONO_LOG=$PWD/test-results/mcp-toolcalls.jsonl \
   OPENAI_MOCK_LOG=$PWD/test-results/openai-mock.jsonl \
   uv run pytest tests/real_chat_ui/test_librechat_docker.py -v
 
 # Open WebUI
 docker compose -f docker/openwebui-smoke/docker-compose.yml up --build -d
 OPEN_WEBUI_BASE_URL=http://127.0.0.1:3000 \
-  MCP_TOOLCALL_LOG=$PWD/test-results/mcp-toolcalls.jsonl \
+  MAKIMONO_LOG=$PWD/test-results/mcp-toolcalls.jsonl \
   OPENAI_MOCK_LOG=$PWD/test-results/openai-mock.jsonl \
   uv run pytest tests/real_chat_ui/test_openwebui_docker.py -v
 ```
@@ -491,7 +493,7 @@ confidence is not a calibrated probability. See
 
 ```bash
 uv sync --locked --extra test --extra galleria
-uv run --locked --extra test --extra galleria python -m mcp_toolcall_lab.gradio_galleria
+uv run --locked --extra test --extra galleria python -m makimono.gradio_galleria
 ```
 
 Run from a source checkout because the vendored ASCII/Markdown helpers are
@@ -528,7 +530,7 @@ lock consistency and the exercised UI behavior are separate checks.
   [CI/JUnit](docs/python-junit-ci.md), [vendor updates](docs/vendor-automation.md).
 
 The next Adaptive Inference increments are tracked in
-[#147](https://github.com/myon-bioinformatics/mcp-toolcall-lab/issues/147):
+[#147](https://github.com/myon-bioinformatics/MAKIMONO/issues/147):
 
 1. Make observation/cache semantics explicit, remove misleading success/device
    reporting, and distinguish miss/unsupported/error from evaluated results.

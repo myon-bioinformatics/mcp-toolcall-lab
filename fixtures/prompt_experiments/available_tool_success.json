@@ -256,7 +256,7 @@
             "protocolVersion": "2025-06-18",
             "capabilities": {},
             "clientInfo": {
-              "name": "mcp-toolcall-lab",
+              "name": "makimono",
               "version": "0.0.1"
             }
           }
@@ -267,7 +267,7 @@
           "Mcp-Session-Id": "sess_fixture_available",
           "Cache-Control": "no-cache, no-transform"
         },
-        "response_sse": "event: message\r\ndata: {\"jsonrpc\":\"2.0\",\"id\":1,\"result\":{\"protocolVersion\":\"2025-06-18\",\"capabilities\":{\"experimental\":{},\"logging\":{},\"prompts\":{\"listChanged\":true},\"resources\":{\"subscribe\":false,\"listChanged\":true},\"tools\":{\"listChanged\":true},\"extensions\":{\"io.modelcontextprotocol/ui\":{}}},\"serverInfo\":{\"name\":\"mcp-toolcall-lab\",\"version\":\"3.4.7\"}}}\r\n\r\n",
+        "response_sse": "event: message\r\ndata: {\"jsonrpc\":\"2.0\",\"id\":1,\"result\":{\"protocolVersion\":\"2025-06-18\",\"capabilities\":{\"experimental\":{},\"logging\":{},\"prompts\":{\"listChanged\":true},\"resources\":{\"subscribe\":false,\"listChanged\":true},\"tools\":{\"listChanged\":true},\"extensions\":{\"io.modelcontextprotocol/ui\":{}}},\"serverInfo\":{\"name\":\"makimono\",\"version\":\"3.4.7\"}}}\r\n\r\n",
         "response": {
           "jsonrpc": "2.0",
           "id": 1,
@@ -291,7 +291,7 @@
               }
             },
             "serverInfo": {
-              "name": "mcp-toolcall-lab",
+              "name": "makimono",
               "version": "3.4.7"
             }
           }

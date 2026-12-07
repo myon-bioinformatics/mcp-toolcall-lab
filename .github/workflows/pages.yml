@@ -9,14 +9,14 @@ on:
     branches: [main]
     paths:
       - "docs/guide.page.json"
-      - "src/mcp_toolcall_lab/**"
+      - "src/makimono/**"
       - "vendor/**"
       - "scripts/build_portable_pages.py"
       - ".github/workflows/pages.yml"
   pull_request:
     paths:
       - "docs/guide.page.json"
-      - "src/mcp_toolcall_lab/**"
+      - "src/makimono/**"
       - "vendor/**"
       - "scripts/build_portable_pages.py"
       - ".github/workflows/pages.yml"
@@ -52,11 +52,11 @@ jobs:
         env:
           PYTHONPATH: src:vendor
         # 📦 the pages group: the pinned PySaiyanWeBoo alone (pyproject.toml), not the whole lab.
-        run: uv run --locked --only-group pages python -m mcp_toolcall_lab.stub_front pages --out site/tools
+        run: uv run --locked --only-group pages python -m makimono.stub_front pages --out site/tools
       - name: Generate repository diagnostics (tools/mcp/)
         env:
           PYTHONPATH: src:vendor
-        run: uv run --locked --only-group pages python -m mcp_toolcall_lab.mcp_toolcall_lab_repository_diagnostics site/tools
+        run: uv run --locked --only-group pages python -m makimono.makimono_repository_diagnostics site/tools
       - name: Build portable execution pages (tools/mcp/execution/)
         env:
           PYTHONPATH: src:vendor
@@ -72,5 +72,5 @@ jobs:
     with:
       artifact_path: _site
       guide_page: docs/guide.page.json
-      guide_brand: mcp-toolcall-lab
-      guide_features: src/mcp_toolcall_lab/catalog.py
+      guide_brand: MAKIMONO
+      guide_features: src/makimono/catalog.py

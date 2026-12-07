@@ -20,23 +20,23 @@ import httpx
 import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
-from mcp_toolcall_lab.mcp_http import ACCEPT, extract_sse_data
-from mcp_toolcall_lab.prompt_experiment import (
+from makimono.mcp_http import ACCEPT, extract_sse_data
+from makimono.prompt_experiment import (
     MCP_INITIALIZE, MCP_INITIALIZED, MCP_TOOLS_CALL, MCP_TOOLS_LIST, hop_request, hop_response, iter_cases, iter_mcp_hops,
 )
-from mcp_toolcall_lab.stub_front import (
+from makimono.stub_front import (
     PAGES_WIKI_BROWSER_NOTE, PAGES_WIKI_JS_NAME, PAGES_WIKI_JS_SOURCE, PAGES_WIKI_MCP_URL_ENV, WIKI_EXTRACT_NOTE, write_pages,
 )
-from mcp_toolcall_lab.wikipedia_mcp_catalog import CATALOG_PATH, WIKIPEDIA_TOOL_NAMES, catalog_document, load_wikipedia_specs, write_catalog
-from mcp_toolcall_lab.wikipedia_tool import FIXTURE_ENV
+from makimono.wikipedia_mcp_catalog import CATALOG_PATH, WIKIPEDIA_TOOL_NAMES, catalog_document, load_wikipedia_specs, write_catalog
+from makimono.wikipedia_tool import FIXTURE_ENV
 from tests.test_schema import EXPECTED_TOOL_SPECS
 from tests.test_streamable_http_protocol import running_mcp_server
 
 
-from mcp_toolcall_lab.vendor_support import load_cli_args
+from makimono.vendor_support import load_cli_args
 
 
-fleet = load_cli_args().load_vendored("mcp_toolcall_lab_fleet_check", Path(__file__).resolve().parents[1] / "vendor/fleet_check.py")
+fleet = load_cli_args().load_vendored("makimono_fleet_check", Path(__file__).resolve().parents[1] / "vendor/fleet_check.py")
 
 # $NODE or node on PATH; no version floor: these only syntax-check and run plain browser JS.
 NODE = fleet.node(minimum=0)
@@ -485,7 +485,7 @@ def test_write_pages_includes_wikipedia_mcp_ui_mount(tmp_path: Path) -> None:
     assert "w/api.php" not in html
     assert "buildApiUrl" in (out / PAGES_WIKI_JS_NAME).read_text(encoding="utf-8")
     assert "Try it (static, no MCP)" not in html
-    assert "mcpToolcallLabStubDemo" not in html
+    assert "makimonoStubDemo" not in html
     assert "Corpus headings" not in html
     wiki = html[html.index('data-pages-view="wiki"') :]
     i_disc = wiki.index('data-testid="pages-wiki-disclaimer"')
@@ -511,12 +511,12 @@ def test_stub_pages_workflow_wires_mcp_endpoint_before_publish() -> None:
     build = workflow.split("- name: Build static Pages tree", 1)[1].split(
         "- name: Capture Pages screenshots", 1
     )[0]
-    assert "MCP_TOOLCALL_LAB_PAGES_MCP_URL: ${{ vars.MCP_TOOLCALL_LAB_PAGES_MCP_URL }}" in build
+    assert "MAKIMONO_PAGES_MCP_URL: ${{ vars.MAKIMONO_PAGES_MCP_URL }}" in build
     assert "scripts/ci_checks.py stub-build-pages" in build
     ci_checks = (ROOT / "scripts" / "ci_checks.py").read_text(encoding="utf-8")
     assert 'not endpoint.startswith("https://")' in ci_checks
     assert '"$GITHUB_EVENT_NAME" != "pull_request"' not in build
-    assert "mcp_toolcall_lab.stub_front" in ci_checks
+    assert "makimono.stub_front" in ci_checks
 
 def test_exampleville_fixture_is_mediawiki_extract_shape() -> None:
     payload = json.loads(FIXTURE.read_text(encoding="utf-8"))
@@ -1094,7 +1094,7 @@ def test_deno_requires_session_and_does_not_invent_event_rows() -> None:
         assert listed.status_code == 400
         health = httpx.get(server.url.replace("/mcp", "/health"), timeout=10.0)
         assert health.status_code == 200
-        assert health.json() == {"ok": True, "server": "mcp-toolcall-lab-wikipedia"}
+        assert health.json() == {"ok": True, "server": "makimono-wikipedia"}
         session = DenoMcpSession(server.url)
         try:
             session.initialize()

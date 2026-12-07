@@ -21,7 +21,7 @@ server. The LibreChat and Open WebUI Docker stacks use the same
 [Dockerfile](../docker/Dockerfile.mcp).
 
 ```bash
-uv run --locked python -m mcp_toolcall_lab
+uv run --locked python -m makimono
 ```
 
 Do not add a second MCP protocol, a custom envelope, or a decision-trace
@@ -33,9 +33,9 @@ are the source of truth.
 ## Docker + Playwright smoke (chat input → Send → MCP)
 
 `docker/openwebui-smoke/` runs **real Open WebUI** (published image) on the
-same compose network (`mcp-toolcall-lab-openwebui`) as:
+same compose network (`makimono-openwebui`) as:
 
-1. `mcp-mock` — this repo's Streamable HTTP MCP server (`python -m mcp_toolcall_lab`)
+1. `mcp-mock` — this repo's Streamable HTTP MCP server (`python -m makimono`)
 2. `openai-mock` — `demos/openai_toolcall_mock.py`, a stdlib OpenAI-compatible
    server that emits `tool_calls` for Exampleville / municipalities (Open WebUI
    prefixes MCP tools as `{info.id}_{tool}` on the OpenAI wire, e.g.
@@ -45,7 +45,7 @@ same compose network (`mcp-toolcall-lab-openwebui`) as:
 Open WebUI talks to them by service DNS (`http://mcp-mock:8000/mcp`,
 `http://openai-mock:8090/v1`). Playwright on the host types into
 `#chat-input` and clicks `#send-message-button`. Selectors live in
-[`src/mcp_toolcall_lab/frontends.py`](../src/mcp_toolcall_lab/frontends.py).
+[`src/makimono/frontends.py`](../src/makimono/frontends.py).
 
 `TOOL_SERVER_CONNECTIONS` (type `mcp`, not OpenAPI) plus
 `DEFAULT_MODEL_METADATA.toolIds=["server:mcp:lab"]` pre-selects the mock
@@ -94,10 +94,10 @@ also prints the same events on stderr so they show up in the compose
 capture. Pages still does not host this stack.
 
 ```bash
-python -m mcp_toolcall_lab.docker_logs capture \
+python -m makimono.docker_logs capture \
   -f docker/openwebui-smoke/docker-compose.yml \
   -o test-results/docker-logs
-python -m mcp_toolcall_lab.docker_logs timeline \
+python -m makimono.docker_logs timeline \
   --dir test-results -o test-results/timeline.jsonl
 ```
 
@@ -106,7 +106,7 @@ mkdir -p test-results
 docker compose -f docker/openwebui-smoke/docker-compose.yml up --build -d
 # wait for http://127.0.0.1:3000/health
 OPEN_WEBUI_BASE_URL=http://127.0.0.1:3000 \
-  MCP_TOOLCALL_LOG=$PWD/test-results/mcp-toolcalls.jsonl \
+  MAKIMONO_LOG=$PWD/test-results/mcp-toolcalls.jsonl \
   OPENAI_MOCK_LOG=$PWD/test-results/openai-mock.jsonl \
   uv run pytest tests/real_chat_ui/test_openwebui_docker.py -v
 ```

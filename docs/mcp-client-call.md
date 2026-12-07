@@ -4,7 +4,7 @@
 
 This slice connects the thin MCP adapter to the lab's existing JSONL call trace.
 
-`McpClient.call()` still delegates the actual operation to the MCP session. It does not implement repository search or other business logic. When `MCP_TOOLCALL_LOG` is set, the wrapper records the same `tools/call` event shape used elsewhere in the lab, including arguments, outcome, duration, optional caller `_meta`, and optional debug correlation.
+`McpClient.call()` still delegates the actual operation to the MCP session. It does not implement repository search or other business logic. When `MAKIMONO_LOG` is set, the wrapper records the same `tools/call` event shape used elsewhere in the lab, including arguments, outcome, duration, optional caller `_meta`, and optional debug correlation.
 
 Both success and transport/tool exceptions are recorded. Exceptions are re-raised after the error trace is written.
 

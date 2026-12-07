@@ -4,8 +4,8 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from mcp_toolcall_lab.catalog import AVAILABLE_TOOLS, TOOL_DESCRIPTIONS
-from mcp_toolcall_lab.server import create_mcp
+from makimono.catalog import AVAILABLE_TOOLS, TOOL_DESCRIPTIONS
+from makimono.server import create_mcp
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -133,7 +133,7 @@ async def test_package_advertises_the_expected_tool_specs():
 
 def test_retired_ascii_html_document_adapter_is_absent_in_all_surfaces():
     """Keep the canonical Markdown adapter as the package's document provider."""
-    from mcp_toolcall_lab import markdown_lib
+    from makimono import markdown_lib
 
     for name in ("to_web_ui_v1_html", "load_ascii_artist", "ascii_artist_py_path"):
         assert not hasattr(markdown_lib, name)

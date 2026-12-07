@@ -16,8 +16,8 @@ import pytest
 import yaml
 
 ROOT = Path(__file__).resolve().parents[1]
-from mcp_toolcall_lab import budget_compression as bc
-from mcp_toolcall_lab.aoi_gguf_benchmark import ATTACKS, BenchmarkError, EXPECTED_CODES, REFUSED, _as_digit, catalog, run, scenario
+from makimono import budget_compression as bc
+from makimono.aoi_gguf_benchmark import ATTACKS, BenchmarkError, EXPECTED_CODES, REFUSED, _as_digit, catalog, run, scenario
 
 
 # ═══ · budget completion ═════════════════════════════════════════════════════════════════════════════════

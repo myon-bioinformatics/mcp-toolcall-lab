@@ -28,7 +28,7 @@ server. The LibreChat and Open WebUI Docker stacks use the same
 [Dockerfile](../docker/Dockerfile.mcp).
 
 ```bash
-uv run --locked python -m mcp_toolcall_lab
+uv run --locked python -m makimono
 ```
 
 ## Minimal `librechat.yaml` fragment
@@ -80,9 +80,9 @@ Auth: none unless you add a token yourself (then mirror it in `headers:`).
 ## Docker + Playwright smoke (chat input → Send → MCP)
 
 `docker/librechat-smoke/` runs **real LibreChat** (published image) on the same
-compose network (`mcp-toolcall-lab`) as:
+compose network (`makimono`) as:
 
-1. `mcp-mock` — this repo's Streamable HTTP MCP server (`python -m mcp_toolcall_lab`)
+1. `mcp-mock` — this repo's Streamable HTTP MCP server (`python -m makimono`)
 2. `openai-mock` — `demos/openai_toolcall_mock.py`, a stdlib OpenAI-compatible
    server that emits `tool_calls` for Exampleville / municipalities (LibreChat
    prefixes MCP tools as `find_municipalities_mcp_<server>`)
@@ -93,17 +93,17 @@ mocks plus `host.docker.internal`. Playwright on the host still types into
 `[data-testid=text-input]` and clicks `[data-testid=send-button]`. That UI
 contract is a hard assertion. Selectors, OWUI twins (`#chat-input` /
 `#send-message-button`), and MCP tool-key rules live in
-[`src/mcp_toolcall_lab/frontends.py`](../src/mcp_toolcall_lab/frontends.py)
-and are driven by `python -m mcp_toolcall_lab.chat_ui`.
+[`src/makimono/frontends.py`](../src/makimono/frontends.py)
+and are driven by `python -m makimono.chat_ui`.
 
 Whether MCP actually ran is classified afterwards
-(`src/mcp_toolcall_lab/antipatterns.py` + `fixtures/antipatterns/catalog.yaml`):
+(`src/makimono/antipatterns.py` + `fixtures/antipatterns/catalog.yaml`):
 
 | Verdict | Meaning |
 | --- | --- |
 | PASS | Send reached MCP and the chat showed Exampleville |
 | ANTIPATTERN / `MCP_PICKER_OFF` | `/v1/chat/completions` had no `tools` |
-| ANTIPATTERN / `MCP_NOT_CALLED` | Send worked; `MCP_TOOLCALL_LOG` is empty |
+| ANTIPATTERN / `MCP_NOT_CALLED` | Send worked; `MAKIMONO_LOG` is empty |
 | ANTIPATTERN / `UI_NO_RESULT` | MCP succeeded; the transcript did not |
 
 Hits are appended to `test-results/antipatterns.jsonl` (CI artifact). The catalog
@@ -123,7 +123,7 @@ mkdir -p test-results
 docker compose -f docker/librechat-smoke/docker-compose.yml up --build -d
 # wait for http://127.0.0.1:3080
 LIBRECHAT_BASE_URL=http://127.0.0.1:3080 \
-  MCP_TOOLCALL_LOG=$PWD/test-results/mcp-toolcalls.jsonl \
+  MAKIMONO_LOG=$PWD/test-results/mcp-toolcalls.jsonl \
   OPENAI_MOCK_LOG=$PWD/test-results/openai-mock.jsonl \
   uv run pytest tests/real_chat_ui/test_librechat_docker.py -v
 ```

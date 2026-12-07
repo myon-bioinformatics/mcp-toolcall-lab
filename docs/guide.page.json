@@ -1,6 +1,6 @@
 {
  "schema": "pswb-page/1",
- "title": "🧪 mcp-toolcall-lab 利用ガイド",
+ "title": "🧪 MAKIMONO 利用ガイド",
  "theme": "auto",
  "description": "Open WebUI・LibreChat が共通で使うMCPサーバーと検証ラボの利用ガイド。",
  "icon": "./icon.png",
@@ -32,7 +32,7 @@
         },
         {
          "type": "output",
-         "text": "git clone https://github.com/myon-bioinformatics/mcp-toolcall-lab.git\ncd mcp-toolcall-lab"
+         "text": "git clone https://github.com/myon-bioinformatics/MAKIMONO.git\ncd makimono"
         }
        ]
       },
@@ -47,7 +47,7 @@
          "blocks": [
           {
            "type": "output",
-           "text": "$ uv run --locked python -m mcp_toolcall_lab\n# 🔌 http://127.0.0.1:8000/mcp（Streamable HTTP）"
+           "text": "$ uv run --locked python -m makimono\n# 🔌 http://127.0.0.1:8000/mcp（Streamable HTTP）"
           }
          ]
         },
@@ -58,7 +58,7 @@
          "blocks": [
           {
            "type": "output",
-           "text": "$ MCP_HOST=0.0.0.0 uv run --locked python -m mcp_toolcall_lab"
+           "text": "$ MCP_HOST=0.0.0.0 uv run --locked python -m makimono"
           }
          ]
         }
@@ -85,7 +85,7 @@
           },
           {
            "label": "🧪 stub-pages の Actions",
-           "href": "https://github.com/myon-bioinformatics/mcp-toolcall-lab/actions/workflows/stub-pages.yml"
+           "href": "https://github.com/myon-bioinformatics/MAKIMONO/actions/workflows/stub-pages.yml"
           }
          ]
         }
@@ -104,12 +104,12 @@
          "label": "⚡ そのまま",
          "intro": "📋 コピーして手元で試し、結果を記録できます。🤖 の手順は、Pages の公開で実際に動かした結果も載ります。",
          "runbook": {
-          "key": "mcp-toolcall-lab/verify",
+          "key": "makimono/verify",
           "steps": [
            {
             "id": "budget",
             "title": "🧮 予算つき圧縮の比較",
-            "command": "PYTHONPATH=src python3 -S -m mcp_toolcall_lab.budget_compression --help",
+            "command": "PYTHONPATH=src python3 -S -m makimono.budget_compression --help",
             "run": true
            }
           ]
@@ -140,11 +140,11 @@
      "items": [
       {
        "label": "📦 リポジトリ",
-       "href": "https://github.com/myon-bioinformatics/mcp-toolcall-lab"
+       "href": "https://github.com/myon-bioinformatics/MAKIMONO"
       },
       {
        "label": "📄 ツールカタログ",
-       "href": "https://github.com/myon-bioinformatics/mcp-toolcall-lab/blob/main/src/mcp_toolcall_lab/catalog.py"
+       "href": "https://github.com/myon-bioinformatics/MAKIMONO/blob/main/src/makimono/catalog.py"
       },
       {
        "label": "🧭 ポートフォリオ",

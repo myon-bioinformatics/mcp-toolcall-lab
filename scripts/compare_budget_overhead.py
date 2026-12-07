@@ -1,7 +1,7 @@
 """Paired 800/512 comparison; explicit running llama-server, no downloads."""
 import argparse, hashlib, importlib.util, json, subprocess, tempfile
 from pathlib import Path
-from mcp_toolcall_lab import budget_compression as new
+from makimono import budget_compression as new
 
 
 def evaluate_with_completion(mod, case, *, count, post, base):
@@ -48,10 +48,10 @@ def main(argv=None):
     p.add_argument('--baseline', required=True, help='immutable git commit')
     p.add_argument('--output', type=Path, required=True)
     args = p.parse_args(argv)
-    code = subprocess.check_output(['git', 'show', args.baseline + ':src/mcp_toolcall_lab/budget_compression.py'])
+    code = subprocess.check_output(['git', 'show', args.baseline + ':src/makimono/budget_compression.py'])
     with tempfile.TemporaryDirectory() as tmp:
         path = Path(tmp) / 'old.py'; path.write_bytes(code)
-        spec = importlib.util.spec_from_file_location('mcp_toolcall_lab._baseline', path)
+        spec = importlib.util.spec_from_file_location('makimono._baseline', path)
         old = importlib.util.module_from_spec(spec); spec.loader.exec_module(old)
     raw = Path('fixtures/budget_compression/cases.json').read_bytes()
     cases = json.loads(raw)

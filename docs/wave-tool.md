@@ -1,6 +1,6 @@
 # Reusable wave-control tool
 
-`src/mcp_toolcall_lab/wave_lab.py` is an assembled tool that previously lived only
+`src/makimono/wave_lab.py` is an assembled tool that previously lived only
 in the Portfolio's `scripts/wave_lab.py`. It accepts a wave definition, lets a
 caller change three controls, and returns the existing PySaiyanWeBoo `pylab`
 response. Its input schema and behavior are unchanged by the move.
@@ -22,7 +22,7 @@ does. SSIS uses its current `ssislib` package name.
 
 ## Calling and delivery
 
-Use `mcp_toolcall_lab.wave_lab` when those provider modules are importable. A
+Use `makimono.wave_lab` when those provider modules are importable. A
 browser source bundle can carry the exact file as `wave_lab.py`, together with
 `ssislib/__init__.py`, `ssislib/wave.py`, `ssislib/result_summary.py`, and
 `dragowing.py`. Preserve the source bytes and record each provider revision in
@@ -30,7 +30,7 @@ the consuming application's existing dependency manifest. The tool does not
 introduce a second dependency manifest or fetch mechanism.
 
 ```python
-from mcp_toolcall_lab import wave_lab
+from makimono import wave_lab
 
 wave_lab.load('{"schema":"wave-lab/1","frequency_hz":2,"amplitude":0.9,"phase_deg":0}')
 wave_lab.retune(2, 90)

@@ -4,7 +4,7 @@ This document is the human-readable anti-pattern catalog for the lab.
 
 The machine-readable/runtime sources remain:
 
-- `src/mcp_toolcall_lab/antipatterns.py` — classifier constants and runtime classification.
+- `src/makimono/antipatterns.py` — classifier constants and runtime classification.
 - `fixtures/antipatterns/catalog.yaml` — stable runtime IDs and short operational notes.
 - `test-results/antipatterns.jsonl` — append-only observations produced by smoke runs.
 
@@ -62,7 +62,7 @@ These are broader rules that may not map one-to-one to a runtime classifier ID.
 
 ## Cross-repository CI incident: foreign braces inside a host f-string
 
-This was observed while rolling the shared repository-diagnostics Pages builder from Ironmate / mcp-toolcall-lab into `markdown` and `ascii_artist`. The first horizontal rollout used a Python triple-quoted f-string containing a full JavaScript block. JavaScript function/object braces were parsed as Python f-string expressions, producing a `SyntaxError` during test collection in both repositories before the HTML builder could run.
+This was observed while rolling the shared repository-diagnostics Pages builder from Ironmate / MAKIMONO into `markdown` and `ascii_artist`. The first horizontal rollout used a Python triple-quoted f-string containing a full JavaScript block. JavaScript function/object braces were parsed as Python f-string expressions, producing a `SyntaxError` during test collection in both repositories before the HTML builder could run.
 
 The fix was intentionally boring: make the embedded HTML/JavaScript a normal triple-quoted string and replace only explicit sentinels such as `__REPO__` and `__BASE__` afterward. The lesson is broader than JavaScript: when one language embeds another brace-heavy language, avoid making the entire foreign program a host-language interpolated string just to inject a few values. Keep the interpolation surface narrow and add a compile/import test for generator scripts.
 

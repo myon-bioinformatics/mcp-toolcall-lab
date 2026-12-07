@@ -13,7 +13,7 @@ from pathlib import Path
 import pytest
 
 
-from mcp_toolcall_lab.vendor_support import load_cli_args
+from makimono.vendor_support import load_cli_args
 
 
 _cli_args = load_cli_args()
@@ -21,15 +21,15 @@ Command = _cli_args.Command
 run_command = _cli_args.run_command
 
 ROOT = Path(__file__).resolve().parents[1]
-from mcp_toolcall_lab import jev_shim, prompt_experiment
-from mcp_toolcall_lab.adapters.engine_adapter import (
+from makimono import jev_shim, prompt_experiment
+from makimono.adapters.engine_adapter import (
     DistilledAdapter, EngineSpec, distill_engine_adapter, execute_via_adapter, export_adapter_cache, extract_engine_spec, load_adapter_cache,
 )
-from mcp_toolcall_lab.fixture_selection import fixture_paths
+from makimono.fixture_selection import fixture_paths
 
 
 # ═══ · engine adapter ════════════════════════════════════════════════════════════════════════════════════
-# Tests for Upstream Distillation Engine Adapter (src/mcp_toolcall_lab/adapters/engine_adapter.py).
+# Tests for Upstream Distillation Engine Adapter (src/makimono/adapters/engine_adapter.py).
 
 def test_extract_engine_spec_huggingface_valid() -> None:
     spec = extract_engine_spec(
@@ -314,7 +314,7 @@ def test_malformed_cache_rejected_even_with_valid_digest(tmp_path, adapter, fiel
 def test_direct_python_path_works_without_site_packages():
     env = dict(os.environ, PYTHONPATH=str(Path(__file__).resolve().parents[1] / "src"))
     code = """
-from mcp_toolcall_lab.adapters.engine_adapter import extract_engine_spec, distill_engine_adapter, execute_via_adapter
+from makimono.adapters.engine_adapter import extract_engine_spec, distill_engine_adapter, execute_via_adapter
 adapter = distill_engine_adapter(extract_engine_spec(engine_name='offline', repo_or_image='local'), {'a': 7})
 assert execute_via_adapter(adapter, {'query': 'a'})['evaluation'] == 7
 assert execute_via_adapter(adapter, {'query': 'b'})['status'] == 'cache_miss'
@@ -503,7 +503,7 @@ def test_replay_selection_preserves_existing_case_results_and_errors(tmp_path, c
 def test_standalone_list_without_site_packages(tmp_path, module):
     (tmp_path / 'sample.json').write_text('not JSON')
     env = dict(os.environ, PYTHONPATH=str(Path(__file__).resolve().parents[1] / 'src'))
-    result = run_command(Command([sys.executable, '-S', '-m', 'mcp_toolcall_lab.' + module, 'replay',
+    result = run_command(Command([sys.executable, '-S', '-m', 'makimono.' + module, 'replay',
                              '--fixtures', str(tmp_path), '--case', 'sample', '--list']),
                             env=env)
     assert result.returncode == 0, result.stderr

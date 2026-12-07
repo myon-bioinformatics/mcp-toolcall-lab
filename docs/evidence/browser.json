@@ -114,7 +114,7 @@
     },
     {
       "label": "⚙️ portable execution",
-      "url": "/mcp-toolcall-lab/execution/index.html",
+      "url": "/MAKIMONO/execution/index.html",
       "viewport": "1280x800",
       "steps": [
         "fill #source-text",
@@ -130,7 +130,7 @@
     },
     {
       "label": "📱 portable execution",
-      "url": "/mcp-toolcall-lab/execution/index.html",
+      "url": "/MAKIMONO/execution/index.html",
       "viewport": "392x848",
       "steps": [
         "click #advanced > summary",
@@ -171,7 +171,7 @@
     },
     {
       "label": "⚙️ portable execution",
-      "url": "/mcp-toolcall-lab/execution/index.html",
+      "url": "/MAKIMONO/execution/index.html",
       "viewport": "1280x800",
       "steps": [
         {
@@ -193,7 +193,7 @@
     },
     {
       "label": "📱 portable execution",
-      "url": "/mcp-toolcall-lab/execution/index.html",
+      "url": "/MAKIMONO/execution/index.html",
       "viewport": "392x848",
       "steps": [
         {

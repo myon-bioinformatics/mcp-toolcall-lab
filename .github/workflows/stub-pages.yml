@@ -17,23 +17,23 @@ on:
       - "docker/librechat-smoke/Dockerfile.openai"
       - "vendor/markdown.py"
       - "vendor.lock.json"
-      - "src/mcp_toolcall_lab/stub_front.py"
-      - "src/mcp_toolcall_lab/pixiv_dictionary_tool.py"
-      - "src/mcp_toolcall_lab/static/pages_pixiv.js"
+      - "src/makimono/stub_front.py"
+      - "src/makimono/pixiv_dictionary_tool.py"
+      - "src/makimono/static/pages_pixiv.js"
       - "fixtures/pokeapi/pokeapi.spec.json"
-      - "src/mcp_toolcall_lab/adapters/pokeapi.py"
+      - "src/makimono/adapters/pokeapi.py"
       - "fixtures/pokeapi/ditto.json"
-      - "src/mcp_toolcall_lab/markdown_lib.py"
-      - "src/mcp_toolcall_lab/vendor_support.py"
-      - "src/mcp_toolcall_lab/github_public_resolver.py"
+      - "src/makimono/markdown_lib.py"
+      - "src/makimono/vendor_support.py"
+      - "src/makimono/github_public_resolver.py"
       - "vendor/cli_args.py"
-      - "src/mcp_toolcall_lab/mcp_toolcall_lab_repository_diagnostics.py"
+      - "src/makimono/makimono_repository_diagnostics.py"
       - "vendor/gh_identity.py"
       - "scripts/stub_pages_smoke.py"
       - "scripts/write_portfolio_redirect.py"
       - "tests/test_stub_pages.py"
       - "scripts/fetch_tiny_cpu_gguf.py"
-      - "src/mcp_toolcall_lab/antipatterns.py"
+      - "src/makimono/antipatterns.py"
       - "fixtures/antipatterns/catalog.yaml"
       - ".github/workflows/stub-pages.yml"
   pull_request:
@@ -47,23 +47,23 @@ on:
       - "docker/librechat-smoke/Dockerfile.openai"
       - "vendor/markdown.py"
       - "vendor.lock.json"
-      - "src/mcp_toolcall_lab/stub_front.py"
-      - "src/mcp_toolcall_lab/pixiv_dictionary_tool.py"
-      - "src/mcp_toolcall_lab/static/pages_pixiv.js"
+      - "src/makimono/stub_front.py"
+      - "src/makimono/pixiv_dictionary_tool.py"
+      - "src/makimono/static/pages_pixiv.js"
       - "fixtures/pokeapi/pokeapi.spec.json"
-      - "src/mcp_toolcall_lab/adapters/pokeapi.py"
+      - "src/makimono/adapters/pokeapi.py"
       - "fixtures/pokeapi/ditto.json"
-      - "src/mcp_toolcall_lab/markdown_lib.py"
-      - "src/mcp_toolcall_lab/vendor_support.py"
-      - "src/mcp_toolcall_lab/github_public_resolver.py"
+      - "src/makimono/markdown_lib.py"
+      - "src/makimono/vendor_support.py"
+      - "src/makimono/github_public_resolver.py"
       - "vendor/cli_args.py"
-      - "src/mcp_toolcall_lab/mcp_toolcall_lab_repository_diagnostics.py"
+      - "src/makimono/makimono_repository_diagnostics.py"
       - "vendor/gh_identity.py"
       - "scripts/stub_pages_smoke.py"
       - "scripts/write_portfolio_redirect.py"
       - "tests/test_stub_pages.py"
       - "scripts/fetch_tiny_cpu_gguf.py"
-      - "src/mcp_toolcall_lab/antipatterns.py"
+      - "src/makimono/antipatterns.py"
       - "fixtures/antipatterns/catalog.yaml"
       - ".github/workflows/stub-pages.yml"
 
@@ -118,7 +118,7 @@ jobs:
           STUB_CHAT_MESSAGE: Find municipalities named Exampleville
           STUB_LAST_RUN: ${{ github.workspace }}/test-results/last-run.json
           ANTIPATTERN_LOG: ${{ github.workspace }}/test-results/antipatterns.jsonl
-          MCP_TOOLCALL_LOG: ${{ github.workspace }}/test-results/mcp-toolcalls.jsonl
+          MAKIMONO_LOG: ${{ github.workspace }}/test-results/mcp-toolcalls.jsonl
         run: uv run --no-sync python scripts/stub_pages_smoke.py
 
       - name: Capture Docker logs (time, level, content)
@@ -128,7 +128,7 @@ jobs:
       - name: Build static Pages tree
         env:
           STUB_LAST_RUN: ${{ github.workspace }}/test-results/last-run.json
-          MCP_TOOLCALL_LAB_PAGES_MCP_URL: ${{ vars.MCP_TOOLCALL_LAB_PAGES_MCP_URL }}
+          MAKIMONO_PAGES_MCP_URL: ${{ vars.MAKIMONO_PAGES_MCP_URL }}
         run: python -S scripts/ci_checks.py stub-build-pages
 
       - name: Capture Pages screenshots with Playwright CLI

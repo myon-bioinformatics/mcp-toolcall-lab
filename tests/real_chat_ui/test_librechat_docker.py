@@ -1,7 +1,7 @@
 """Real LibreChat in Docker: type, click Send, then record whether MCP returned.
 
-Selectors and login live in ``mcp_toolcall_lab.frontends`` /
-``mcp_toolcall_lab.chat_ui`` so Playwright, CLI one-liners, and this test
+Selectors and login live in ``makimono.frontends`` /
+``makimono.chat_ui`` so Playwright, CLI one-liners, and this test
 share one definition.
 """
 
@@ -12,24 +12,24 @@ from pathlib import Path
 
 import pytest
 
-from mcp_toolcall_lab.antipatterns import VERDICT_PASS, write_observation
-from mcp_toolcall_lab.chat_ui import (
+from makimono.antipatterns import VERDICT_PASS, write_observation
+from makimono.chat_ui import (
     classify_send_result,
     enable_mcp_picker,
     login,
     type_and_send,
     wait_for_assistant,
 )
-from mcp_toolcall_lab.frontends import LIBRECHAT
-from mcp_toolcall_lab.trace_probe import snapshot_trace
+from makimono.frontends import LIBRECHAT
+from makimono.trace_probe import snapshot_trace
 
 pytest.importorskip("playwright.sync_api")
 from playwright.sync_api import sync_playwright  # noqa: E402
 
-from mcp_toolcall_lab.chat_ui import _register  # noqa: E402
+from makimono.chat_ui import _register  # noqa: E402
 
 LIBRECHAT_BASE_URL = os.environ.get("LIBRECHAT_BASE_URL", "").rstrip("/")
-MCP_LOG = Path(os.environ.get("MCP_TOOLCALL_LOG", "test-results/mcp-toolcalls.jsonl"))
+MCP_LOG = Path(os.environ.get("MAKIMONO_LOG", "test-results/mcp-toolcalls.jsonl"))
 OPENAI_LOG = Path(os.environ.get("OPENAI_MOCK_LOG", "test-results/openai-mock.jsonl"))
 OBSERVED = Path(os.environ.get("ANTIPATTERN_LOG", "test-results/antipatterns.jsonl"))
 CHAT_MESSAGE = os.environ.get("LIBRECHAT_CHAT_MESSAGE", LIBRECHAT.sample_prompt)
