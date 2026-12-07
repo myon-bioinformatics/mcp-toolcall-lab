@@ -5,7 +5,7 @@ not a second Python implementation or a hosted backend. The portfolio publishes 
 https://myon-bioinformatics.github.io/tools/#mcp-execution (the standalone export serves the execution page at `execution/`). GitHub Pages serves static files only:
 https://docs.github.com/en/pages/getting-started-with-github-pages/what-is-github-pages
 
-## One request, two explicit capabilities
+## One request, explicit capabilities
 
 `lab-execution/1` accepts exactly `schema`, `operation`, and `input`:
 
@@ -23,12 +23,14 @@ https://docs.github.com/en/pages/getting-started-with-github-pages/what-is-githu
   adapter path is a trusted CLI option, never a request-selected module/path.
   Existing contract 2.0 receipts and whole-cache verification are retained.
   There is no implicit stored-default approximation.
+- `source_selection`: browser, Node and the Python bridge use the same
+  JavaScript source selection and static summary verification described below.
 - The browser cannot invoke Python. It fetches a receipt only for an exact
   request built into the artifact, labels it `delivery_mode=build_artifact`,
   and returns `cache_miss` for any other valid input. No invented evaluation,
   confidence, fallback answer, or successful execution for an unseen request.
 
-Both operations return `model_inference_performed=false`. Top-level confidence
+The operations return `model_inference_performed=false`. Top-level confidence
 is `null`: this tool has no ground-truth calibration. Jev probability fields
 already present in logs are extracted separately with their line and original
 `prob_source`; they are unverified recorded claims, not confidence in the
@@ -48,8 +50,12 @@ PYTHONPATH=src python -S -m makimono.portable_execution --adapter adapter.json <
 node src/makimono/static/portable_cli.mjs --adapter adapter.json < adapter-request.json
 ```
 
-`NODE` and `PYTHON` select locally trusted executable names/paths for the bridges;
-requests cannot change them. Cross-runtime leaf calls use `--native-only` so they
+The Python bridge uses the locked `cli_args.node_command()` and
+`run_command_bytes()` APIs for runtime selection and bounded process execution.
+`CLI_ARGS_NODE` explicitly selects a trusted Node executable; without it, the
+canonical resolver tries `NODE` and then `node` on PATH. The Node→Python bridge
+uses `PYTHON`. Requests cannot change executable selection.
+Cross-runtime leaf calls use `--native-only` so they
 cannot recurse. The direct module APIs are `execute(request, adapter_path=...)`
 and `execute(request, {adapter})`; the browser core exports `executeTrace` and
 `fetchBuildReceipt`. MCP-assisted callers can prepare/validate the same envelope
@@ -59,7 +65,7 @@ that an MCP transport was used.
 Reuse audit: the existing engine adapter and shared JSONL writer remain owners
 of their contracts. Aoi's `fetch_module.py` downloads/verifies pure Python
 wheels; it is not an executor and is unnecessary for this stdlib-only path.
-Existing source dispatch already has `source_access.Registry`; this two-operation
+Existing source dispatch already has `source_access.Registry`; this fixed-operation
 host introduces no competing registry, arbitrary import, package resolver,
 model downloader, bundler, or remote execution framework. The bridge follows the
 fixed-command JSON pattern of existing Ironmate wrappers. Browser/Node share
@@ -71,9 +77,12 @@ one source file, so there is no mirrored log-analysis algorithm to drift.
   lines; selectors at most 4096 UTF-8 bytes. Invalid Unicode is rejected.
 - Any malformed/non-object JSONL row rejects the entire analysis. No partial
   success is silently returned. Unknown outcomes are counted as unknown.
-- Bridge deadline: 15 seconds. Node limits Python stdout/stderr to 4 MiB.
-  The Python bridge runs only the fixed, input-bounded analyzer and rejects
-  receipts over 4 MiB; these are not OS-level isolation/resource guarantees.
+- Bridge deadline: 15 seconds. The Python bridge uses one shared 4-MiB cap
+  across Node stdout and stderr, with the same canonical process runner used
+  elsewhere in MAKIMONO. It parses exact response bytes; malformed UTF-8,
+  incomplete execution and nonzero exit cannot become successful receipts.
+  Node also limits Python stdout/stderr to 4 MiB. These are not OS-level
+  isolation/resource guarantees.
 - Log SHA-256, request SHA-256, input bytes and line annotations identify the
   supplied evidence. They do not authenticate the producer or verify log truth.
 - When `MAKIMONO_LOG` is set, the Python CLI appends `portable/execution`
@@ -108,10 +117,10 @@ to prevent stale receipts from leaking across builds. Generated receipts are
 snapshots, not latest-live values. Runtime source and
 existing vendored dependency licenses and lock are shipped alongside the UI.
 
-No workflow publishes Pages: the manual-only `pages.yml` was removed on 2026-11-13
-(the site already published stays as it is; `scripts/build_portable_pages.py` still
-builds it locally). `stub-pages.yml` continues its separate Docker/MCP smoke/report
-artifact job and publishes nothing. No Pages settings or credentials change.
+The existing `pages.yml` builds and verifies the portable export and publishes
+the usage guide through the parent's reusable Pages workflow. The portfolio
+publishes the execution tool from its own build. `stub-pages.yml` retains the
+separate Docker/MCP smoke and observation artifacts.
 
 Validation: `PYTHONPATH=src python -m unittest discover -s tests -p 'test_portable_execution.py'`.
 Docker export itself is a separate required CI job; source-level generation is

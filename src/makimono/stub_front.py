@@ -39,13 +39,12 @@ from makimono.markdown_lib import (
     slugify,
 )
 from makimono.mcp_http import McpStdlibSession
+from makimono.mock import common
 from makimono.pixiv_dictionary_tool import PixivDictionaryFetchError
 from makimono.record import (
     OUTCOME_EMPTY,
     OUTCOME_ERROR,
     OUTCOME_SUCCESS,
-    new_call_id,
-    new_chat_id,
     record_call,
 )
 from makimono.wikipedia_tool import (
@@ -238,8 +237,8 @@ def reply(
     mcp_url: str | None = None,
     corpus: Path | None = None,
 ) -> Turn:
-    chat_id = chat_id or new_chat_id()
-    call_id = new_call_id()
+    chat_id = chat_id or common.new_chat_id()
+    call_id = common.new_call_id()
     sections = sections if sections is not None else load_corpus(corpus)
     classified = classify_prompt(prompt, sections)
     if classified["kind"] == "heading":
@@ -866,8 +865,6 @@ def write_pages(
     endpoint is configured (`initialize` → tools/call). Local Docker
     ``GET /wiki`` is unchanged.
     """
-    from makimono.mock.common import read_jsonl
-
     # Snapshot revision before mkdir/write so first generation does not create
     # untracked files first. Ignore ``_site/`` and this out_dir so a leftover
     # or regenerated tree cannot mark a clean source checkout dirty.
@@ -880,7 +877,7 @@ def write_pages(
         leftover = out_dir / name
         if leftover.exists():
             leftover.unlink()
-    summary = pages_summary(_load_json_object(last_run), read_jsonl(observations) if observations else [])
+    summary = pages_summary(_load_json_object(last_run), common.read_jsonl(observations) if observations else [])
     summary_text = json.dumps(summary, indent=2, ensure_ascii=False)
     home_inner = md.markdown_to_html(_pages_home_markdown(md, summary_text))
     wiki_inner = md.markdown_to_html(_pages_wiki_markdown(md))
@@ -1294,7 +1291,7 @@ def make_handler(state: StubState) -> type[BaseHTTPRequestHandler]:
                 self._send(200, page.encode("utf-8"), "text/html; charset=utf-8")
                 return
             if path in {"/", "/login", "/c", "/c/new"}:
-                chat_id = new_chat_id()
+                chat_id = common.new_chat_id()
                 self.send_response(302)
                 self.send_header("Location", f"/c/{chat_id}")
                 self.end_headers()
@@ -1319,11 +1316,11 @@ def make_handler(state: StubState) -> type[BaseHTTPRequestHandler]:
                     self._send(400, b'{"error":"invalid json"}\n', "application/json")
                     return
                 prompt = str(payload.get("prompt") or payload.get("heading") or "")
-                chat_id = str(payload.get("chat_id") or self._chat_id_from_path() or new_chat_id())
+                chat_id = str(payload.get("chat_id") or self._chat_id_from_path() or common.new_chat_id())
             else:
                 form = parse_qs(raw.decode("utf-8"))
                 prompt = (form.get("prompt") or [""])[0] or (form.get("heading") or [""])[0]
-                chat_id = self._chat_id_from_path() or new_chat_id()
+                chat_id = self._chat_id_from_path() or common.new_chat_id()
             turn = reply(prompt, chat_id=chat_id, sections=state.sections, mcp_url=state.mcp_url)
             state.chats.setdefault(chat_id, []).append(turn)
             if path.startswith("/api/"):

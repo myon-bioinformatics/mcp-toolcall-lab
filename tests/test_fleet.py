@@ -83,11 +83,6 @@ def test_vendor_lock_lists_expected_sources():
         ("myon-bioinformatics/myon-bioinformatics", "LICENSE", "vendor/myon-bioinformatics-LICENSE"),
         ("myon-bioinformatics/gh_identity", "gh_identity.py", "vendor/gh_identity.py"),
         ("myon-bioinformatics/gh_identity", "LICENSE", "vendor/gh_identity-LICENSE"),
-        (
-            "myon-bioinformatics/myon-bioinformatics",
-            "njs_launch.py",
-            "vendor/njs_launch.py",
-        ),
         (fleet.PARENT, "fleet_check.py", "vendor/fleet_check.py"),
         ("myon-bioinformatics/cli_args", "cli_args.py", "vendor/cli_args.py"),
         ("myon-bioinformatics/cli_args", "LICENSE", "vendor/cli_args-LICENSE"),
