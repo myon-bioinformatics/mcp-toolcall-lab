@@ -8,6 +8,46 @@ The exact ExcelJS npm release is the one in
 [Ironmate's existing lock](https://github.com/myon-bioinformatics/Ironmate/blob/83e3466785ea9408de9ffa755b8183341b092abc/package-lock.json).
 Ironmate's native OOXML implementation and Node ExcelJS oracle remain there.
 
+## Pyodide room composition
+
+`makimono.pyodide.python_room_source()` is the canonical source of the browser
+Python room. It owns Pyodide loading, source installation, module import,
+keyword calls, shared boot, explicit recovery and Worker/Blob cleanup. PSWB
+owns generic `startTask`/`workerClient` transport and the lab/chat DOM. The
+room uses the caller's `workerClient` binding, without importing a UI package
+or keeping a second implementation of the transport.
+
+```python
+from makimono.browser_entry import entry_module
+from makimono.pyodide import python_room_source
+
+source = entry_module(
+    {"./vendor/pswb/js/async-task.js": ("workerClient",)},
+    python_room_source(),
+)
+```
+
+This generates a module exporting `PYTHON_ROOM` and `pythonRoom`. Generation
+uses only Python's standard library. Importing the generated module starts no
+engine: `room.boot()` starts one module Worker; `room.call()` requires a
+successful boot. A lost Worker rejects pending work and notifies `onLost` once.
+The next explicit boot creates a fresh room; commands are never replayed.
+`room.close()` releases the Worker without reporting a spontaneous loss.
+
+PSWB calls the canonical source when composing a `pylab` or Python-backed chat.
+Its `pswlib.browser.python_room_source(module_base=...)` combines this body
+with an imported shared transport, or inlines that transport when `module_base`
+is absent. The host owns runtime/source URLs and serving the matching assets.
+Ordinary HTML generation and `write_js()` do not load this optional assembly.
+The old Python exports from PSWB's `async-task.js` are removed; that asset
+contains only generic browser task/Worker transport.
+
+The provider was moved from PSWB revision
+`add9ef878099ac3c52e73af545294e6bd45937c3`. PSWB distributes a byte-identical,
+SHA-locked copy and its license rather than maintaining a second runtime.
+Lifecycle regressions live in `tests/test_pyodide.py`; UI integration and
+browser/BFCache coverage remain with PSWB and the consuming Portfolio.
+
 ## Python entry point
 
 The same stdlib-only Python helper works for a native browser ESM or the
