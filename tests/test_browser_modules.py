@@ -14,14 +14,14 @@ RECORDINGS = [folder for _, folder, _ in runpy.run_path(str(BUILDER / "build.py"
 
 
 @pytest.mark.parametrize("name", ["exceljs", "plotly", "3dmol", "fflate", "temml", "flechette", "numpy-ts",
-                                  "transformers", *RECORDINGS])
+                                  "transformers", "onnxruntime-web", "duckdb", "duckdb-eh", *RECORDINGS])
 def test_adopted_receipt_contract(name, tmp_path):
     module = runpy.run_path(str(BUILDER / "build.py"))
     provider = module["ADOPTED"][name]
     select = module["adopted_sources"]
     rows = [
-        {"name": key, **provider["origin"], "path": path, "destination": destination}
-        for key, (path, destination) in provider["files"].items()
+        {"name": key, **module["file_origin"](provider, key), "path": path, "destination": destination}
+        for key, (path, destination) in provider["files"].items()   # a file may name its own origin (a license)
     ]
     assert set(select(name, {"schema": "js-adopt/1", "files": rows})) == set(provider["files"])
     for bad in (rows[:1], rows + rows[:1], [{**rows[0], "destination": "wrong.js"}, rows[1]],
@@ -47,6 +47,9 @@ def test_adopted_receipt_contract(name, tmp_path):
     ("flechette", "add-npm", "BSD-3-Clause"),
     ("numpy-ts", "add-npm", "MIT"),
     ("transformers", "add-npm", "Apache-2.0"),
+    ("onnxruntime-web", "add-npm", "MIT"),
+    ("duckdb", "add-npm", "MIT"),
+    ("duckdb-eh", "add-npm", "MIT"),
     *((folder, "add", "CC-BY-3.0") for folder in RECORDINGS),
 ])
 def test_prepare_adopted_uses_declared_paths_and_canonical_provider(name, command, license_id, tmp_path):
@@ -61,9 +64,14 @@ def test_prepare_adopted_uses_declared_paths_and_canonical_provider(name, comman
     assert run.call_count == len(provider["files"])
     for call, (key, (source, destination)) in zip(run.call_args_list, provider["files"].items(), strict=True):
         target = Path(destination)
-        origin = provider["origin"]
+        origin = module["file_origin"](provider, key)
+        # 🦆 The engines' npm tarballs carry no license file: that one file is adopted from the release's commit.
+        own = key in provider.get("origins", {})
+        assert own == (origin is not provider["origin"]) and (not own or key == name + "-license")
+        command = "add" if own else command
         identity = (origin["package"], origin["version"]) if command == "add-npm" else (origin["repository"], origin["ref"])
         rename = ("--as", target.name) if command == "add-npm" else ()
+        assert origin["license"] == license_id
         assert call.args[0].argv == (
             sys.executable, "-S", str(tool.resolve()), "--root", str(root.resolve()),
             command, *identity, source, "--name", key, *rename,
@@ -553,7 +561,8 @@ def observe_module(output, module, source, markup, css="", *, software_gl=False,
                     if url == origin + "/nested/index.html":
                         request.fulfill(body=document, content_type="text/html; charset=utf-8")
                     elif url in bundles:
-                        request.fulfill(body=bundles[url], content_type="text/javascript")
+                        request.fulfill(body=bundles[url], content_type="application/wasm" if url.endswith(".wasm")
+                                        else "text/javascript")
                     elif url == origin + "/favicon.ico":
                         request.fulfill(status=204, body=b"")
                     elif absent and url.startswith(origin + "/nested/" + absent):
@@ -798,8 +807,8 @@ def check_numpy_ts_browser(output, module):
 
 def check_transformers_browser(output, module):
     # 🤗 What runs from the delivered module alone: a tokenizer built from a fixture (Python's lookup is the witness).
-    # The ONNX Runtime engine is a separate 27 MB .wasm that this build does not deliver: the page says where it
-    # is, and the module asks there and nowhere else. No model runs in this lane.
+    # The ONNX Runtime engine is a separate folder (onnxruntime-web, run in test_browser_engines): the page says
+    # where it is, and the module asks there and nowhere else. No model runs here.
     vocab = {"[UNK]": 0, "[CLS]": 1, "[SEP]": 2, "巻": 3, "物": 4, "を": 5, "開": 6, "く": 7}
     text = "巻物を開く🧬"
     expected = [vocab["[CLS]"], *(vocab.get(char, vocab["[UNK]"]) for char in text), vocab["[SEP]"]]
@@ -828,4 +837,89 @@ window.receipt = {ids, decoded: tokenizer.decode(ids), version: env.version,
         assert row["engine"] == "absent" and row["absent"]              # asked only below the folder the page named
         assert all(name.startswith("engine/ort-wasm-simd-threaded.") for name in row["absent"]), row["absent"]
         row.update(fixture="synthetic 8-token WordLevel vocabulary", model_ran=False)
+    return cases
+
+
+def test_browser_engines(tmp_path):
+    """🦆🤗 The two .wasm engines run for real in Chromium, from exactly the delivered files."""
+    tool = os.environ.get("MAKIMONO_JS_ADOPT")
+    if not tool:
+        pytest.skip("real npm asset lane not requested")
+    CLI.run_command(CLI.Command(["npm", "ci", "--prefix", str(BUILDER), "--ignore-scripts"]), cwd=ROOT,
+                    timeout=180, check=True, max_output_bytes=4_000_000)
+    builder = runpy.run_path(str(BUILDER / "build.py"))
+    output, adopt = tmp_path / "site", tmp_path / "adopt"     # 64 MB of .wasm: only the receipt is kept as evidence
+    names = ("duckdb", "duckdb-eh", "flechette", "transformers", "onnxruntime-web")
+    built = {}
+    for name in names:
+        builder["prepare_adopted"](name, adopt, tool)
+        built[name] = builder["build_adopted"](name, output, adopt, tool)
+    builder["build_adopted"]("duckdb", tmp_path / "repeat", adopt, tool)     # the stubbed bundle is reproducible
+    assert (output / "duckdb.mjs").read_bytes() == (tmp_path / "repeat/duckdb.mjs").read_bytes()
+    for name in ("duckdb", "duckdb-eh", "onnxruntime-web"):                  # the license adopted from the release commit
+        assert "Permission is hereby granted" in (output / (name + ".LICENSE.txt")).read_text(encoding="utf-8")
+    cases = {"duckdb": check_duckdb_engine(output, built), "onnxruntime-web": check_onnx_engine(output, built)}
+    evidence = ROOT / "test-results/browser-modules/engines"
+    evidence.mkdir(parents=True, exist_ok=True)
+    (evidence / "browser.json").write_text(json.dumps({
+        "schema": "makimono-engines-browser/1", "cases": cases,
+        "files": {name: built[name]["files"] for name in ("duckdb-eh", "onnxruntime-web")},
+        "duckdb_sha256": built["duckdb"]["bundle"]["sha256"],
+    }, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+
+
+def check_duckdb_engine(output, built):
+    # 🦆 One SQL statement in DuckDB's Worker → Arrow IPC bytes → Flechette. SQLite (stdlib) runs the same statement.
+    import sqlite3
+    dice = random.Random()
+    values = [dice.choice((-1, 1)) * dice.randint(1, 9) * 10.0 ** -dice.randint(0, 3) for _ in range(3)]   # A×10^-N
+    sql = ("WITH 測定(名前, 値) AS (VALUES ('巻物', %r), ('巻物', %r), ('🧬', NULL), ('🧬', %r)) "
+           "SELECT 名前, sum(値) AS 合計, count(値) AS 件数 FROM 測定 GROUP BY 名前 ORDER BY 件数 DESC" % tuple(values))
+    expected = [dict(zip(("名前", "合計", "件数"), row)) for row in sqlite3.connect(":memory:").execute(sql)]
+    assert [row["件数"] for row in expected] == [2, 1]
+    source = entry_module({"./duckdb.mjs": ("open", "queryIPC"), "./flechette.mjs": ("tableFromIPC",)}, """
+const database = await open();                       // the engine folder beside the module
+const connection = await database.connect();
+const rows = tableFromIPC(await queryIPC(connection, input.sql)).toArray();
+const version = tableFromIPC(await queryIPC(connection, 'SELECT version() AS v')).toArray()[0].v;
+const refuse = async work => { try { await work(); return null; } catch (error) { return String(error.message ?? error); } };
+window.receipt = {rows, version,
+    bad_sql: await refuse(() => queryIPC(connection, 'SELEC 1')),
+    arrow_js: await refuse(() => connection.query('SELECT 1')),
+    no_engine: await refuse(() => open(new URL('./nowhere/', location.href)))};
+await connection.close();
+await database.terminate();
+""", data={"sql": sql})
+    cases = observe_module(output, ("duckdb.mjs", "flechette.mjs", "duckdb-eh/duckdb-browser-eh.worker.js",
+                                    "duckdb-eh/duckdb-eh.wasm"), source, "<main>DuckDB</main>", absent="nowhere/")
+    for row in cases:
+        got = row.pop("rows")
+        assert [(r["名前"], r["件数"]) for r in got] == [(r["名前"], r["件数"]) for r in expected]
+        assert all(math.isclose(a["合計"], b["合計"], rel_tol=1e-12, abs_tol=1e-12) for a, b in zip(got, expected))
+        assert row["version"].startswith("v") and "syntax error" in row["bad_sql"]
+        assert "Arrow JS is not part of duckdb.mjs" in row["arrow_js"]     # the left-out import says so
+        assert row["no_engine"] and row["absent"] and all(name.startswith("nowhere/duckdb-") for name in row["absent"])
+        row.update(sql=sql, same_as_sqlite=True)
+    return cases
+
+
+def check_onnx_engine(output, built):
+    # 🤗 A real ONNX graph (MatMul) runs in ONNX Runtime's .wasm from the folder the page names; plain Python is
+    # the witness. Still no pretrained model: models are the host's to acquire.
+    a, b = [[1.0, 2.0], [3.0, 4.0]], [[0.5, -1.0], [2.0, 0.25]]
+    expected = [sum(x * y for x, y in zip(row, column)) for row in a for column in zip(*b)]
+    source = entry_module({"./transformers.mjs": ("Tensor", "matmul", "env")}, """
+env.allowRemoteModels = false;
+env.backends.onnx.wasm.wasmPaths = new URL('./onnxruntime-web/', location.href).href;
+const tensor = rows => new Tensor('float32', rows.flat(), [rows.length, rows[0].length]);
+const product = await matmul(tensor(input.a), tensor(input.b));
+window.receipt = {dims: product.dims, data: Array.from(product.data), version: env.version};
+""", data={"a": a, "b": b})
+    engine = sorted(built["onnxruntime-web"]["files"])
+    cases = observe_module(output, ("transformers.mjs", *("onnxruntime-web/" + name for name in engine)), source,
+                           "<main>ONNX Runtime</main>")
+    for row in cases:
+        assert row["dims"] == [2, 2] and row["version"] == "4.3.2"
+        assert all(math.isclose(got, want, rel_tol=1e-6) for got, want in zip(row["data"], expected, strict=True))
+        row.update(graph="MatMul 2×2 (float32)", pretrained_model=False)
     return cases

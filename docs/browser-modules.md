@@ -401,7 +401,7 @@ serials, elements, coordinates and rotation, plus a PNG receipt. Acquisition
 uses Python -S with empty PATH, not Node. No actual scientific accuracy or GPU
 performance claim follows from this synthetic test.
 
-### More native modules: 🧮 Temml, 🏹 Flechette, 🔢 numpy-ts, 🤗 Transformers.js
+### More modules: 🧮 Temml, 🏹 Flechette, 🔢 numpy-ts, 🤗 Transformers.js, 🦆 DuckDB-Wasm
 
 Four more official, closed ES modules are delivered the same way: the npm
 tarball integrity and the Git blobs of the module and its license are pinned
@@ -467,31 +467,84 @@ multiplied are refused. Python code that needs real NumPy keeps using the
 Pyodide room above. This is upstream's own NumPy compatibility, not a claim
 checked here beyond those operations.
 
-#### 🤗 Transformers.js: the module, not its engine
+#### 🤗 Transformers.js and its engine
 
 `transformers.mjs` is closed and its pure-JavaScript parts (tokenizers, `Tensor`)
-work as delivered. Inference needs ONNX Runtime's engine, which is **not**
-delivered: `ort-wasm-simd-threaded.asyncify.mjs` and its 27 MB `.wasm` from
-`onnxruntime-web` 1.31.0-dev.20260914-8d85527a0 exceed `js_adopt`'s limits
-(10 MB a file, 100 MB an unpacked tarball). Left alone, the module fetches
-them from jsDelivr at that exact version; a page that serves them itself says
-where:
+work as delivered. Inference needs ONNX Runtime's engine, a separate folder
+recipe: `ort-wasm-simd-threaded.asyncify.mjs` and its 27 MB `.wasm` from
+`onnxruntime-web` 1.31.0-dev.20260914-8d85527a0, the exact version this
+Transformers.js asks for.
+
+```sh
+python -S tools/build/browser-modules/build.py onnxruntime-web /tmp/assets --adopt-tool "$ADOPT"
+```
+
+Left alone, the module fetches the engine from jsDelivr at that version; a
+page that serves the folder says where:
 
 ```js
-env.backends.onnx.wasm.wasmPaths = new URL("./engine/", location.href).href;
+env.backends.onnx.wasm.wasmPaths = new URL("./onnxruntime-web/", import.meta.url).href;
 ```
 
 The lane builds a tokenizer from a synthetic 8-token vocabulary (Python's own
-lookup is the witness, Japanese and an unknown emoji included) and checks that,
-with that folder named and empty, the module asks for the engine only there
-and nowhere else. **No model and no inference run in this lane.** Models,
-their acquisition and retention are the host's (and CCCC's) responsibility.
-The upstream bundle embeds ONNX Runtime Web's JavaScript (MIT) without its
-notice; only Transformers.js's own Apache-2.0 license file is delivered.
+lookup is the witness, Japanese and an unknown emoji included); checks that,
+with a folder named and empty, the module asks for the engine only there; and
+runs a real ONNX graph (a 2×2 float32 `MatMul`) in the delivered `.wasm` in
+Chromium against plain Python. **No pretrained model runs in this lane.**
+Models, their acquisition and retention are the host's (and CCCC's)
+responsibility. The upstream bundle embeds ONNX Runtime Web's JavaScript (MIT);
+its license arrives with the engine folder (`onnxruntime-web.LICENSE.txt`,
+adopted from the release's commit because the npm tarball carries none).
+
+#### 🦆 DuckDB-Wasm: SQL in a Worker, results as Arrow IPC
+
+Two recipes, like Tone and its guitar: `duckdb` is the main-thread module,
+`duckdb-eh` the engine folder (a Worker script and a 36 MB `.wasm`,
+@duckdb/duckdb-wasm 1.33.1-dev57.0, DuckDB v1.5.4, MIT). Build both into the
+same folder; `duckdb` also needs `npm ci` for esbuild.
+
+```sh
+python -S tools/build/browser-modules/build.py duckdb /tmp/assets --adopt-tool "$ADOPT"
+python -S tools/build/browser-modules/build.py duckdb-eh /tmp/assets --adopt-tool "$ADOPT"
+```
+
+`duckdb.mjs` (23 KB) exports `open(engine)` — it starts the Worker from the
+`duckdb-eh/` folder beside the module, or from the folder URL given, and
+returns upstream's `AsyncDuckDB` — and `queryIPC(connection, sql)`, one
+statement's result as Arrow IPC bytes. 🏹 Flechette reads them:
+
+```python
+from makimono import await_, entry_module, js
+
+source = entry_module(
+    {"./duckdb.mjs": ("open", "queryIPC"), "./flechette.mjs": ("tableFromIPC",)},
+    js.console.table(js.rows),
+    data={"sql": "SELECT 42 AS answer"},
+    consts=dict(
+        database=await_(js.open()),
+        connection=await_(js.database.connect()),
+        rows=js.tableFromIPC(await_(js.queryIPC(js.connection, js.input.sql))).toArray(),
+    ),
+)
+```
+
+Upstream's module imports Arrow JS only to wrap results. That import is closed
+with a stub, so **`connection.query()`, `send()` and `insertArrowTable()` are
+not available** and say so (`Arrow JS is not part of duckdb.mjs …`); everything
+that does not touch Arrow JS (`connect`, `registerFileText`, `queryIPC`, …) is
+upstream's own. The Worker script must be same-origin with the page. `open`
+rejects when the engine cannot start instead of waiting forever.
+
+The lane runs one aggregate over Japanese column names, a `NULL` and per-run
+A×10⁻ᴺ values in Chromium and compares it with SQLite (stdlib) running the
+same statement; a syntax error, the Arrow JS path and a missing engine folder
+are each refused with a message. The 64 MB of engine files are built into a
+temporary folder there; only `engines/browser.json` is kept as evidence.
+Memory is bounded by WebAssembly (4 GB, browsers often less).
 
 SSIS owns scientific input/geometry/force-field validation. DRAgoWing owns
 general figure contracts and measurement visualization. 3Dmol owns molecular
 representations, surfaces and rendering. Temml owns LaTeX parsing, Flechette the Arrow
 format, numpy-ts its numerics, Transformers.js and ONNX Runtime tokenization
-and inference, Shiki grammars and themes. MAKIMONO only connects the existing
+and inference, DuckDB its SQL engine, Shiki grammars and themes. MAKIMONO only connects the existing
 assets; no new renderer, compression algorithm, runtime or registry.

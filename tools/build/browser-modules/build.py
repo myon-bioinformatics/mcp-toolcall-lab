@@ -5,6 +5,8 @@ ExcelJS and Plotly use verified upstream browser distributions, not Python or No
 3Dmol, fflate, 🧮 Temml, 🏹 Flechette, 🔢 numpy-ts and 🤗 Transformers.js are already native ES modules: they are
 delivered byte for byte, without Node. 🎨 Shiki is bundled from the same npm lock as Tone, into one build-time highlighter.
 The sampled voices' recordings (🎸 🎹 🎻 …) are delivered as folders of files beside the Tone module, for its Sampler voices.
+🦆 DuckDB-Wasm is its main-thread module bundled closed (duckdb) plus its engine folder (duckdb-eh: Worker and .wasm);
+🤗 ONNX Runtime's engine for Transformers.js is the onnxruntime-web folder.
 Run npm ci --ignore-scripts in this directory before building Tone, Shiki, ExcelJS or Plotly. No runtime
 installation, independent downloader, player, spreadsheet engine, molecular renderer or Pages UI lives here.
 """
@@ -121,7 +123,7 @@ export function renderFigure(root, figure, options = {}) {
         "output": "numpy-ts.mjs", "native": True,
     },
     # 🤗 Tokenizers, tensors and pipelines in the page. The module is closed; its ONNX Runtime engine (a 27 MB
-    # .wasm) is not part of it: the page names where that is served (env.backends.onnx.wasm.wasmPaths).
+    # .wasm) is the onnxruntime-web folder below: the page names where it is served.
     "transformers": {
         "origin": {"source": "npm", "package": "@huggingface/transformers", "version": "4.3.2", "license": "Apache-2.0",
                    "tarball_integrity": "sha512-V3+dqf3iWlRYJ9I9GreM3zGQd0lAXnnoPeddmkOQYWAEE4l/+Fi6p7tx/qVUJlKQgLXGim2W76rTOzz+eC0i7g=="},
@@ -130,6 +132,76 @@ export function renderFigure(root, figure, options = {}) {
         "git_blobs": {"transformers": "3713a217e10ab4cb21e1819c0697b034c0a9c6f6",
                       "transformers-license": "d645695673349e3947e8e5ae42332d0ac3164cd7"},
         "output": "transformers.mjs", "native": True,
+    },
+    # 🤗⚙️ Its engine, as onnxruntime-web publishes it at the version Transformers.js 4.3.2 asks for: a folder the page
+    # names (env.backends.onnx.wasm.wasmPaths). The npm tarball carries no license file: that one comes from the
+    # release's own commit.
+    "onnxruntime-web": {
+        "origin": {"source": "npm", "package": "onnxruntime-web", "version": "1.31.0-dev.20260914-8d85527a0",
+                   "license": "MIT",
+                   "tarball_integrity": "sha512-Iy7rtadoBgxS/LLvDr3QW38DB1PNXRnr0GJMcL0TAt7c9qjgVQl83UlGCVyeAnK2InpmW8Uc3PL8XIuqtDeF6g=="},
+        "origins": {"onnxruntime-web-license": {"source": None, "repository": "microsoft/onnxruntime", "license": "MIT",
+                                               "ref": "8d85527a010e294a26b274749f74294b2a32cec5"}},
+        "files": {"onnxruntime-web-loader": ("dist/ort-wasm-simd-threaded.asyncify.mjs",
+                                             "assets/onnxruntime-web/ort-wasm-simd-threaded.asyncify.mjs"),
+                  "onnxruntime-web-wasm": ("dist/ort-wasm-simd-threaded.asyncify.wasm",
+                                           "assets/onnxruntime-web/ort-wasm-simd-threaded.asyncify.wasm"),
+                  "onnxruntime-web-license": ("LICENSE", "assets/onnxruntime-web/LICENSE")},
+        "git_blobs": {"onnxruntime-web-loader": "db24b9639c1427b829e269f98381ffe850d3dce6",
+                      "onnxruntime-web-wasm": "6eea0a75e0bf4f39f882fe2f8e0947f42bcd10f1",
+                      "onnxruntime-web-license": "48bc6bb4996ac924359e8e28b9ae88970e5ed3fc"},
+        "output": "onnxruntime-web", "folder": True,
+    },
+    # 🦆 SQL in the page. The main-thread module imports Arrow JS only to wrap results; here that import is closed
+    # with a stub, and a result leaves as Arrow IPC bytes (queryIPC) for 🏹 Flechette to read. The engine is the
+    # duckdb-eh folder below, built beside this module.
+    "duckdb": {
+        "origin": {"source": "npm", "package": "@duckdb/duckdb-wasm", "version": "1.33.1-dev57.0", "license": "MIT",
+                   "tarball_integrity": "sha512-ndn5l2EHq1PEMvCg8G6lRV0vjhSUcbqdM/niNBTTqH4/PyyUUVKbge0uUyCnj27b9SF/CiqBwDsgKLTqBvaxdw=="},
+        "origins": {"duckdb-license": {"source": None, "repository": "duckdb/duckdb-wasm", "license": "MIT",
+                                      "ref": "ef8a4f8912b6e7f62bc0cc490145ebd391b79e1f"}},
+        "files": {"duckdb": ("dist/duckdb-browser.mjs", "assets/duckdb/duckdb-browser.mjs"),
+                  "duckdb-license": ("LICENSE", "assets/duckdb/LICENSE")},
+        "git_blobs": {"duckdb": "bf220290e183b72faf76eeadde5a9e8e0d47c2f8",
+                      "duckdb-license": "4e1fbb7695a7e4fb679d654ce5391c1a20fa8c5f"},
+        "output": "duckdb.mjs", "exports": ("open", "queryIPC"),
+        "absent": {"apache-arrow": """const absent = () => {
+    throw new Error('Arrow JS is not part of duckdb.mjs: use queryIPC(connection, sql) and read the bytes with Flechette');
+};
+export const RecordBatchReader = {from: absent};
+export const tableToIPC = absent;
+"""},
+        "entry": """import {AsyncDuckDB, VoidLogger} from './assets/duckdb/duckdb-browser.mjs';
+// The engine (a Worker script and its .wasm) is the duckdb-eh folder, beside this module unless the page says otherwise.
+export async function open(engine = new URL('./duckdb-eh/', import.meta.url)) {
+    const worker = new Worker(new URL('duckdb-browser-eh.worker.js', engine));
+    const database = new AsyncDuckDB(new VoidLogger(), worker);
+    try {   // a Worker script that cannot load only raises an event: without this race, open() would wait forever
+        await Promise.race([database.instantiate(new URL('duckdb-eh.wasm', engine).href), new Promise((_, reject) =>
+            worker.addEventListener('error', event => reject(new Error('DuckDB engine did not start: ' +
+                (event.message || engine))), {once: true}))]);
+    } catch (error) {
+        await database.terminate();
+        throw error;
+    }
+    return database;
+}
+// One statement's result as Arrow IPC bytes, straight from the engine.
+export const queryIPC = (connection, sql) => connection.useUnsafe((bindings, id) => bindings.runQuery(id, sql));
+""",
+    },
+    "duckdb-eh": {
+        "origin": {"source": "npm", "package": "@duckdb/duckdb-wasm", "version": "1.33.1-dev57.0", "license": "MIT",
+                   "tarball_integrity": "sha512-ndn5l2EHq1PEMvCg8G6lRV0vjhSUcbqdM/niNBTTqH4/PyyUUVKbge0uUyCnj27b9SF/CiqBwDsgKLTqBvaxdw=="},
+        "origins": {"duckdb-eh-license": {"source": None, "repository": "duckdb/duckdb-wasm", "license": "MIT",
+                                         "ref": "ef8a4f8912b6e7f62bc0cc490145ebd391b79e1f"}},
+        "files": {"duckdb-eh-wasm": ("dist/duckdb-eh.wasm", "assets/duckdb-eh/duckdb-eh.wasm"),
+                  "duckdb-eh-worker": ("dist/duckdb-browser-eh.worker.js", "assets/duckdb-eh/duckdb-browser-eh.worker.js"),
+                  "duckdb-eh-license": ("LICENSE", "assets/duckdb-eh/LICENSE")},
+        "git_blobs": {"duckdb-eh-wasm": "efc996499a9cc4503aac5987e5dc52fff06a134f",
+                      "duckdb-eh-worker": "f8bcdce3304e22834d61b2c32be0c0cdc1478988",
+                      "duckdb-eh-license": "4e1fbb7695a7e4fb679d654ce5391c1a20fa8c5f"},
+        "output": "duckdb-eh", "folder": True,
     },
 }
 
@@ -310,13 +382,20 @@ def _node(*argv, cwd=HERE, stdin=None):
     ).stdout
 
 
-def _bundle(entry, out, *, cwd, exports):
-    """Delegate bundling to the pinned esbuild; require one self-contained ESM."""
+def _bundle(entry, out, *, cwd, exports, absent=None):
+    """Delegate bundling to the pinned esbuild; require one self-contained ESM.
+
+    ``absent`` maps an import the delivery leaves out to the stub module that stands in for it."""
     with tempfile.TemporaryDirectory() as tmp:
         meta = Path(tmp) / "meta.json"
+        stubs = []
+        for index, (specifier, text) in enumerate((absent or {}).items()):
+            stub = Path(tmp) / f"absent-{index}.mjs"
+            stub.write_text(text, encoding="utf-8")
+            stubs.append(f"--alias:{specifier}={stub}")
         _node(HERE / "node_modules/esbuild/bin/esbuild",
               "--bundle", "--minify", "--format=esm", "--platform=browser", "--target=es2022",
-              "--legal-comments=eof", "--log-level=warning", f"--metafile={meta}",
+              "--legal-comments=eof", "--log-level=warning", f"--metafile={meta}", *stubs,
               f"--outfile={out}", cwd=cwd, stdin=entry)
         result = json.loads(meta.read_text(encoding="utf-8"))
     outputs = list(result["outputs"].values())
@@ -389,13 +468,18 @@ def build_tone(out):
     return _write_report(out / "tone-studio.build.json", report)
 
 
+def file_origin(provider, key):
+    """Where one declared file comes from: the provider's origin, unless that file names its own (``origins``)."""
+    return provider.get("origins", {}).get(key, provider["origin"])
+
+
 def prepare_adopted(name, root, adopt_tool):
     """Stage declared upstream files using the existing js_adopt provider."""
     provider = ADOPTED[name]
-    origin = provider["origin"]
     root, adopt_tool = Path(root).resolve(), Path(adopt_tool).resolve()
     root.mkdir(parents=True, exist_ok=True)
     for key, (path, destination) in provider["files"].items():
+        origin = file_origin(provider, key)
         target = Path(destination)
         if origin["source"] == "npm":
             command = ("add-npm", origin["package"], origin["version"])
@@ -427,7 +511,7 @@ def adopted_sources(name, lock):
         key = row.get("name")
         if key not in expected:
             continue
-        if (key in selected or any(row.get(k) != v for k, v in provider["origin"].items())
+        if (key in selected or any(row.get(k) != v for k, v in file_origin(provider, key).items())
                 or (row.get("path"), row.get("destination")) != expected[key]):
             raise ValueError(f"{name} adoption differs from the declared release")
         selected[key] = row
@@ -479,7 +563,7 @@ def build_adopted(name, out, adopt_root, adopt_tool):
         return _write_report(out / f"{name}.build.json", {
             "schema": f"makimono-{name}-build/1", "native": True, "module": module,
             "sources": sources, "git_blobs": provider["git_blobs"]})
-    _bundle(provider["entry"], target, cwd=adopt_root, exports=provider["exports"])
+    _bundle(provider["entry"], target, cwd=adopt_root, exports=provider["exports"], absent=provider.get("absent"))
     node, (bundle, original) = _measure(target, adopt_root / sources[name]["destination"])
     report = {
         "schema": f"makimono-{name}-build/1", "node": node,
