@@ -80,21 +80,29 @@ export function renderFigure(root, figure, options = {}) {
         "output": "fflate.mjs", "native": True,
     },
     # 🎸 The studio's guitar: real acoustic-guitar recordings (University of Iowa MIS) as tonejs-instruments ships them
-    # (samples CC-BY 3.0, reviewed; credit in its LICENSE.md and sample-source-info.txt). Five notes; Tone's Sampler
-    # re-pitches between them. Delivered as a folder of files beside tone-studio.min.js, not as a module.
+    # (samples CC-BY 3.0, reviewed; credit in its LICENSE.md and sample-source-info.txt). One whole octave, C4–B4 with
+    # its black keys (Cs4 = C♯4 = D♭4 …): each of its notes is a recording, Tone's Sampler re-pitches by octaves outside
+    # it. Delivered as a folder of files beside tone-studio.min.js, not as a module.
     "guitar-acoustic": {
         "origin": {"source": None, "repository": "nbrosowsky/tonejs-instruments", "license": "CC-BY-3.0",
                    "license_reviewed": True, "ref": "622c2f1c32c8cfce4158ddc3eb26e518ddef37e5"},
         "files": {**{f"guitar-acoustic-{note.lower()}": (f"samples/guitar-acoustic/{note}.mp3",
                                                          f"assets/guitar-acoustic/{note}.mp3")
-                     for note in ("G3", "C4", "F4", "A4", "D5")},
+                     for note in ("C4", "Cs4", "D4", "Ds4", "E4", "F4", "Fs4", "G4", "Gs4", "A4", "As4", "B4")},
                   "guitar-acoustic-license": ("LICENSE.md", "assets/guitar-acoustic/LICENSE.md"),
                   "guitar-acoustic-sources": ("sample-source-info.txt", "assets/guitar-acoustic/sample-source-info.txt")},
-        "git_blobs": {"guitar-acoustic-g3": "3155b2b98440cf39479656e514494e406e9c7c96",
-                      "guitar-acoustic-c4": "9649e0e9fd72608342c95e22a71609a96ad4dbf8",
+        "git_blobs": {"guitar-acoustic-c4": "9649e0e9fd72608342c95e22a71609a96ad4dbf8",
+                      "guitar-acoustic-cs4": "52b104803b12e016d542c237edd6982e72fd69ba",
+                      "guitar-acoustic-d4": "32c010d975402925b175c76bcbb3967a7738648a",
+                      "guitar-acoustic-ds4": "c9aaae1e7de648cbe50d5cd3a5ef52e862690df7",
+                      "guitar-acoustic-e4": "4b22dcd424038c8f4632dc810cea7c1574a12180",
                       "guitar-acoustic-f4": "5cf6f4e7b518845bb3a4bc6e1f9cd59c5cab2fa5",
+                      "guitar-acoustic-fs4": "b7fdde7451a783e253254018d7734ca5db1b9519",
+                      "guitar-acoustic-g4": "f2442ff4492f189c0203d1b72ef85a54ba5fb856",
+                      "guitar-acoustic-gs4": "627dbdcd4922a94828cae6b85b4185f8620e8d37",
                       "guitar-acoustic-a4": "1558019bfaefb164e250b204aabcffb8d77914ac",
-                      "guitar-acoustic-d5": "0d0b357235b43bf01f926e49b403a9421af0d461",
+                      "guitar-acoustic-as4": "2d0972a4e99c8389ec0200c60d4d63ede2c1b9ea",
+                      "guitar-acoustic-b4": "9be9e04c3c8aedfe6ca1cfbaaecfdf8e20a4e679",
                       "guitar-acoustic-license": "a41abbc4e9d8563bcee9a80ca73aedb4fa2fb7e3",
                       "guitar-acoustic-sources": "cdc072f79253df1dcb2dc2a007710b2b62267ec6"},
         "output": "guitar-acoustic", "folder": True,
@@ -111,8 +119,8 @@ VOICES = {
     "square": {"icon": "🟥", "instrument": "Synth", "options": {"oscillator": {"type": "square"}}},
     "sawtooth": {"icon": "🪚", "instrument": "Synth", "options": {"oscillator": {"type": "sawtooth"}}},
     "guitar": {"icon": "🎸", "instrument": "Sampler", "options": {
-        "urls": {Path(path).stem: Path(path).name for path, _ in ADOPTED["guitar-acoustic"]["files"].values()
-                 if path.endswith(".mp3")},
+        "urls": {Path(path).stem.replace("s", "#"): Path(path).name   # Cs4.mp3 plays C#4 (= D♭4)
+                 for path, _ in ADOPTED["guitar-acoustic"]["files"].values() if path.endswith(".mp3")},
         "baseUrl": "./" + ADOPTED["guitar-acoustic"]["output"] + "/", "release": 1}},
 }
 TONE_ENTRY = """import {Context} from 'tone/build/esm/core/context/Context.js';

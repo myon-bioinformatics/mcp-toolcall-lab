@@ -210,8 +210,9 @@ exports (`Synth`, `Sampler`) and its options — 〰️ sine, 🔺 triangle,
 a page can offer them before Tone loads; PSWB's player builds the one a caller
 names and waits for `loaded()`.
 
-🎸 guitar plays real acoustic-guitar recordings: `guitar-acoustic` adopts five
-notes (G3 C4 F4 A4 D5; Tone's Sampler re-pitches between them) from
+🎸 guitar plays real acoustic-guitar recordings: `guitar-acoustic` adopts one
+whole octave, C4–B4 with its black keys (`Cs4.mp3` plays C♯4 = D♭4; Tone's
+Sampler re-pitches by octaves outside it), from
 [nbrosowsky/tonejs-instruments](https://github.com/nbrosowsky/tonejs-instruments)
 at a fixed commit through js_adopt, with their Git blobs pinned. The samples
 are the University of Iowa MIS recordings, released there under CC-BY 3.0

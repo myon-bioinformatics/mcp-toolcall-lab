@@ -317,7 +317,9 @@ assert.equal(result.getCell('E1').isMerged, true);
     prepare("guitar-acoustic", adopt, tool)
     guitar = runpy.run_path(str(BUILDER / "build.py"))["build_adopted"]("guitar-acoustic", output, adopt, tool)
     samples = sorted(name for name in guitar["files"] if name.endswith(".mp3"))
-    assert samples == sorted(voices["guitar"]["options"]["urls"].values()) == ["A4.mp3", "C4.mp3", "D5.mp3", "F4.mp3", "G3.mp3"]
+    octave = ["C4", "Cs4", "D4", "Ds4", "E4", "F4", "Fs4", "G4", "Gs4", "A4", "As4", "B4"]   # 🎹 one octave, black keys too
+    assert samples == sorted(voices["guitar"]["options"]["urls"].values()) == sorted(n + ".mp3" for n in octave)
+    assert list(voices["guitar"]["options"]["urls"]) == [n.replace("s", "#") for n in octave]
     for name in samples:
         data = (output / "guitar-acoustic" / name).read_bytes()
         assert data[:3] == b"ID3" or data[:2] == b"\xff\xfb", name            # 🎵 MP3 bytes, as recorded
