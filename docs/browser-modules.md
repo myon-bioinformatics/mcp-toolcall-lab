@@ -280,6 +280,14 @@ The module exports the full Plotly default object plus `newPlot`,
 `react`, `purge` and `renderFigure(root, figure, options)`; the latter passes the figure data and caller-supplied layout/config overrides to `react`. It does not replace the upstream renderer or require Node at browser runtime. Some Plotly trace types require additional
 assets or WebGL; the closed ESM check is not a universal offline guarantee.
 
+Set `options.inheritTheme` to `true` to read the root element's current computed
+color and font family on each render, use transparent paper/plot backgrounds,
+and apply the shared `rgba(128,128,128,.3)` grid color. Figure font and axis
+fields are merged with partial `options.layout` overrides; caller font family
+and size take precedence over the inherited family, and the inherited color
+is applied last. The supplied layout and options are not modified. This is
+opt-in; dimensions, margins and other figure settings remain caller-owned.
+
 Each output comes with its existing provider or adoption receipt, exact
 SHA-256, raw and gzip sizes. CI builds all three twice, requires a closed ESM
 with declared exports, and checks real ExcelJS workbook writeBuffer/load
