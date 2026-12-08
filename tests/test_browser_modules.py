@@ -1,9 +1,10 @@
 """Test the actual optional ESM build in one existing CI lane, not the default runtime."""
-import base64, hashlib, io, json, os, runpy, shutil, sys, tempfile, zipfile
+import base64, hashlib, io, json, math, os, random, runpy, shutil, sys, tempfile, zipfile
 from pathlib import Path
 
 import pytest
 from makimonolib.browser_entry import JSExpr, await_, entry_module, js, new
+from makimonolib.esm import call_node
 from makimonolib.vendor_support import load_cli_args
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -11,7 +12,8 @@ BUILDER = ROOT / "tools/build/browser-modules"
 CLI = load_cli_args()
 
 
-@pytest.mark.parametrize("name", ["exceljs", "plotly", "3dmol", "fflate", "guitar-acoustic"])
+@pytest.mark.parametrize("name", ["exceljs", "plotly", "3dmol", "fflate", "temml", "flechette", "numpy-ts",
+                                  "transformers", "guitar-acoustic"])
 def test_adopted_receipt_contract(name, tmp_path):
     module = runpy.run_path(str(BUILDER / "build.py"))
     provider = module["ADOPTED"][name]
@@ -40,6 +42,10 @@ def test_adopted_receipt_contract(name, tmp_path):
     ("plotly", "add", "MIT"),
     ("3dmol", "add-npm", "BSD-3-Clause"),
     ("fflate", "add-npm", "MIT"),
+    ("temml", "add-npm", "MIT"),
+    ("flechette", "add-npm", "BSD-3-Clause"),
+    ("numpy-ts", "add-npm", "MIT"),
+    ("transformers", "add-npm", "Apache-2.0"),
     ("guitar-acoustic", "add", "CC-BY-3.0"),
 ])
 def test_prepare_adopted_uses_declared_paths_and_canonical_provider(name, command, license_id, tmp_path):
@@ -262,15 +268,17 @@ def test_real_browser_modules(tmp_path):
     output = ROOT / "test-results/browser-modules"
     repeat = tmp_path / "repeat"
     for out in (output, repeat):
-        for name in ("tone", "exceljs", "plotly"):
-            extra = ("--adopt-root", adopt, "--adopt-tool", tool) if name != "tone" else ()
+        for name in ("tone", "shiki", "exceljs", "plotly"):
+            extra = ("--adopt-root", adopt, "--adopt-tool", tool) if name in ("exceljs", "plotly") else ()
             run(sys.executable, "-S", BUILDER / "build.py", name, out, *extra)
     for name in ("tone-studio.min.js", "tone-studio.LICENSE.txt", "tone-studio.build.json",
+                 "shiki.mjs", "shiki.LICENSE.txt", "shiki.build.json",
                  "exceljs.mjs", "exceljs.LICENSE.txt", "exceljs.build.json",
                  "plotly.min.mjs", "plotly.LICENSE.txt", "plotly.build.json"):
         assert (output / name).read_bytes() == (repeat / name).read_bytes(), name
     for stem, filename, field in [
-        ("tone-studio", "tone-studio.min.js", "subset"), ("exceljs", "exceljs.mjs", "bundle"),
+        ("tone-studio", "tone-studio.min.js", "subset"), ("shiki", "shiki.mjs", "bundle"),
+        ("exceljs", "exceljs.mjs", "bundle"),
         ("plotly", "plotly.min.mjs", "bundle"),
     ]:
         receipt = json.loads((output / (stem + ".build.json")).read_text())
@@ -341,6 +349,7 @@ assert.equal(typeof tone.loaded, 'function');
     # import or a fake window validates rendering. Existing optional Playwright
     # is enabled for this one CI lane; no browser runtime is imported by Python.
     check_plotly_browser(output)
+    check_shiki(output)
 
 
 def check_plotly_browser(output):
@@ -464,8 +473,44 @@ window.receipt = {version: Plotly.version, types: observations, updated: [...roo
         "cases": evidence}, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
 
 
-def observe_module(output, module, source, markup, css="", *, software_gl=False):
-    """Observe the exact delivered module in the existing Chromium test lane."""
+def check_shiki(output):
+    """🎨 Build time (Python → Node) colors the code; the browser shows that HTML with no highlighter JS or CSS."""
+    receipt = json.loads((output / "shiki.build.json").read_text())
+    code = 'def 開く(巻物):\n    return "</script>" + 巻物  # 🧬'
+    built = call_node(output / "shiki.mjs", "codeToHtml", [code, {"lang": "python"}])
+    assert built.startswith('<pre class="shiki') and "</script>" not in built and "開く" in built and "🧬" in built
+    assert "light-dark(#D73A49, #F97583)" in built                      # `def`/`return` in both themes, inline
+    assert call_node(output / "shiki.mjs", "codeToHtml", [code, {"lang": "py"}]) == built      # alias of python
+    plain = call_node(output / "shiki.mjs", "codeToHtml", ["<b>&"])     # no language: escaped text, no colors inside
+    assert "&#x3C;b>&#x26;" in plain and "<b>" not in plain
+    with pytest.raises(Exception):                                      # an unregistered grammar is refused, not guessed
+        call_node(output / "shiki.mjs", "codeToHtml", ["x", {"lang": "cobol"}])
+    source = entry_module({"./shiki.mjs": ("codeToHtml", "languages")}, """
+root.innerHTML = input.built;
+const keyword = [...root.querySelectorAll('span')].find(span => span.textContent === 'def');
+const ink = scheme => { root.style.colorScheme = scheme; return getComputedStyle(keyword).color; };
+window.receipt = {light: ink('light'), dark: ink('dark'), languages,
+    same: codeToHtml(input.code, {lang: 'python'}) === input.built,
+    block_width: root.querySelector('pre').getBoundingClientRect().width,
+    viewport: innerWidth, document_width: document.documentElement.scrollWidth};
+""", data={"code": code, "built": built}, consts={"root": js.document.getElementById("code")})
+    cases = observe_module(output, "shiki.mjs", source, '<main id="code" aria-label="Code"></main>',
+                           "#code pre{overflow:auto;max-width:100%}")
+    for row in cases:
+        assert (row["light"], row["dark"]) == ("rgb(215, 58, 73)", "rgb(249, 117, 131)")   # #D73A49 / #F97583
+        assert row["same"]                                              # browser and Node: the same bytes, the same HTML
+        assert set(receipt["languages"]) <= set(row.pop("languages"))
+        assert 0 < row["block_width"] <= row["viewport"] and row["document_width"] <= row["viewport"]
+    (output / "shiki.browser.json").write_text(json.dumps({
+        "schema": "makimono-shiki-browser/1", "bundle_sha256": receipt["bundle"]["sha256"],
+        "cases": cases}, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+
+
+def observe_module(output, module, source, markup, css="", *, software_gl=False, absent=None):
+    """Observe the exact delivered module in the existing Chromium test lane.
+
+    ``absent`` names a folder (below the page) the host does not serve: requests there are answered 404 and listed
+    in each case as ``absent``, instead of failing as an unexpected request."""
     from playwright.sync_api import sync_playwright
     import pysaiyanweboo as ui
 
@@ -478,7 +523,7 @@ def observe_module(output, module, source, markup, css="", *, software_gl=False)
         for width in (320, 1280):
             for theme in ("modern", "github-like"):
                 page = browser.new_page(viewport={"width": width, "height": 720})
-                errors, external = [], []
+                errors, external, missing = [], [], []
                 page.on("pageerror", lambda error: errors.append(str(error)))
                 page.add_init_script("""
                     addEventListener("error", e => { window.__makimonoModuleError = e.message || String(e.target?.src || "resource error"); }, true);
@@ -502,6 +547,9 @@ def observe_module(output, module, source, markup, css="", *, software_gl=False)
                         request.fulfill(body=bundles[url], content_type="text/javascript")
                     elif url == origin + "/favicon.ico":
                         request.fulfill(status=204, body=b"")
+                    elif absent and url.startswith(origin + "/nested/" + absent):
+                        missing.append(url.removeprefix(origin + "/nested/"))
+                        request.fulfill(status=404, body=b"")
                     else:
                         external.append(url)
                         request.abort()
@@ -511,16 +559,20 @@ def observe_module(output, module, source, markup, css="", *, software_gl=False)
                 module_error = page.evaluate("window.__makimonoModuleError ?? null")
                 assert module_error is None and not errors and not external, (module_error, errors, external)
                 observed = page.evaluate("window.receipt")
-                cases.append({"theme": theme, "width": width, **observed})
+                cases.append({"theme": theme, "width": width, **observed, **({"absent": missing} if absent else {})})
                 page.close()
     return cases
 
 
-@pytest.mark.parametrize("name,version,member,license_id", [
-    ("fflate", "0.8.3", "esm/browser.js", "MIT"),
-    ("3dmol", "2.5.5", "build/3Dmol.es6-min.js", "BSD-3-Clause"),
+@pytest.mark.parametrize("name,package,version,member,license_id", [
+    ("fflate", "fflate", "0.8.3", "esm/browser.js", "MIT"),
+    ("3dmol", "3dmol", "2.5.5", "build/3Dmol.es6-min.js", "BSD-3-Clause"),
+    ("temml", "temml", "0.14.0", "dist/temml.mjs", "MIT"),
+    ("flechette", "@uwdata/flechette", "2.8.1", "dist/flechette.mjs", "BSD-3-Clause"),
+    ("numpy-ts", "numpy-ts", "1.8.0", "dist/numpy-ts.browser.js", "MIT"),
+    ("transformers", "@huggingface/transformers", "4.3.2", "dist/transformers.min.js", "Apache-2.0"),
 ])
-def test_native_browser_modules(name, version, member, license_id, monkeypatch):
+def test_native_browser_modules(name, package, version, member, license_id, monkeypatch):
     """Adopt official ESM byte-for-byte without any JS build."""
     tool = os.environ.get("MAKIMONO_JS_ADOPT")
     if not tool:
@@ -536,7 +588,7 @@ def test_native_browser_modules(name, version, member, license_id, monkeypatch):
     assert set(rows) == {name, name + "-license"} and len(lock["files"]) == 2
     row = rows[name]
     adopted = "assets/" + name + ".mjs"
-    assert (row["package"], row["version"], row["path"], row["destination"]) == (name, version, member, adopted)
+    assert (row["package"], row["version"], row["path"], row["destination"]) == (package, version, member, adopted)
     assert row["license"] == rows[name + "-license"]["license"] == license_id
     assert row["tarball_integrity"] == rows[name + "-license"]["tarball_integrity"]
     data = (output / adopted).read_bytes()
@@ -545,11 +597,10 @@ def test_native_browser_modules(name, version, member, license_id, monkeypatch):
     module = "site/" + name + ".mjs"
     assert built["native"] and built["module"]["sha256"] == row["sha256"]
     assert (output / module).read_bytes() == data and (output / "site" / (name + ".LICENSE.txt")).is_file()
+    assert row["tarball_integrity"] == builder["ADOPTED"][name]["origin"]["tarball_integrity"]
     if name == "fflate":
         assert row["tarball_integrity"] == "sha512-tbZNuJrLwGUp3zshBtdy4W+ORxZuIh8a5ilyIEQDC5rY1f3U20JMry0Ll3WBzU58EZKsEuJFXhb5gwv8CsPvgA=="
-        cases = check_fflate_browser(output, module)
-    else:
-        cases = check_3dmol_browser(output, module)
+    cases = globals()["check_" + name.replace("-", "_") + "_browser"](output, module)
     (output / "browser.json").write_text(json.dumps({
         "schema": "makimono-native-browser/1", "module": name,
         "sha256": row["sha256"], "cases": cases,
@@ -631,4 +682,141 @@ window.receipt = {before, after: atoms(), rotated: JSON.stringify(view) !== JSON
         (output / f"3dmol-{row['width']}-{row['theme']}.png").write_bytes(png)
         row["fixture"] = "synthetic two-atom PDB"
         row["render_mode"] = "software WebGL requested"
+    return cases
+
+
+def node_bridge(output, module, exports, body):
+    """🏗 The build-time side of a delivered module: Python writes a small entry beside it and calls its exports in Node."""
+    bridge = output / (module.removesuffix(".mjs") + "-bridge.mjs")
+    bridge.write_text(entry_module({"./" + Path(module).name: exports}, body), encoding="utf-8")
+    return bridge
+
+
+def check_temml_browser(output, module):
+    # 🧮 Build time writes the MathML (Python → Node); the browser lays it out by itself, with no math JS on the page.
+    tex = r"x = \frac{-b \pm \sqrt{b^2 - 4ac}}{2a} \text{ （解）}"
+    bridge = node_bridge(output, module, {"default": "temml"},
+                         "export const mathml = (tex, options) => temml.renderToString(tex, options);")
+    built = call_node(bridge, "mathml", [tex, {"displayMode": True}])
+    assert built.startswith("<math") and built.endswith("</math>")
+    assert all(part in built for part in ("<mfrac>", "<msqrt>", "<msup>", "（解）", 'display="block"'))
+    assert call_node(bridge, "mathml", [tex, {"displayMode": True}]) == built
+    with pytest.raises(Exception):                                      # a broken formula stops the build when asked to
+        call_node(bridge, "mathml", [r"\frac{a", {"throwOnError": True}])
+    source = entry_module({"./" + module: {"default": "temml"}}, """
+root.innerHTML = input.built;
+const rect = selector => root.querySelector(selector).getBoundingClientRect();
+const [above, below] = [...root.querySelector('mfrac').children].map(node => node.getBoundingClientRect());
+window.receipt = {same: temml.renderToString(input.tex, {displayMode: true}) === input.built, version: temml.version,
+    math_width: rect('math').width, math_height: rect('math').height,
+    stacked: above.height > 0 && below.height > 0 && above.bottom <= below.top + 1,
+    viewport: innerWidth, document_width: document.documentElement.scrollWidth};
+""", data={"tex": tex, "built": built}, consts={"root": js.document.getElementById("formula")})
+    cases = observe_module(output, module, source, '<main id="formula" aria-label="Formula"></main>')
+    for row in cases:
+        assert row["same"] and row["version"] == "0.14.0"               # browser and Node: the same MathML text
+        assert row["stacked"]                                           # numerator above denominator: a drawn fraction
+        assert 0 < row["math_width"] <= row["viewport"] and row["math_height"] > 0
+        assert row["document_width"] <= row["viewport"]
+    return cases
+
+
+def check_flechette_browser(output, module):
+    # 🏹 A table leaves Node as Arrow IPC bytes, passes through Python untouched, and is read back in the browser.
+    table = {"名前": ["巻物", "🧬", None], "値": [3.5, None, -0.25], "数": [1, 2, 3]}
+    bridge = node_bridge(output, module, ("tableFromArrays", "tableToIPC", "tableFromIPC"), """
+const to64 = bytes => btoa(Array.from(bytes, byte => String.fromCharCode(byte)).join(''));
+export const write = (columns, format) => to64(tableToIPC(tableFromArrays(columns), {format}));
+export const read = text => tableFromIPC(Uint8Array.from(atob(text), c => c.charCodeAt(0))).toArray();
+""")
+    stream, file = (call_node(bridge, "write", [table, kind]) for kind in ("stream", "file"))
+    raw = base64.b64decode(file)
+    assert base64.b64decode(stream)[:4] == b"\xff\xff\xff\xff"          # IPC stream: the continuation marker
+    assert raw[:8] == b"ARROW1\0\0" and raw[-6:] == b"ARROW1"            # IPC file: Arrow's magic at both ends
+    rows = [dict(zip(table, values)) for values in zip(*table.values())]
+    assert call_node(bridge, "read", [stream]) == call_node(bridge, "read", [file]) == rows
+    with pytest.raises(Exception):                                      # bytes that are not Arrow are refused
+        call_node(bridge, "read", [base64.b64encode(b"not arrow").decode()])
+    source = entry_module({"./" + module: ("tableFromIPC", "tableToIPC")}, """
+const from64 = text => Uint8Array.from(atob(text), c => c.charCodeAt(0));
+const tables = [input.stream, input.file].map(text => tableFromIPC(from64(text)));
+const again = tableToIPC(tables[0], {format: 'stream'});
+window.receipt = {rows: tables.map(table => table.toArray()), names: tables[0].names, count: tables[0].numRows,
+    rewritten: btoa(Array.from(again, byte => String.fromCharCode(byte)).join(''))};
+""", data={"stream": stream, "file": file})
+    cases = observe_module(output, module, source, "<main>Arrow IPC</main>")
+    for row in cases:
+        assert row.pop("rows") == [rows, rows] and row["names"] == list(table) and row["count"] == 3
+        assert call_node(bridge, "read", [row.pop("rewritten")]) == rows   # and back: browser → Python → Node
+        row.update(columns=len(table), exact_roundtrip=True)
+    return cases
+
+
+def check_numpy_ts_browser(output, module):
+    # 🔢 The same module computes in Node and in the browser; plain Python arithmetic is the independent witness.
+    dice = random.Random()
+    value = lambda: dice.choice((-1, 1)) * dice.randint(1, 9) * 10.0 ** -dice.randint(0, 3)   # A×10^-N, drawn per run
+    a, b = ([[value() for _ in range(3)] for _ in range(2)] for _ in range(2))
+    names = ("array", "matmul", "mean", "sum", "linspace", "zeros", "log")
+    calc = """({a, b}) => {
+    const A = array(a), B = array(b);
+    return {matmul: matmul(A, B.T).tolist(), mean: mean(A), columns: sum(A, 0).tolist(), shape: A.shape,
+            reshaped: A.reshape(3, 2).tolist(), ramp: linspace(0, 1, 5).tolist(), zeros: zeros([2, 2]).tolist(),
+            log: log(array([1, Math.E * Math.E])).tolist(), dtype: A.dtype};
+}"""
+    bridge = node_bridge(output, module, names, "export const calc = " + calc + ";")
+    flat = [x for row in a for x in row]
+    expected = {"matmul": [[sum(x * y for x, y in zip(row, other)) for other in b] for row in a],
+                "mean": sum(flat) / 6, "columns": [sum(column) for column in zip(*a)], "shape": [2, 3],
+                "reshaped": [flat[0:2], flat[2:4], flat[4:6]], "ramp": [0, .25, .5, .75, 1],
+                "zeros": [[0, 0], [0, 0]], "log": [0, 2], "dtype": "float64"}
+    def close(got, want):
+        if isinstance(want, list):
+            return len(got) == len(want) and all(map(close, got, want))
+        return got == want if isinstance(want, str) else math.isclose(got, want, rel_tol=1e-12, abs_tol=1e-12)
+    built = call_node(bridge, "calc", [{"a": a, "b": b}])
+    assert set(built) == set(expected) and all(close(built[key], expected[key]) for key in expected), (a, b, built)
+    with pytest.raises(Exception):                                      # shapes that cannot be multiplied are refused
+        call_node(bridge, "calc", [{"a": a, "b": [[1.0, 2.0]]}])
+    source = entry_module({"./" + module: names}, "window.receipt = (" + calc + ")(input);", data={"a": a, "b": b})
+    cases = observe_module(output, module, source, "<main>numpy-ts</main>")
+    for row in cases:
+        assert all(close(row[key], expected[key]) for key in expected), (a, b, row)
+        assert all(row.pop(key) == built[key] for key in expected)      # browser and Node agree to the last bit
+        row.update(a=a, b=b, same_as_node=True)
+    return cases
+
+
+def check_transformers_browser(output, module):
+    # 🤗 What runs from the delivered module alone: a tokenizer built from a fixture (Python's lookup is the witness).
+    # The ONNX Runtime engine is a separate 27 MB .wasm that this build does not deliver: the page says where it
+    # is, and the module asks there and nowhere else. No model runs in this lane.
+    vocab = {"[UNK]": 0, "[CLS]": 1, "[SEP]": 2, "巻": 3, "物": 4, "を": 5, "開": 6, "く": 7}
+    text = "巻物を開く🧬"
+    expected = [vocab["[CLS]"], *(vocab.get(char, vocab["[UNK]"]) for char in text), vocab["[SEP]"]]
+    tokenizer = {"version": "1.0", "truncation": None, "padding": None, "added_tokens": [], "normalizer": None,
+                 "pre_tokenizer": {"type": "Split", "pattern": {"Regex": ""}, "behavior": "Isolated", "invert": False},
+                 "post_processor": {"type": "TemplateProcessing", "pair": [], "single": [
+                     {"SpecialToken": {"id": "[CLS]", "type_id": 0}}, {"Sequence": {"id": "A", "type_id": 0}},
+                     {"SpecialToken": {"id": "[SEP]", "type_id": 0}}], "special_tokens": {
+                     name: {"id": name, "ids": [vocab[name]], "tokens": [name]} for name in ("[CLS]", "[SEP]")}},
+                 "decoder": None, "model": {"type": "WordLevel", "vocab": vocab, "unk_token": "[UNK]"}}
+    source = entry_module({"./" + module: ("PreTrainedTokenizer", "Tensor", "matmul", "env")}, """
+env.allowRemoteModels = false;
+env.backends.onnx.wasm.wasmPaths = new URL('./engine/', location.href).href;    // the page names the engine's folder
+const tokenizer = new PreTrainedTokenizer(input.tokenizer, {unk_token: '[UNK]', cls_token: '[CLS]', sep_token: '[SEP]'});
+const ids = tokenizer.encode(input.text);
+const square = new Tensor('float32', [1, 2, 3, 4], [2, 2]);
+let engine = 'ran';
+try { await matmul(square, square); } catch (error) { engine = 'absent'; }
+window.receipt = {ids, decoded: tokenizer.decode(ids), version: env.version,
+    dims: square.dims, engine};
+""", data={"tokenizer": tokenizer, "text": text})
+    cases = observe_module(output, module, source, "<main>Transformers.js</main>", absent="engine/")
+    for row in cases:
+        assert row["ids"] == expected and row["decoded"].replace(" ", "") == "[CLS]巻物を開く[UNK][SEP]"
+        assert row["version"] == "4.3.2" and row["dims"] == [2, 2]
+        assert row["engine"] == "absent" and row["absent"]              # asked only below the folder the page named
+        assert all(name.startswith("engine/ort-wasm-simd-threaded.") for name in row["absent"]), row["absent"]
+        row.update(fixture="synthetic 8-token WordLevel vocabulary", model_ran=False)
     return cases

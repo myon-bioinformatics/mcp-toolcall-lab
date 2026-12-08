@@ -6,7 +6,8 @@
     "node": ">=26"
   },
   "dependencies": {
-    "tone": "15.1.22"
+    "tone": "15.1.22",
+    "shiki": "4.6.1"
   },
   "devDependencies": {
     "esbuild": "0.25.12"
