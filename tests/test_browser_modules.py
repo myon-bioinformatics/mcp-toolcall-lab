@@ -11,7 +11,7 @@ BUILDER = ROOT / "tools/build/browser-modules"
 CLI = load_cli_args()
 
 
-@pytest.mark.parametrize("name", ["exceljs", "plotly"])
+@pytest.mark.parametrize("name", ["exceljs", "plotly", "3dmol", "fflate"])
 def test_adopted_receipt_contract(name, tmp_path):
     module = runpy.run_path(str(BUILDER / "build.py"))
     provider = module["ADOPTED"][name]
@@ -25,7 +25,7 @@ def test_adopted_receipt_contract(name, tmp_path):
                 [{**rows[0], **{key: "changed" for key in provider["origin"]}}, rows[1]]):
         with pytest.raises(ValueError):
             select(name, {"schema": "js-adopt/1", "files": bad})
-    if name == "plotly":
+    if "git_blobs" in provider:
         sources = select(name, {"schema": "js-adopt/1", "files": rows})
         for row in rows:
             path = tmp_path / row["destination"]
@@ -35,12 +35,17 @@ def test_adopted_receipt_contract(name, tmp_path):
             module["verify_original_blobs"](name, tmp_path, sources)
 
 
-@pytest.mark.parametrize("name", ["exceljs", "plotly"])
-def test_prepare_adopted_uses_declared_paths_and_canonical_provider(name, tmp_path):
+@pytest.mark.parametrize("name,command,license_id", [
+    ("exceljs", "add-npm", "MIT"),
+    ("plotly", "add", "MIT"),
+    ("3dmol", "add-npm", "BSD-3-Clause"),
+    ("fflate", "add-npm", "MIT"),
+])
+def test_prepare_adopted_uses_declared_paths_and_canonical_provider(name, command, license_id, tmp_path):
+    from unittest.mock import patch
     module = runpy.run_path(str(BUILDER / "build.py"))
     prepare = module["prepare_adopted"]
     provider = module["ADOPTED"][name]
-    from unittest.mock import patch
     root = tmp_path / "moved 日本語"
     tool = tmp_path / "adopt.py"
     with patch.object(prepare.__globals__["_cli"], "run_command") as run:
@@ -49,15 +54,13 @@ def test_prepare_adopted_uses_declared_paths_and_canonical_provider(name, tmp_pa
     for call, (key, (source, destination)) in zip(run.call_args_list, provider["files"].items(), strict=True):
         target = Path(destination)
         origin = provider["origin"]
-        command = ("add-npm", origin["package"], origin["version"]) if origin["source"] == "npm" else (
-            "add", origin["repository"], origin["ref"])
+        identity = (origin["package"], origin["version"]) if command == "add-npm" else (origin["repository"], origin["ref"])
+        rename = ("--as", target.name) if command == "add-npm" else ()
         assert call.args[0].argv == (
             sys.executable, "-S", str(tool.resolve()), "--root", str(root.resolve()),
-            *command, source, "--name", key, "--as", target.name, "--dest", target.parent.as_posix(),
-            "--license", provider["license"])
-        assert call.kwargs["cwd"] == root.resolve()
-        assert call.kwargs["check"] and call.kwargs["timeout"] == 180
-        assert call.kwargs["max_output_bytes"] == 4_000_000
+            command, *identity, source, "--name", key, *rename,
+            "--dest", target.parent.as_posix(), "--license", license_id)
+        assert call.kwargs == {"cwd": root.resolve(), "timeout": 180, "check": True, "max_output_bytes": 4_000_000}
 
 
 def test_python_entry_module_without_node(tmp_path):
@@ -250,7 +253,6 @@ def test_real_browser_modules(tmp_path):
                                timeout=180, check=True, max_output_bytes=4_000_000).stdout
     run("npm", "ci", "--prefix", BUILDER, "--ignore-scripts")
     adopt = tmp_path / "adopt"
-    adopt.mkdir()
     prepare = runpy.run_path(str(BUILDER / "build.py"))["prepare_adopted"]
     for name in ("exceljs", "plotly"):
         prepare(name, adopt, tool)
@@ -330,8 +332,7 @@ def check_plotly_browser(output):
         await_(js.react(js.root, [{"type": "bar", "y": [8, 5, 3]}], js.layout, js.config)),
     ]
     source = entry_module({"./plotly.min.mjs": {"default": "Plotly", "newPlot": "newPlot",
-                                               "react": "react", "purge": "purge",
-                                               "renderFigure": "renderFigure"},
+                                               "react": "react", "purge": "purge", "renderFigure": "renderFigure"},
                            "./exceljs.mjs": ("Workbook",)}, body,
         data={"traces": traces, "sheet": "測定値", "row": [3, 5]}, consts={
             "book": new(js.Workbook),
@@ -435,31 +436,31 @@ def observe_module(output, module, source, markup, css="", *, software_gl=False)
     ("fflate", "0.8.3", "esm/browser.js", "MIT"),
     ("3dmol", "2.5.5", "build/3Dmol.es6-min.js", "BSD-3-Clause"),
 ])
-def test_native_browser_modules(name, version, member, license_id):
+def test_native_browser_modules(name, version, member, license_id, monkeypatch):
     """Adopt official ESM byte-for-byte without any JS build."""
     tool = os.environ.get("MAKIMONO_JS_ADOPT")
     if not tool:
         pytest.skip("real npm asset lane not requested")
     output = ROOT / "test-results/browser-modules/native" / name
-    output.mkdir(parents=True, exist_ok=True)
-    for path, key, target in ((member, name, name + ".mjs"),
-                              ("LICENSE", name + "-license", name + ".LICENSE.txt")):
-        CLI.run_command(CLI.Command([sys.executable, "-S", str(Path(tool).resolve()),
-            "--root", str(output), "add-npm", name, version, path,
-            "--name", key, "--as", target, "--dest", "assets", "--license", license_id]),
-            timeout=180, check=True, max_output_bytes=2_000_000, env={**os.environ, "PATH": ""})
-    CLI.run_command(CLI.Command([sys.executable, "-S", str(Path(tool).resolve()),
-        "--root", str(output), "check"]), timeout=120, check=True, env={**os.environ, "PATH": ""})
+    builder = runpy.run_path(str(BUILDER / "build.py"))
+    with monkeypatch.context() as no_node:
+        no_node.setenv("PATH", "")
+        builder["prepare_adopted"](name, output, tool)
+        built = builder["build_adopted"](name, output / "site", output, tool)
     lock = json.loads((output / "js.lock.json").read_text(encoding="utf-8"))
     rows = {row["name"]: row for row in lock["files"]}
     assert set(rows) == {name, name + "-license"} and len(lock["files"]) == 2
     row = rows[name]
-    module = "assets/" + name + ".mjs"
-    assert (row["package"], row["version"], row["path"], row["destination"]) == (name, version, member, module)
+    adopted = "assets/" + name + ".mjs"
+    assert (row["package"], row["version"], row["path"], row["destination"]) == (name, version, member, adopted)
+    assert row["license"] == rows[name + "-license"]["license"] == license_id
     assert row["tarball_integrity"] == rows[name + "-license"]["tarball_integrity"]
-    data = (output / module).read_bytes()
+    data = (output / adopted).read_bytes()
     assert len(data) == row["bytes"]
     assert hashlib.sha256(data).hexdigest() == row["sha256"]
+    module = "site/" + name + ".mjs"
+    assert built["native"] and built["module"]["sha256"] == row["sha256"]
+    assert (output / module).read_bytes() == data and (output / "site" / (name + ".LICENSE.txt")).is_file()
     if name == "fflate":
         assert row["tarball_integrity"] == "sha512-tbZNuJrLwGUp3zshBtdy4W+ORxZuIh8a5ilyIEQDC5rY1f3U20JMry0Ll3WBzU58EZKsEuJFXhb5gwv8CsPvgA=="
         cases = check_fflate_browser(output, module)
