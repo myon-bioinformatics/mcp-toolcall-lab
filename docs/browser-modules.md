@@ -211,13 +211,10 @@ consumer boundary. Both consumers retain their real-audio browser checks.
 The generated module, licenses and receipt are build outputs.
 
 ExcelJS uses the parent `js_adopt.py` on `main` (🔁, as CI checks it out).
-Set ADOPT to its actual checkout path. Acquire the two upstream files in a fresh workspace, then build:
+Set ADOPT to its actual checkout path. The builder stages the declared files in a temporary workspace using js_adopt; pass `--adopt-root DIR` only to rebuild from an existing verified workspace.
 
 ```sh
-mkdir -p /tmp/exceljs-adopt
-python -S "$ADOPT" --root /tmp/exceljs-adopt add-npm exceljs 4.4.0 dist/exceljs.min.js --name exceljs --dest assets --license MIT
-python -S "$ADOPT" --root /tmp/exceljs-adopt add-npm exceljs 4.4.0 LICENSE --name exceljs-license --as exceljs.LICENSE.txt --dest assets --license MIT
-python -S tools/build/browser-modules/build.py exceljs /tmp/assets --adopt-root /tmp/exceljs-adopt --adopt-tool "$ADOPT"
+python -S tools/build/browser-modules/build.py exceljs /tmp/assets --adopt-tool "$ADOPT"
 ```
 
 `exceljs.mjs` exports `Workbook` and the upstream default object. It is
@@ -241,10 +238,7 @@ Acquire the reviewed official release commit and license through the same
 `js_adopt` provider, not a second fetcher:
 
 ```sh
-mkdir -p /tmp/plotly-adopt
-python -S "$ADOPT" --root /tmp/plotly-adopt add plotly/plotly.js bea2af3a45cc1b8753120b00f7f719f03e6ae528 dist/plotly.min.js --name plotly --dest assets/plotly --license MIT
-python -S "$ADOPT" --root /tmp/plotly-adopt add plotly/plotly.js bea2af3a45cc1b8753120b00f7f719f03e6ae528 LICENSE --name plotly-license --dest assets/plotly --license MIT
-python -S tools/build/browser-modules/build.py plotly /tmp/assets --adopt-root /tmp/plotly-adopt --adopt-tool "$ADOPT"
+python -S tools/build/browser-modules/build.py plotly /tmp/assets --adopt-tool "$ADOPT"
 ```
 
 The builder checks the independently pinned original Git blobs as well as
@@ -268,8 +262,7 @@ source = entry_module(
 Pass a DRAgoWing figure's `to_dict()` in place of the dictionary when
 available; PSWB's existing `module_script()` embeds the entry into HTML.
 The module exports the full Plotly default object plus `newPlot`,
-`react` and `purge`; it does not replace the upstream renderer or
-require Node at browser runtime. Some Plotly trace types require additional
+`react`, `purge` and `renderFigure(root, figure, options)`; the latter passes the figure data and caller-supplied layout/config overrides to `react`. It does not replace the upstream renderer or require Node at browser runtime. Some Plotly trace types require additional
 assets or WebGL; the closed ESM check is not a universal offline guarantee.
 
 Each output comes with its existing provider or adoption receipt, exact
@@ -294,13 +287,9 @@ provides `esm/browser.js`. Acquire with the existing js-adopt, then let the same
 builder deliver them (no Node, no esbuild, no second recipe):
 
 ```sh
-mkdir -p /tmp/native-modules
-python -S "$ADOPT" --root /tmp/native-modules add-npm 3dmol 2.5.5 build/3Dmol.es6-min.js --name 3dmol --as 3dmol.mjs --dest assets --license BSD-3-Clause
-python -S "$ADOPT" --root /tmp/native-modules add-npm 3dmol 2.5.5 LICENSE --name 3dmol-license --as 3dmol.LICENSE.txt --dest assets --license BSD-3-Clause
-python -S tools/build/browser-modules/build.py 3dmol /tmp/assets --adopt-root /tmp/native-modules --adopt-tool "$ADOPT"
+python -S tools/build/browser-modules/build.py 3dmol /tmp/assets --adopt-tool "$ADOPT"
+python -S tools/build/browser-modules/build.py fflate /tmp/assets --adopt-tool "$ADOPT"
 ```
-
-(`fflate` likewise: `add-npm fflate 0.8.3 esm/browser.js --name fflate --as fflate.mjs` and its `LICENSE`.)
 The builder pins the npm tarball integrity and the Git blobs of the module and
 its license, runs `js_adopt check`, and writes `3dmol.mjs` byte for byte with
 `3dmol.LICENSE.txt` and `3dmol.build.json` (bytes, gzip bytes, SHA-256).
