@@ -48,10 +48,11 @@ def baseline_module_source(commit):
     A baseline may predate a package rename, so the path is found in the commit's tree
     instead of being built from the current package name.
     """
-    names = subprocess.check_output(['git', 'ls-tree', '-r', '--name-only', commit, '--', 'src'], text=True).splitlines()
-    found = [name for name in names if name.count('/') == 2 and name.endswith('/budget_compression.py')]
+    names = subprocess.check_output(['git', 'ls-tree', '-r', '--name-only', commit, '--', 'src', 'makimonolib'], text=True).splitlines()
+    found = [name for name in names if name == 'makimonolib/budget_compression.py'
+             or (name.startswith('src/') and name.count('/') == 2 and name.endswith('/budget_compression.py'))]
     if len(found) != 1:
-        raise SystemExit(f'baseline {commit} must contain exactly one src/<package>/budget_compression.py, found {found}')
+        raise SystemExit(f'baseline {commit} must contain exactly one budget_compression.py in its implementation package, found {found}')
     [path] = found
     return subprocess.check_output(['git', 'show', commit + ':' + path])
 

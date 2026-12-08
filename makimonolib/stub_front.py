@@ -487,7 +487,7 @@ def collect_revision(
     The checkout identity (``checkout_head``) and status (``git_status``) come from the locked
     gh_identity; Actions refs and ``GITHUB_SHA`` never replace them. ``dirty`` is null when the status
     cannot be observed, and ignores the default ``_site/`` tree and ``ignore_paths`` so the generated
-    Pages output cannot mark a clean source tree dirty. ``version`` is ``makimonolib.__version__`` if that
+    Pages output cannot mark a clean source tree dirty. ``version`` is ``makimono.__version__`` if that
     attribute exists, else null.
     """
     import makimono as lab

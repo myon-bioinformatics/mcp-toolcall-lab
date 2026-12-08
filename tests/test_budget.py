@@ -44,10 +44,10 @@ def _commit_tree(repo, files):
     return subprocess.check_output(['git', 'rev-parse', 'HEAD'], cwd=repo, text=True).strip()
 
 
-@pytest.mark.parametrize('package', ['makimono', 'an_earlier_package_name'])
+@pytest.mark.parametrize('package', ['src/makimono', 'src/an_earlier_package_name', 'makimonolib'])
 def test_baseline_source_is_found_under_whatever_package_name_it_had(tmp_path, monkeypatch, package):
-    commit = _commit_tree(tmp_path, {f'src/{package}/budget_compression.py': f'MARK = {package!r}\n',
-                                     f'src/{package}/other.py': 'x = 1\n'})
+    commit = _commit_tree(tmp_path, {f'{package}/budget_compression.py': f'MARK = {package!r}\n',
+                                     f'{package}/other.py': 'x = 1\n'})
     monkeypatch.chdir(tmp_path)
     assert compare.baseline_module_source(commit) == f'MARK = {package!r}\n'.encode()
 
@@ -63,6 +63,7 @@ def test_baseline_ignores_lookalike_files_outside_the_source_package(tmp_path, m
 @pytest.mark.parametrize('files', [
     {'src/pkg/other.py': 'x = 1\n'},
     {'src/a/budget_compression.py': 'a = 1\n', 'src/b/budget_compression.py': 'b = 1\n'},
+    {'src/a/budget_compression.py': 'a = 1\n', 'makimonolib/budget_compression.py': 'b = 1\n'},
     {'src/pkg/sub/budget_compression.py': 'a = 1\n', 'budget_compression.py': 'b = 1\n'},
 ])
 def test_baseline_without_exactly_one_budget_module_is_rejected(tmp_path, monkeypatch, files):

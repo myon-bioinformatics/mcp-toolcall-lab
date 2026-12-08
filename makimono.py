@@ -13,6 +13,7 @@ _EXPORTS = {
     "NodeArgumentError": "esm",
     "call_node": "esm",
     "python_room_source": "pyodide",
+    "invoke_json": "pyodide",
     "prepare_model_file": "model_prepare",
     "verify_model_file": "model_prepare",
     "IntegrityError": "model_prepare",

@@ -65,10 +65,11 @@ def test_installed_layout_includes_the_locked_markdown_provider(tmp_path) -> Non
 
     config = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))
     includes = config["tool"]["hatch"]["build"]["targets"]["wheel"]["force-include"]
-    package = tmp_path / "makimono"
+    package = tmp_path / "makimonolib"
     shutil.copytree(ROOT / "makimonolib", package, ignore=shutil.ignore_patterns("__pycache__"))
+    shutil.copyfile(ROOT / "makimono.py", tmp_path / "makimono.py")
     for rel in ("vendor/cli_args.py", "vendor/markdown.py", "vendor/markdown-LICENSE", "vendor.lock.json"):
-        expected = "makimono/cli_args.py" if rel == "vendor/cli_args.py" else "makimono/" + rel
+        expected = "makimonolib/cli_args.py" if rel == "vendor/cli_args.py" else "makimonolib/" + rel
         assert includes[rel] == expected
         target = tmp_path / includes[rel]
         target.parent.mkdir(parents=True, exist_ok=True)
@@ -79,7 +80,10 @@ from pathlib import Path
 sys.path.insert(0, sys.argv[1])
 from makimonolib import markdown_lib
 from makimonolib.vendor_support import REPO_ROOT, load_cli_args
-root = Path(sys.argv[1]) / "makimono"
+import makimono
+root = Path(sys.argv[1]) / "makimonolib"
+assert Path(makimono.__file__).resolve() == root.parent / "makimono.py"
+assert makimono.load_markdown is markdown_lib.load_markdown
 assert REPO_ROOT == root
 assert Path(load_cli_args().__file__).resolve() == root / "cli_args.py"
 assert markdown_lib.load_markdown() is markdown_lib.load_markdown()
@@ -841,7 +845,7 @@ def test_collect_revision_git_unavailable_is_unknown_not_clean(monkeypatch) -> N
 
 def test_collect_revision_reads_package_version_when_present(monkeypatch) -> None:
     _stub_identity(monkeypatch, available=False)
-    monkeypatch.setattr("makimonolib.__version__", "9.9.9", raising=False)
+    monkeypatch.setattr("makimono.__version__", "9.9.9", raising=False)
     meta = collect_revision({})
     assert meta["version"] == "9.9.9"
 

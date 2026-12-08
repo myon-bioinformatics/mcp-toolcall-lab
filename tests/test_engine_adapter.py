@@ -503,7 +503,7 @@ def test_replay_selection_preserves_existing_case_results_and_errors(tmp_path, c
 def test_standalone_list_without_site_packages(tmp_path, module):
     (tmp_path / 'sample.json').write_text('not JSON')
     env = dict(os.environ, PYTHONPATH=str(Path(__file__).resolve().parents[1]))
-    result = run_command(Command([sys.executable, '-S', '-m', 'makimono.' + module, 'replay',
+    result = run_command(Command([sys.executable, '-S', '-m', 'makimonolib.' + module, 'replay',
                              '--fixtures', str(tmp_path), '--case', 'sample', '--list']),
                             env=env)
     assert result.returncode == 0, result.stderr

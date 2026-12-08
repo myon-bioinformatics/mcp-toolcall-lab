@@ -147,7 +147,8 @@ def test_public_esm_api_is_the_owning_function():
     import makimono
     from makimonolib.esm import call_node, NodeArgumentError
     from makimonolib.model_prepare import prepare_model_file
-    from makimonolib.pyodide import python_room_source
+    from makimonolib.pyodide import invoke_json, python_room_source
+    assert makimono.invoke_json is invoke_json
     assert makimono.call_node is call_node
     assert makimono.NodeArgumentError is NodeArgumentError
     assert makimono.prepare_model_file is prepare_model_file
