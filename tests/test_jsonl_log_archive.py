@@ -361,3 +361,25 @@ def test_version_one_normalized_index_falls_back(tmp_path, monkeypatch):
     assert legacy._candidate_blocks("xA") is None
     assert legacy.search("xA") == _literal_lines(src, "xA")
     assert legacy.search("ΟΣ") == _literal_lines(src, "ΟΣ")
+
+
+@pytest.mark.parametrize("raw", [
+    b"", b"\n", b"a\r\n\r\nb\rc", "a\u2028b\u0085c\n日本語\n".encode(),
+])
+def test_archive_reads_source_once_and_preserves_byte_count(tmp_path, monkeypatch, raw):
+    source, dest = tmp_path / "input.jsonl", tmp_path / "result.jlogarc"
+    source.write_bytes(raw)
+    expected = _literal_lines(source, "")
+    original = Path.open
+    calls = []
+    def observed(path, *args, **kwargs):
+        if path == source:
+            calls.append(1)
+        return original(path, *args, **kwargs)
+    monkeypatch.setattr(Path, "open", observed)
+    result = build_archive(source, dest)
+    archive = JsonlArchive(dest)
+    assert calls == [1]
+    assert result["source_bytes"] == archive.meta["source_bytes"] == len(raw)
+    assert result["lines"] == len(expected)
+    assert [(n, archive.get_line(n)) for n, _ in expected] == expected
