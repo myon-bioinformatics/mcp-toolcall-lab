@@ -227,3 +227,20 @@ await assert.rejects(room.call("hang", [], undefined, {timeoutMs: 5}), /timed ou
 assert.equal(lost.length, 2); assert.equal(workers[1].terminated, 1);
 await room.boot(); room.close(); assert.equal(lost.length, 2); assert.equal(workers[2].terminated, 1); assert.equal(room.ready, false);
 """)
+
+
+def test_invoke_json_calls_public_providers_without_browser_or_adapter():
+    from makimono.pyodide import invoke_json
+
+    assert invoke_json("math", "dist", '{"args":[[0,0],[3,4]]}') == "5.0"
+    assert invoke_json("builtins", "dict", '{"kwargs":{"x":[1,2],"name":"日本語"}}') == '{"x": [1, 2], "name": "日本語"}'
+    for module, function in (("math", "_private"), ("math..other", "dist"), ("_private", "x")):
+        with pytest.raises(ValueError, match="public"):
+            invoke_json(module, function, "{}")
+    for payload in ('[]', '{"args":{}}', '{"kwargs":[]}', '{"other":1}'):
+        with pytest.raises(ValueError):
+            invoke_json("math", "dist", payload)
+    with pytest.raises(TypeError):
+        invoke_json("math", "dist", "{}")
+    with pytest.raises(ValueError):
+        invoke_json("math", "log", '{"args":[0]}')

@@ -6,7 +6,31 @@ PSWB owns that generic Worker transport and the DOM/UI composition. No UI or
 provider package is imported here, so this source can be vendored byte-for-byte.
 """
 
-__all__ = ["python_room_source"]
+import importlib, json
+
+__all__ = ["python_room_source", "invoke_json"]
+
+
+def invoke_json(module: str, function: str, request: str) -> str:
+    """Invoke a declared public provider with JSON arguments and return JSON text.
+
+    The embedding application chooses the module and function; untrusted input
+    belongs in request.args or request.kwargs, never in the provider identity.
+    No eval, execution of generated Python, or browser-only imports are needed.
+    """
+    def public(name):
+        return isinstance(name, str) and name.isidentifier() and not name.startswith("_")
+    if not isinstance(module, str) or not all(public(part) for part in module.split(".")) or not public(function):
+        raise ValueError("expected public module and function names")
+    payload = json.loads(request)
+    if not isinstance(payload, dict) or set(payload) - {"args", "kwargs"}:
+        raise ValueError("expected JSON args/kwargs object")
+    args, kwargs = payload.get("args", []), payload.get("kwargs", {})
+    if not isinstance(args, list) or not isinstance(kwargs, dict):
+        raise ValueError("expected positional array and keyword object")
+    target = getattr(importlib.import_module(module), function)
+    return json.dumps(target(*args, **kwargs), ensure_ascii=False, allow_nan=False)
+
 
 
 def python_room_source() -> str:
