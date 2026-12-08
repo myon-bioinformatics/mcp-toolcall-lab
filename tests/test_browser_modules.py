@@ -364,10 +364,15 @@ await renderFigure(root, {data: [{...input.traces[0], y: row}], layout, config},
                    {layout: {title: {text: '測定値'}}, config: {displayModeBar: false}});
 if (root.data[0].y.join(',') !== '3,5') throw Error('renderFigure did not update');
 if (root.layout.title.text !== '測定値') throw Error('caller layout options were lost');
-if (Object.hasOwn(globalThis, 'Plotly')) throw Error('Plotly escaped the module');
+const prior = globalThis.__makimonoPriorPlotly;
+const actual = Object.getOwnPropertyDescriptor(globalThis, 'Plotly');
+if (prior === undefined ? actual !== undefined :
+    !actual || actual.value !== prior || actual.enumerable || !actual.configurable || !actual.writable)
+    throw Error('Plotly changed the preexisting global descriptor');
 const bounds = root.getBoundingClientRect();
 window.receipt = {version: Plotly.version, types: observations, updated: [...root.data[0].y],
                   sheet: sheet.name, import_mode: 'static', symbolic_body: true,
+                  plotly_global_preexisting: prior !== undefined,
                   label, proto_ok: Object.hasOwn(metadata, '__proto__') &&
                       metadata.__proto__.value === 7 && Object.getPrototypeOf(metadata) === Object.prototype,
                   initializer_value: initialized,
@@ -383,6 +388,7 @@ window.receipt = {version: Plotly.version, types: observations, updated: [...roo
         assert observed["updated"] == [3, 5]
         assert observed["sheet"] == "測定値" and observed["import_mode"] == "static"
         assert observed["symbolic_body"]
+        assert observed["plotly_global_preexisting"] == (observed["width"] == 1280 and observed["theme"] == "github-like")
         assert observed["label"] == "日本語</script>🧬" and observed["proto_ok"]
         assert observed["initializer_value"] == 8
         assert 0 < observed["chart_width"] <= observed["width"]
@@ -409,6 +415,18 @@ def observe_module(output, module, source, markup, css="", *, software_gl=False)
                 page = browser.new_page(viewport={"width": width, "height": 720})
                 errors, external = [], []
                 page.on("pageerror", lambda error: errors.append(str(error)))
+                page.add_init_script("""
+                    addEventListener("error", e => { window.__makimonoModuleError = e.message || String(e.target?.src || "resource error"); }, true);
+                    addEventListener("unhandledrejection", e => { window.__makimonoModuleError = String(e.reason); });
+                """)
+                if "plotly.min.mjs" in names and width == 1280 and theme == "github-like":
+                    page.add_init_script("""
+                        globalThis.__makimonoPriorPlotly = {marker: 17};
+                        Object.defineProperty(globalThis, "Plotly", {
+                            value: globalThis.__makimonoPriorPlotly,
+                            writable: true, configurable: true, enumerable: false
+                        });
+                    """)
                 document = ui.render_document(theme=theme, css=ui.core_css(theme) + "\n" + css,
                     trusted_html=markup + ui.module_script(source))
                 def route(request):
@@ -424,9 +442,10 @@ def observe_module(output, module, source, markup, css="", *, software_gl=False)
                         request.abort()
                 page.route("**/*", route)
                 page.goto(origin + "/nested/index.html")
-                page.wait_for_function("window.receipt !== undefined", timeout=30_000)
+                page.wait_for_function("window.receipt !== undefined || window.__makimonoModuleError !== undefined", timeout=30_000)
+                module_error = page.evaluate("window.__makimonoModuleError ?? null")
+                assert module_error is None and not errors and not external, (module_error, errors, external)
                 observed = page.evaluate("window.receipt")
-                assert not errors and not external, (errors, external)
                 cases.append({"theme": theme, "width": width, **observed})
                 page.close()
     return cases
