@@ -1,6 +1,6 @@
 # GitHub-ops MCP server (read-only v1)
 
-`src/makimono/github_ops_server.py` is a separate FastMCP server that exposes
+`makimonolib/github_ops_server.py` is a separate FastMCP server that exposes
 read-only GitHub observations as MCP tools. GitHub reads come from the vendored
 [`gh_identity.py`](../vendor/gh_identity.py) (GHI), the fleet's one read-only
 GitHub observer; the vendored [`gh_ops.py`](../vendor/gh_ops.py) (the parent's
@@ -15,7 +15,7 @@ that variable is set — best-effort: a middleware-API mismatch is swallowed,
 never a reason the GitHub tools stop working.
 
 No Ironmate/GitHub tool already existed in this repo:
-[`mcp_client.py`](../src/makimono/mcp_client.py) is a
+[`mcp_client.py`](../makimonolib/mcp_client.py) is a
 generic, business-logic-free adapter that only logs whatever MCP tool call a
 caller hands it (see [`docs/mcp-client-call.md`](mcp-client-call.md)) — it is not
 a GitHub client and has no `gh_ops`-shaped operations to align with, so this
@@ -26,7 +26,7 @@ is new surface, not a duplicate.
 ```bash
 pip install -e '.[test]'   # or: pip install "fastmcp>=4.1.1"
 export GITHUB_TOKEN=ghp_...   # or GH_TOKEN; omit for unauthenticated (low rate limit) reads
-python -m makimono.github_ops_server
+python -m makimonolib.github_ops_server
 ```
 
 Streamable HTTP at `/mcp`, defaulting to `http://127.0.0.1:8010/mcp`

@@ -38,7 +38,7 @@ The second way in needs no API client and no network from this process: open
 `https://pokeapi.co/api/v2/pokemon/ditto` in a browser (its raw JSON, or "view source"), copy the text, and hand it over:
 
 ```sh
-python -m makimono.source_access request.json
+python -m makimonolib.source_access request.json
 # {"provider": "pokeapi", "operation": "source", "arguments": {"source": {…pasted JSON object…}}}
 ```
 
@@ -49,10 +49,10 @@ Wikipedia tool: structured provider data when an API exists, saved page source w
 
 ## Capture once (explicit local CLI)
 
-From an installed checkout, or with `PYTHONPATH=src`:
+From an installed checkout, or with `PYTHONPATH=.`:
 
 ```sh
-python -m makimono.source_access snapshot.json --fetch-url https://github.com/myon-bioinformatics/MAKIMONO --allow-network
+python -m makimonolib.source_access snapshot.json --fetch-url https://github.com/myon-bioinformatics/MAKIMONO --allow-network
 ```
 
 Capture uses one GET, a 15-second urllib timeout, a 2 MiB response bound, and no
@@ -78,7 +78,7 @@ reviewed/synthetic fixtures for shared CI. No visitor data is auto-uploaded.
 For a saved UTF-8 HTML file, use the same dispatcher directly (no network):
 
 ```sh
-python -m makimono.source_access snapshot.html --html-url https://example.test/page
+python -m makimonolib.source_access snapshot.html --html-url https://example.test/page
 ```
 
 This returns the canonical HTML extraction result with its snapshot content hash
@@ -87,7 +87,7 @@ and no fetch time or response hash. The input is read-only and bounded to 2 MiB.
 ```python
 import json
 from pathlib import Path
-from makimono.source_access import default_registry
+from makimonolib.source_access import default_registry
 
 snapshot = json.loads(Path('snapshot.json').read_text(encoding='utf-8'))
 request = {
@@ -99,7 +99,7 @@ result = default_registry().invoke(**request)  # no network
 ```
 
 ```sh
-python -m makimono.source_access request.json
+python -m makimonolib.source_access request.json
 ```
 
 The CLI emits JSON and returns 0 on success, 2 on operation/input/transport errors.
@@ -125,7 +125,7 @@ urllib experiment; Python runtime delivery to Pages is outside this PR.
 ## Verification and next slice
 
 ```sh
-PYTHONPATH=src uv run pytest tests/test_source_access.py --junitxml=source-access.xml
+PYTHONPATH=. uv run pytest tests/test_source_access.py --junitxml=source-access.xml
 ```
 
 Tests inject transport and block sockets: one GET followed by repeated extractions,

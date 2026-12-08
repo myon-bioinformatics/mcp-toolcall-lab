@@ -22,8 +22,8 @@ import argparse, json, os, sys, urllib.error, urllib.request
 from datetime import datetime, UTC; from fnmatch import fnmatch; from pathlib import Path; from typing import Any
 
 if __name__ == "__main__":
-    sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
-from makimono.model_prepare import IntegrityError, prepare_model_file
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from makimonolib.model_prepare import IntegrityError, prepare_model_file
 
 HF_API = "https://huggingface.co/api/models"
 # Verified to exist via the Hugging Face Hub connector (this sandbox's own

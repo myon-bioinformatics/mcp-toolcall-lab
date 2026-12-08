@@ -1,7 +1,7 @@
 """Real Open WebUI in Docker: type, click Send, then assert the product wire loop.
 
-Selectors and login live in ``makimono.frontends`` /
-``makimono.chat_ui``. This module does not invent a second protocol:
+Selectors and login live in ``makimonolib.frontends`` /
+``makimonolib.chat_ui``. This module does not invent a second protocol:
 it reads the OpenAI mock log and the MCP JSONL the mocks already write.
 """
 
@@ -12,17 +12,17 @@ from pathlib import Path
 
 import pytest
 
-from makimono.antipatterns import write_observation
-from makimono.chat_ui import (
+from makimonolib.antipatterns import write_observation
+from makimonolib.chat_ui import (
     classify_send_result,
     enable_mcp_picker,
     login,
     type_and_send,
     wait_for_assistant,
 )
-from makimono.frontends import OPENWEBUI
-from makimono.mock.common import read_jsonl
-from makimono.trace_probe import snapshot_trace
+from makimonolib.frontends import OPENWEBUI
+from makimonolib.mock.common import read_jsonl
+from makimonolib.trace_probe import snapshot_trace
 from tests.real_chat_ui.openwebui_loop import (
     attach_openwebui_chat_api_collector,
     assert_openwebui_tool_loop,

@@ -3,9 +3,9 @@
 from itertools import permutations, product
 import unittest
 
-from makimono.jev_backend import KeywordBackend
-from makimono.jev_router import apply_nli
-from makimono.mcp_inprocess import Session
+from makimonolib.jev_backend import KeywordBackend
+from makimonolib.jev_router import apply_nli
+from makimonolib.mcp_inprocess import Session
 
 
 PROMPTS = {

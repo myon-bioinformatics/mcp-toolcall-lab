@@ -27,7 +27,7 @@ jobs:
         with:
           candidate-versions: "3.12"
           case: >-
-            {"script":"src/makimono/char_compress.py","args":["--limit","65","In order to reduce the number of characters, for example, shorten this."]}
+            {"script":"makimonolib/char_compress.py","args":["--limit","65","In order to reduce the number of characters, for example, shorten this."]}
 
   changes:
     name: Change detection

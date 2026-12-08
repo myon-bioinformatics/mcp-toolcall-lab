@@ -16,10 +16,11 @@ ENV LD_LIBRARY_PATH=/app
 # Fail before downloading the model, preserving loader diagnostics in CI.
 RUN /app/llama-server --version
 COPY scripts/fetch_tiny_cpu_gguf.py ./scripts/
-COPY src/makimono/__init__.py src/makimono/model_prepare.py src/makimono/_cacherecycle.py ./src/makimono/
+COPY makimonolib/__init__.py makimonolib/model_prepare.py makimonolib/_cacherecycle.py ./makimonolib/
 # Existing commit/size/SHA-pinned public model. No credentials or inference API.
 RUN python3 -S scripts/fetch_tiny_cpu_gguf.py /models/model.gguf
-COPY src ./src
+COPY makimonolib ./makimonolib
+COPY makimono.py ./makimono.py
 COPY vendor ./vendor
 COPY vendor.lock.json LICENSE ./
 COPY scripts/build_portable_pages.py scripts/check_incremental_summary_build.py ./scripts/
@@ -33,7 +34,7 @@ ARG REVIEWED_CORPUS
 ARG CASE_OFFSET=0
 ARG CASE_LIMIT=16
 ENV GITHUB_RUN_ID=$BUILD_RUN GITHUB_RUN_ATTEMPT=$BUILD_ATTEMPT
-ENV PYTHONPATH=/source/src
+ENV PYTHONPATH=/source
 # The cache is local to this builder, never copied wholesale into public output.
 # A fresh hosted runner has no prior cache unless deliberately restored by its owner.
 RUN --mount=type=cache,target=/summary-cache \

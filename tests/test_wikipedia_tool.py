@@ -16,11 +16,11 @@ from urllib.request import urlopen
 import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
-from makimono.catalog import AVAILABLE_TOOLS, dispatch_tool, search_municipalities, search_stations, search_transaction_prices
-from makimono.stub_front import (
+from makimonolib.catalog import AVAILABLE_TOOLS, dispatch_tool, search_municipalities, search_stations, search_transaction_prices
+from makimonolib.stub_front import (
     DEFAULT_CORPUS, StubState, WIKI_EXTRACT_NOTE, WIKI_PAGES_DISCLAIMER, load_corpus, make_handler, render_wiki_page, write_pages,
 )
-from makimono.wikipedia_tool import (
+from makimonolib.wikipedia_tool import (
     FIXTURE_ENV, WikipediaArticle, WikipediaExtractCache, WikipediaFetchError, _wiki_headings_to_atx, fetch_article_sections,
     fetch_wikipedia_article, fetch_wikipedia_section, get_article_cache, load_wikipedia_article, reset_article_cache,
 )
@@ -60,7 +60,7 @@ def _mock_extract_response(monkeypatch: pytest.MonkeyPatch, *, title: str, extra
     def fake_urlopen(request, timeout=0):  # noqa: ARG001
         return _FakeResponse(payload)
 
-    import makimono.wikipedia_tool as wt
+    import makimonolib.wikipedia_tool as wt
 
     monkeypatch.setattr(wt.urllib.request, "urlopen", fake_urlopen)
 
@@ -71,7 +71,7 @@ def _mock_missing_page(monkeypatch: pytest.MonkeyPatch, *, title: str) -> None:
     def fake_urlopen(request, timeout=0):  # noqa: ARG001
         return _FakeResponse(payload)
 
-    import makimono.wikipedia_tool as wt
+    import makimonolib.wikipedia_tool as wt
 
     monkeypatch.setattr(wt.urllib.request, "urlopen", fake_urlopen)
 
@@ -140,7 +140,7 @@ def test_fetch_article_sections_raises_on_network_error(monkeypatch: pytest.Monk
     def always_fails(request, timeout=0):  # noqa: ARG001
         raise URLError("no route")
 
-    import makimono.wikipedia_tool as wt
+    import makimonolib.wikipedia_tool as wt
 
     monkeypatch.setattr(wt.urllib.request, "urlopen", always_fails)
     with pytest.raises(WikipediaFetchError, match="could not fetch"):
@@ -205,7 +205,7 @@ def test_shipped_fixture_is_used_instead_of_network(monkeypatch: pytest.MonkeyPa
     def fail_network(request, timeout=0):  # noqa: ARG001
         raise AssertionError("fixture path must not call urlopen")
 
-    import makimono.wikipedia_tool as wt
+    import makimonolib.wikipedia_tool as wt
 
     monkeypatch.setattr(wt.urllib.request, "urlopen", fail_network)
     article, lookup = load_wikipedia_article("Exampleville")
@@ -243,7 +243,7 @@ def _payload(*, title: str, extract: str, redirect_from: str | None = None, page
 
 
 def _install_urlopen(monkeypatch: pytest.MonkeyPatch, handler) -> None:
-    import makimono.wikipedia_tool as wt
+    import makimonolib.wikipedia_tool as wt
 
     monkeypatch.setattr(wt.urllib.request, "urlopen", handler)
 
@@ -568,7 +568,7 @@ def test_wiki_heading_options_show_atx_labels_but_bare_values(monkeypatch) -> No
     # title so heading lookup / the querystring round-trip is unaffected.
     import io
 
-    from makimono import wikipedia_tool as wt
+    from makimonolib import wikipedia_tool as wt
 
     payload = {
         "batchcomplete": "",
@@ -615,7 +615,7 @@ def test_wiki_heading_shows_section_body_without_html_injection(monkeypatch) -> 
 def test_wiki_escapes_extract_that_looks_like_html(monkeypatch) -> None:
     import io
 
-    from makimono import wikipedia_tool as wt
+    from makimonolib import wikipedia_tool as wt
 
     payload = {
         "batchcomplete": "",
@@ -673,7 +673,7 @@ def test_pages_tree_hosts_browser_wikipedia_mcp_not_local_wiki_or_try_it(tmp_pat
 
 
 def test_pages_wiki_applies_a_hash_delivered_after_mount():
-    script = ROOT / "src/makimono/static/pages_wiki.js"
+    script = ROOT / "makimonolib/static/pages_wiki.js"
     js = r"""
 const assert = require('node:assert/strict');
 const wiki = require(process.argv[1]);
@@ -719,7 +719,7 @@ assert.equal(app.session.fetches(), 0);
 
 
 def test_composer_page_links_to_wiki_without_implying_pages_backend() -> None:
-    from makimono.stub_front import _page
+    from makimonolib.stub_front import _page
 
     html = _page("chat_" + "c" * 24, [], sections=load_corpus(DEFAULT_CORPUS))
     assert 'href="/wiki"' in html
@@ -821,14 +821,14 @@ class MockCatalogTest(unittest.TestCase):
         # the dispatch boundary rather than hitting the network, since
         # this sandbox cannot reach en.wikipedia.org (see
         # tests/test_wikipedia_tool.py for the real fetch/parse coverage).
-        with mock.patch("makimono.catalog.fetch_wikipedia_section") as fetch:
+        with mock.patch("makimonolib.catalog.fetch_wikipedia_section") as fetch:
             fetch.return_value = [{"heading": "Geography", "body": "..."}]
             result = dispatch_tool("fetch_wikipedia_section", {"title": "Exampleville", "heading": "Geography"})
         fetch.assert_called_once_with("Exampleville", "Geography", lang="en")
         self.assertEqual(result, [{"heading": "Geography", "body": "..."}])
 
     def test_dispatch_tool_routes_to_fetch_wikipedia_article(self):
-        with mock.patch("makimono.catalog.fetch_wikipedia_article") as fetch:
+        with mock.patch("makimonolib.catalog.fetch_wikipedia_article") as fetch:
             fetch.return_value = {
                 "canonical_title": "Exampleville",
                 "lang": "en",

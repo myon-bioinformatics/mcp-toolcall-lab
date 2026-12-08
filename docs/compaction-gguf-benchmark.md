@@ -82,7 +82,7 @@ docker run --detach --name compaction-gguf --cpus=2 --memory=3g \
   -m /models/model.gguf --host 0.0.0.0 --port 8080 \
   --ctx-size 2048 --parallel 1 --threads 2
 # Wait for curl -f http://127.0.0.1:8080/health
-PYTHONPATH=src python -m makimono.compaction_gguf_benchmark \
+PYTHONPATH=. python -m makimonolib.compaction_gguf_benchmark \
   --out test-results/compaction-gguf-results.json \
   --model-file docker/stub-pages/models/model.gguf \
   --expected-sha256 2e8040ceae7815abe0dcb3540b9995eaa1fa0d2ca9e797d0a635ae4433c68c2d

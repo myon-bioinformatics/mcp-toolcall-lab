@@ -15,21 +15,21 @@ from urllib.parse import parse_qs, urlsplit
 import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
-from makimono import pixiv_dictionary_tool as pt
-from makimono.adapters.niconico_adapter import (
+from makimonolib import pixiv_dictionary_tool as pt
+from makimonolib.adapters.niconico_adapter import (
     VERSION_URL, build_search_url, classify_page, completion_state, content_url, fetch_json, fetch_version, next_delay_seconds, normalize_item,
     paged_search, snapshot_consistent,
 )
-from makimono.markdown_lib import parse_sections
-from makimono.pixiv_dictionary_tool import PixivDictionaryFetchError
-from makimono.pixiv_markup_normalize import PixivMarkupNormalizeError, normalize_pixiv_markup, pixiv_sections, pixiv_to_markdown
-from makimono.pixiv_source_extract import (
+from makimonolib.markdown_lib import parse_sections
+from makimonolib.pixiv_dictionary_tool import PixivDictionaryFetchError
+from makimonolib.pixiv_markup_normalize import PixivMarkupNormalizeError, normalize_pixiv_markup, pixiv_sections, pixiv_to_markdown
+from makimonolib.pixiv_source_extract import (
     PixivSourceExtractError, _ENGLISH_LABEL_RE, _PARENT_LABEL_RE, _labeled_field, _split_reading, extract_pixiv_source, fetch_pixiv_source_extract,
 )
-from makimono.stub_front import PAGES_PIXIV_JS_SOURCE, _pixiv_error_from_body, pixiv_page_response
+from makimonolib.stub_front import PAGES_PIXIV_JS_SOURCE, _pixiv_error_from_body, pixiv_page_response
 
 
-from makimono.vendor_support import load_cli_args
+from makimonolib.vendor_support import load_cli_args
 
 
 fleet = load_cli_args().load_vendored("makimono_fleet_check", Path(__file__).resolve().parents[1] / "vendor/fleet_check.py")
@@ -189,7 +189,7 @@ def test_article_pipeline_normalizes_observed_pixiv_tokens(monkeypatch):
 # Contracts for live Pixiv evidence in the stub-pages lane.
 
 def test_pixiv_adapter_uses_public_article_url_without_fixture_by_default() -> None:
-    source = (ROOT / "src" / "makimono" / "pixiv_dictionary_tool.py").read_text(encoding="utf-8")
+    source = (ROOT / "makimonolib" / "pixiv_dictionary_tool.py").read_text(encoding="utf-8")
     assert 'PIXIV_ARTICLE = "https://dic.pixiv.net/a/{title}"' in source
     assert "urllib.request.urlopen(request, timeout=TIMEOUT)" in source
     assert "MAKIMONO_PIXIV_FIXTURE" in source
@@ -217,7 +217,7 @@ def test_stub_pages_captures_real_pixiv_result_in_chromium_and_webkit() -> None:
     assert '"logs", "--tail=200", "stub-front"' in ci_checks
     assert "result-marker-missing" in ci_checks
     assert "source-url-missing" in ci_checks
-    assert workflow.count('"src/makimono/pixiv_dictionary_tool.py"') == 2
+    assert workflow.count('"makimonolib/pixiv_dictionary_tool.py"') == 2
 
 
 def test_live_pixiv_fetch_is_split_and_strictly_classified() -> None:
@@ -257,7 +257,7 @@ def test_pixiv_error_headers_are_ascii_safe_for_japanese_title(monkeypatch) -> N
             upstream_status=403,
         )
 
-    monkeypatch.setattr("makimono.stub_front.dispatch_tool", boom)
+    monkeypatch.setattr("makimonolib.stub_front.dispatch_tool", boom)
     status, body, headers = pixiv_page_response(title="ナルト")
     assert status == 502
     assert 'data-testid="pixiv-error"' in body
@@ -269,7 +269,7 @@ def test_pixiv_error_headers_are_ascii_safe_for_japanese_title(monkeypatch) -> N
 
 def test_pixiv_success_without_cache_reports_unknown(monkeypatch) -> None:
     monkeypatch.setattr(
-        "makimono.stub_front.dispatch_tool",
+        "makimonolib.stub_front.dispatch_tool",
         lambda name, arguments: {"canonical_title": arguments["title"], "markdown": "ok"},
     )
     status, body, headers = pixiv_page_response(title="NARUTO")
@@ -286,7 +286,7 @@ def test_pixiv_error_is_kept_in_body_not_wire_headers(monkeypatch) -> None:
             upstream_status=403,
         )
 
-    monkeypatch.setattr("makimono.stub_front.dispatch_tool", boom)
+    monkeypatch.setattr("makimonolib.stub_front.dispatch_tool", boom)
     _status, body, headers = pixiv_page_response(title="テスト記事")
     assert "X-Pixiv-Error" not in headers
     assert "テスト記事" in body
@@ -302,7 +302,7 @@ def test_pixiv_error_log_extraction_preserves_unescaped_japanese_text(monkeypatc
             upstream_status=403,
         )
 
-    monkeypatch.setattr("makimono.stub_front.dispatch_tool", boom)
+    monkeypatch.setattr("makimonolib.stub_front.dispatch_tool", boom)
     _status, body, _headers = pixiv_page_response(title="ナルト & テスト")
     assert _pixiv_error_from_body(body) == expected
     assert _pixiv_error_from_body("<p>no pixiv error marker</p>") is None
@@ -325,7 +325,7 @@ CASES = json.loads(CASES_FIXTURE.read_text(encoding="utf-8"))["cases"]
 
 
 def test_normalization_reuses_markdown_lib_make_link_and_make_image() -> None:
-    source = (ROOT / "src" / "makimono" / "pixiv_markup_normalize.py").read_text(encoding="utf-8")
+    source = (ROOT / "makimonolib" / "pixiv_markup_normalize.py").read_text(encoding="utf-8")
     assert "from .markdown_lib import load_markdown" in source
     assert "md.make_link" in source
     assert "md.make_image" in source
@@ -334,8 +334,8 @@ def test_normalization_reuses_markdown_lib_make_link_and_make_image() -> None:
 
 
 def test_normalizer_is_wired_into_dictionary_tool_but_not_source_extract() -> None:
-    extract_source = (ROOT / "src" / "makimono" / "pixiv_source_extract.py").read_text(encoding="utf-8")
-    tool_source = (ROOT / "src" / "makimono" / "pixiv_dictionary_tool.py").read_text(encoding="utf-8")
+    extract_source = (ROOT / "makimonolib" / "pixiv_source_extract.py").read_text(encoding="utf-8")
+    tool_source = (ROOT / "makimonolib" / "pixiv_dictionary_tool.py").read_text(encoding="utf-8")
     assert "pixiv_markup_normalize" not in extract_source
     assert "pixiv_markup_normalize" in tool_source
 
@@ -423,7 +423,7 @@ def test_lf_only_input_with_trailing_blank_lines_is_untouched() -> None:
 
 
 def test_missing_markdown_py_raises_normalize_error(monkeypatch) -> None:
-    import makimono.pixiv_markup_normalize as pmn
+    import makimonolib.pixiv_markup_normalize as pmn
 
     monkeypatch.setattr(pmn, "load_markdown", lambda: None)
     with pytest.raises(PixivMarkupNormalizeError):
@@ -431,7 +431,7 @@ def test_missing_markdown_py_raises_normalize_error(monkeypatch) -> None:
 
 
 def test_markdown_py_missing_make_link_raises_normalize_error(monkeypatch) -> None:
-    import makimono.pixiv_markup_normalize as pmn
+    import makimonolib.pixiv_markup_normalize as pmn
 
     class NoLinkMarkdown:
         def make_image(self, alt, url, title=None):
@@ -477,7 +477,7 @@ def test_token_normalizer_does_not_promote_pixiv_heading() -> None:
 
 
 def test_pixiv_heading_adapter_reuses_vendor_heading_builder(monkeypatch) -> None:
-    import makimono.pixiv_markup_normalize as pmn
+    import makimonolib.pixiv_markup_normalize as pmn
     real = pmn.load_markdown()
     calls = []
 
@@ -536,7 +536,7 @@ ALL_FIXTURES = [JA_READING_FIXTURE, ASCII_FLAT_FIXTURE, LABELS_FIXTURE]
 
 
 def test_extraction_reuses_markdown_lib_helpers_not_a_parallel_parser() -> None:
-    source = (ROOT / "src" / "makimono" / "pixiv_source_extract.py").read_text(encoding="utf-8")
+    source = (ROOT / "makimonolib" / "pixiv_source_extract.py").read_text(encoding="utf-8")
     assert "from .markdown_lib import load_markdown, parse_sections" in source
     assert "title_section.direct_body" in source
     assert "html_to_markdown" in source
@@ -545,7 +545,7 @@ def test_extraction_reuses_markdown_lib_helpers_not_a_parallel_parser() -> None:
 
 
 def test_not_yet_wired_into_dictionary_tool_fetch_functions() -> None:
-    source = (ROOT / "src" / "makimono" / "pixiv_dictionary_tool.py").read_text(encoding="utf-8")
+    source = (ROOT / "makimonolib" / "pixiv_dictionary_tool.py").read_text(encoding="utf-8")
     assert "pixiv_source_extract" not in source
 
 
@@ -632,7 +632,7 @@ def test_no_heading_and_no_requested_title_yields_empty_title() -> None:
 
 
 def test_missing_markdown_py_raises_extract_error(monkeypatch) -> None:
-    import makimono.pixiv_source_extract as pse
+    import makimonolib.pixiv_source_extract as pse
 
     monkeypatch.setattr(pse, "load_markdown", lambda: None)
     with pytest.raises(PixivSourceExtractError):
@@ -640,7 +640,7 @@ def test_missing_markdown_py_raises_extract_error(monkeypatch) -> None:
 
 
 def test_blank_markdown_conversion_raises_extract_error(monkeypatch) -> None:
-    import makimono.pixiv_source_extract as pse
+    import makimonolib.pixiv_source_extract as pse
 
     class BlankMarkdown:
         def html_to_markdown(self, raw_html):
@@ -1128,7 +1128,7 @@ class NiconicoAdapterTest(unittest.TestCase):
         headers = Message()
         for code, expected in ((400, "invalid_request"), (503, "maintenance")):
             error = HTTPError("https://example.test", code, "x", headers, io.BytesIO(b'{"meta":{"errorCode":"synthetic"}}'))
-            with self.subTest(code=code), patch("makimono.adapters.niconico_adapter.time.monotonic", side_effect=[1.0, 1.25]):
+            with self.subTest(code=code), patch("makimonolib.adapters.niconico_adapter.time.monotonic", side_effect=[1.0, 1.25]):
                 result = fetch_json("https://example.test", user_agent="Ironmate", opener=lambda *a, **k: (_ for _ in ()).throw(error))
             self.assertEqual(result["status"], expected)
             self.assertEqual(result["error"]["meta"]["errorCode"], "synthetic")
@@ -1156,7 +1156,7 @@ class NiconicoAdapterTest(unittest.TestCase):
         def opener(request, timeout):
             seen["ua"] = request.get_header("User-agent")
             return Response()
-        with patch("makimono.adapters.niconico_adapter.time.monotonic", side_effect=[1.0, 1.1]):
+        with patch("makimonolib.adapters.niconico_adapter.time.monotonic", side_effect=[1.0, 1.1]):
             fetch_json("https://example.test", user_agent="Ironmate", opener=opener)
         self.assertEqual(seen["ua"], "Ironmate")
         self.assertFalse(snapshot_consistent({"last_modified": ""}, {"last_modified": ""}))
@@ -1185,7 +1185,7 @@ class VersionObservationTest(unittest.TestCase):
             events.append(("wait", delay))
 
         # Each HTTP request takes exactly 1.25s in this deterministic clock.
-        with patch("makimono.adapters.niconico_adapter.time.monotonic", side_effect=[
+        with patch("makimonolib.adapters.niconico_adapter.time.monotonic", side_effect=[
             t for i in range(20) for t in (i * 10.0, i * 10.0 + 1.25)
         ]):
             result = paged_search(q="", sort="-startTime", context="Ironmate-offline",

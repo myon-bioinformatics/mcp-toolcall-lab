@@ -72,7 +72,7 @@ start an explicitly installed pinned llama-server and invoke this in the same
 network namespace:
 
 ```bash
-PYTHONPATH=src python -m makimono.budget_compression \
+PYTHONPATH=. python -m makimonolib.budget_compression \
   --cases fixtures/budget_compression/cases.json \
   --base-url http://127.0.0.1:8080 \
   --char-budget 850 1200 --token-budget 220 512 \
@@ -95,7 +95,7 @@ task result and optional-quality result for every trial.
 An offline plan intentionally produces no quality claims:
 
 ```bash
-PYTHONPATH=src python -m makimono.budget_compression \
+PYTHONPATH=. python -m makimonolib.budget_compression \
   --cases fixtures/budget_compression/cases.json \
   --output test-results/budget-quality-plan.json
 ```
@@ -106,7 +106,7 @@ With default token budgets and no server, all trials are explicitly
 ## Validation
 
 ```bash
-PYTHONPATH=src uv run pytest -x -q tests/test_budget.py tests/test_char_compress.py
+PYTHONPATH=. uv run pytest -x -q tests/test_budget.py tests/test_char_compress.py
 ```
 
 Tests cover independent oracle/catalogue handling, hard budgets, protected
@@ -239,7 +239,7 @@ wording while continuing to require the declared JSON types.
 Run the paired comparison against an explicitly started server:
 
 ```bash
-PYTHONPATH=src python scripts/compare_budget_overhead.py \
+PYTHONPATH=. python scripts/compare_budget_overhead.py \
   --base-url http://127.0.0.1:8088 \
   --baseline 1184ba449e146cb8f101aaa743449eb71a1afeb9 \
   --output docs/experiments/budget-quality/v3-overhead-paired.json

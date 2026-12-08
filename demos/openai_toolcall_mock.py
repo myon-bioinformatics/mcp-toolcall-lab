@@ -27,7 +27,7 @@ import json, os, sys, time, uuid
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer; from typing import Any; from urllib.parse import urlparse
 
 try:
-    from makimono.mock.common import (
+    from makimonolib.mock.common import (
         CHAT_ID_HEADER_KEYS,
         MESSAGE_ID_HEADER_KEYS,
         append_jsonl,

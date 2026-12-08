@@ -27,7 +27,7 @@ not inferred. IDs are case-preserving, bounded URL tokens, not forced UUIDs.
 HTTPS, exact hosts and full path matches prevent prefix/domain lookalikes.
 
 ```sh
-PYTHONPATH=src python -m makimono.conversation_url \
+PYTHONPATH=. python -m makimonolib.conversation_url \
   'https://gemini.google.com/app/0123456789abcdef?hl=ja'
 ```
 

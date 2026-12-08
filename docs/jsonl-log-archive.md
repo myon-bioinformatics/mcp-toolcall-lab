@@ -1,6 +1,6 @@
 # JSONL log archive
 
-`src/makimono/jsonl_log_archive.py` (standard library only) packs a JSONL log into one file:
+`makimonolib/jsonl_log_archive.py` (standard library only) packs a JSONL log into one file:
 128-line LZMA blocks with CRC32, a literal 2–3-gram → block index, an ID table
 (PR numbers, 40-char SHAs, standalone 7-char SHAs, `bc-` ids), a plain-text summary,
 an optional 128-bit similarity section (`build --sim`), and a SHA-256 footer.

@@ -13,7 +13,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[2]
-_cli = runpy.run_path(str(ROOT / "src/makimono/vendor_support.py"))["load_cli_args"]()
+_cli = runpy.run_path(str(ROOT / "makimonolib/vendor_support.py"))["load_cli_args"]()
 
 TONE_ENTRY = """import {Context} from 'tone/build/esm/core/context/Context.js';
 import {getContext, setContext, start as startTone} from 'tone/build/esm/core/Global.js';

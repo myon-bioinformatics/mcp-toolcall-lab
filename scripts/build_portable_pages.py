@@ -4,15 +4,15 @@ from __future__ import annotations
 import argparse, hashlib, json, os, shutil, subprocess, tempfile, zipfile
 from pathlib import Path
 
-from makimono.adapters.engine_adapter import distill_engine_adapter, export_adapter_cache, extract_engine_spec
-from makimono.catalog import dispatch_tool
-from makimono.portable_execution import CONTRACT, execute, request_sha256
-from makimono.record import record_call
-from makimono.portable_summary_build import build_summaries
+from makimonolib.adapters.engine_adapter import distill_engine_adapter, export_adapter_cache, extract_engine_spec
+from makimonolib.catalog import dispatch_tool
+from makimonolib.portable_execution import CONTRACT, execute, request_sha256
+from makimonolib.record import record_call
+from makimonolib.portable_summary_build import build_summaries
 import sys
 
 ROOT = Path(__file__).resolve().parents[1]
-STATIC = ROOT / 'src/makimono/static'
+STATIC = ROOT / 'makimonolib/static'
 
 
 PORTFOLIO_TARGET = 'https://myon-bioinformatics.github.io/tools/'
@@ -66,7 +66,8 @@ def build(out: Path, source_sha: str, *, model_path: Path | None = None, llama_s
     # The CLI package is directly reusable, not a Pages-specific fork. No models
     # or private log files are copied; only allowlisted source/dependencies/fixtures.
     runtime = target / 'runtime'
-    shutil.copytree(ROOT / 'src/makimono', runtime / 'src/makimono', ignore=shutil.ignore_patterns('__pycache__', '*.pyc'), dirs_exist_ok=True)
+    shutil.copytree(ROOT / 'makimonolib', runtime / 'makimonolib', ignore=shutil.ignore_patterns('__pycache__', '*.pyc'), dirs_exist_ok=True)
+    shutil.copy2(ROOT / 'makimono.py', runtime / 'makimono.py')
     # Existing markdown_lib resolves vendor relative to the source package.
     shutil.copytree(ROOT / 'vendor', runtime / 'vendor', ignore=shutil.ignore_patterns('__pycache__', '*.pyc'), dirs_exist_ok=True)
     shutil.copyfile(ROOT / 'LICENSE', runtime / 'LICENSE')

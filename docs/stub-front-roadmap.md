@@ -15,7 +15,7 @@ split. It is not a product clone and not a CommonMark engine.
 - MCP pattern table (`SUCCESS` / `EMPTY` / `ERROR` / `UNREACHABLE` vs heading)
 - `chat_id` on URL, form, `_meta`, and `X-Chat-Id`
 - README-shaped + Wikipedia-shaped ATX fixtures
-- Shared mock helpers (`makimono.mock.common`: JSONL, id mints,
+- Shared mock helpers (`makimonolib.mock.common`: JSONL, id mints,
   chat headers, SSE close). MCP log schema and OpenAI `tool_calls`
   decision stay in their own files
 - `dispatch_tool`, stdlib `McpStdlibSession`
@@ -41,7 +41,7 @@ split. It is not a product clone and not a CommonMark engine.
   official Chat Completions `tools`/`tool_calls` + MCP Streamable HTTP
   JSON-RPC request/response hops; advertised-tool success and fictional-tool
   reject; audit JSONL for comparison only (not a wire log)
-  (`python -m makimono.prompt_experiment replay`)
+  (`python -m makimonolib.prompt_experiment replay`)
 - `fetch_wikipedia_section` / `fetch_wikipedia_article` MCP tools
   (`wikipedia_tool.py`): the tools in `catalog.py` that are not
   deterministic mocks — a real Wikipedia article as a MediaWiki
@@ -69,7 +69,7 @@ split. It is not a product clone and not a CommonMark engine.
 ## One-liners
 
 ```bash
-python -m makimono.stub_front turn --heading "Exampleville"
-python -m makimono.stub_front serve --port 8765   # then open /wiki
-python -m makimono.trace_probe --chat-id chat_lab1
+python -m makimonolib.stub_front turn --heading "Exampleville"
+python -m makimonolib.stub_front serve --port 8765   # then open /wiki
+python -m makimonolib.trace_probe --chat-id chat_lab1
 ```

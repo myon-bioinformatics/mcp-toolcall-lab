@@ -18,7 +18,7 @@ on:
       - "docker/Dockerfile.mcp"
       - "vendor/markdown.py"
       - "vendor.lock.json"
-      - "src/makimono/**"
+      - "makimonolib/**"
       - "tests/real_chat_ui/**"
       - ".github/workflows/librechat-docker-smoke.yml"
 

@@ -5,7 +5,7 @@ import importlib.util, json, re
 
 import pytest
 
-from makimono import char_compress as cc
+from makimonolib import char_compress as cc
 
 SAMPLE = ("Status ℹ️: we need at least 3 reviewers and at most 10 comments... "
           "It is not done because the information is incomplete; "

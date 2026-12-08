@@ -14,10 +14,11 @@ COPY docker/runtime-requirements.txt /tmp/runtime-requirements.txt
 RUN python -m pip install --no-cache-dir --require-hashes --no-deps --no-build-isolation -r /tmp/runtime-requirements.txt \
     && python -m pip check \
     && rm /tmp/runtime-requirements.txt
-COPY src/makimono /app/src/makimono
+COPY makimonolib /app/makimonolib
+COPY makimono.py /app/makimono.py
 COPY vendor.lock.json /app/vendor.lock.json
 COPY vendor/markdown.py vendor/markdown-LICENSE vendor/cli_args.py /app/vendor/
-ENV PYTHONPATH=/app/src
+ENV PYTHONPATH=/app
 ENV MCP_HOST=0.0.0.0
 ENV MCP_PORT=8000
 EXPOSE 8000

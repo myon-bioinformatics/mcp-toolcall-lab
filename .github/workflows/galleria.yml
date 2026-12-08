@@ -6,8 +6,8 @@ on:
       - '.github/workflows/galleria.yml'
       - 'pyproject.toml'
       - 'uv.lock'
-      - 'src/makimono/gradio_galleria.py'
-      - 'src/makimono/markdown_lib.py'
+      - 'makimonolib/gradio_galleria.py'
+      - 'makimonolib/markdown_lib.py'
       - 'tests/test_gradio_galleria.py'
       - 'tests/test_streamable_http_protocol.py'
       - 'vendor/**'
@@ -18,8 +18,8 @@ on:
       - '.github/workflows/galleria.yml'
       - 'pyproject.toml'
       - 'uv.lock'
-      - 'src/makimono/gradio_galleria.py'
-      - 'src/makimono/markdown_lib.py'
+      - 'makimonolib/gradio_galleria.py'
+      - 'makimonolib/markdown_lib.py'
       - 'tests/test_gradio_galleria.py'
       - 'tests/test_streamable_http_protocol.py'
       - 'vendor/**'
@@ -37,7 +37,7 @@ jobs:
     timeout-minutes: 10
     env:
       GRADIO_ANALYTICS_ENABLED: 'False'
-      PYTHONPATH: src
+      PYTHONPATH: .
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

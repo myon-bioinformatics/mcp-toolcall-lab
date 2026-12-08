@@ -17,9 +17,9 @@ from urllib.error import HTTPError
 ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
-if str(ROOT / "src") not in sys.path:
-    sys.path.insert(0, str(ROOT / "src"))
-from makimono.vendor_support import load_cli_args
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+from makimonolib.vendor_support import load_cli_args
 
 _cli_args = load_cli_args()
 PNG_MAGIC = b"\x89PNG\r\n\x1a\n"
@@ -51,7 +51,7 @@ def validate_pages_mcp_url(endpoint: str) -> None:
 
 
 def cmd_public_resolver_smoke() -> int:
-    path = ROOT / "src" / "makimono" / "github_public_resolver.py"
+    path = ROOT / "makimonolib" / "github_public_resolver.py"
     _cli_args.run_command(_cli_args.Command([sys.executable, "-m", "py_compile", str(path)]), check=True, capture=False, cwd=ROOT)
     module = _cli_args.load_vendored("github_public_resolver_smoke", path)
 
@@ -181,9 +181,9 @@ def cmd_wait_health(*, urls: list[str], attempts: int, sleep_seconds: float) -> 
 
 def cmd_docker_logs(*, compose: str, use_browser_extra: bool) -> int:
     prefix = ["uv", "run", "--locked", "--extra", "test", "--extra", "browser-test", "python"] if use_browser_extra else [_python_in_env()]
-    env = {} if use_browser_extra else {"PYTHONPATH": str(ROOT / "src")}
-    _cli_args.run_command(_cli_args.Command([*prefix, "-m", "makimono.docker_logs", "capture", "--compose", compose, "--out", "test-results/docker-logs"]), check=True, capture=False, cwd=ROOT, env=_cli_args.build_env(env))
-    _cli_args.run_command(_cli_args.Command([*prefix, "-m", "makimono.docker_logs", "timeline", "--dir", "test-results", "--out", "test-results/timeline.jsonl"]), check=True, capture=False, cwd=ROOT, env=_cli_args.build_env(env))
+    env = {} if use_browser_extra else {"PYTHONPATH": str(ROOT)}
+    _cli_args.run_command(_cli_args.Command([*prefix, "-m", "makimonolib.docker_logs", "capture", "--compose", compose, "--out", "test-results/docker-logs"]), check=True, capture=False, cwd=ROOT, env=_cli_args.build_env(env))
+    _cli_args.run_command(_cli_args.Command([*prefix, "-m", "makimonolib.docker_logs", "timeline", "--dir", "test-results", "--out", "test-results/timeline.jsonl"]), check=True, capture=False, cwd=ROOT, env=_cli_args.build_env(env))
     return 0
 
 
@@ -222,12 +222,12 @@ def cmd_verify_pages_outputs() -> int:
 def cmd_stub_build_pages(*, endpoint: str) -> int:
     validate_pages_mcp_url(endpoint)
     py = _python_in_env()
-    env = {"PYTHONPATH": str(ROOT / "src")}
+    env = {"PYTHONPATH": str(ROOT)}
     _cli_args.run_command(_cli_args.Command([
-        py, "-m", "makimono.stub_front", "pages", "--out", "_site",
+        py, "-m", "makimonolib.stub_front", "pages", "--out", "_site",
         "--last-run", "test-results/last-run.json", "--observations", "test-results/antipatterns.jsonl",
     ]), check=True, capture=False, cwd=ROOT, env=_cli_args.build_env(env))
-    _cli_args.run_command(_cli_args.Command([py, "-m", "makimono.makimono_repository_diagnostics", "_site"]), check=True, capture=False, cwd=ROOT, env=_cli_args.build_env(env))
+    _cli_args.run_command(_cli_args.Command([py, "-m", "makimonolib.makimono_repository_diagnostics", "_site"]), check=True, capture=False, cwd=ROOT, env=_cli_args.build_env(env))
     return 0
 
 

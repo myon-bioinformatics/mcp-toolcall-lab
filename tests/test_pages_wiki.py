@@ -20,20 +20,20 @@ import httpx
 import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
-from makimono.mcp_http import ACCEPT, extract_sse_data
-from makimono.prompt_experiment import (
+from makimonolib.mcp_http import ACCEPT, extract_sse_data
+from makimonolib.prompt_experiment import (
     MCP_INITIALIZE, MCP_INITIALIZED, MCP_TOOLS_CALL, MCP_TOOLS_LIST, hop_request, hop_response, iter_cases, iter_mcp_hops,
 )
-from makimono.stub_front import (
+from makimonolib.stub_front import (
     PAGES_WIKI_BROWSER_NOTE, PAGES_WIKI_JS_NAME, PAGES_WIKI_JS_SOURCE, PAGES_WIKI_MCP_URL_ENV, WIKI_EXTRACT_NOTE, write_pages,
 )
-from makimono.wikipedia_mcp_catalog import CATALOG_PATH, WIKIPEDIA_TOOL_NAMES, catalog_document, load_wikipedia_specs, write_catalog
-from makimono.wikipedia_tool import FIXTURE_ENV
+from makimonolib.wikipedia_mcp_catalog import CATALOG_PATH, WIKIPEDIA_TOOL_NAMES, catalog_document, load_wikipedia_specs, write_catalog
+from makimonolib.wikipedia_tool import FIXTURE_ENV
 from tests.test_schema import EXPECTED_TOOL_SPECS
 from tests.test_streamable_http_protocol import running_mcp_server
 
 
-from makimono.vendor_support import load_cli_args
+from makimonolib.vendor_support import load_cli_args
 
 
 fleet = load_cli_args().load_vendored("makimono_fleet_check", Path(__file__).resolve().parents[1] / "vendor/fleet_check.py")
@@ -516,7 +516,7 @@ def test_stub_pages_workflow_wires_mcp_endpoint_before_publish() -> None:
     ci_checks = (ROOT / "scripts" / "ci_checks.py").read_text(encoding="utf-8")
     assert 'not endpoint.startswith("https://")' in ci_checks
     assert '"$GITHUB_EVENT_NAME" != "pull_request"' not in build
-    assert "makimono.stub_front" in ci_checks
+    assert "makimonolib.stub_front" in ci_checks
 
 def test_exampleville_fixture_is_mediawiki_extract_shape() -> None:
     payload = json.loads(FIXTURE.read_text(encoding="utf-8"))

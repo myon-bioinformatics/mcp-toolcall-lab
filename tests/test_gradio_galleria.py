@@ -2,7 +2,7 @@
 import importlib.util
 from pathlib import Path
 import pytest
-from makimono import gradio_galleria as gallery
+from makimonolib import gradio_galleria as gallery
 
 
 def test_galleria_uses_pinned_ascii_source_not_markdown_adapter():

@@ -1,6 +1,6 @@
 {
   "repository": "https://github.com/myon-bioinformatics/MAKIMONO",
-  "source": "makimono.server.create_mcp list_tools",
+  "source": "makimonolib.server.create_mcp list_tools",
   "tools": [
     {
       "name": "fetch_wikipedia_article",

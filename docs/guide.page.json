@@ -109,7 +109,7 @@
            {
             "id": "budget",
             "title": "🧮 予算つき圧縮の比較",
-            "command": "PYTHONPATH=src python3 -S -m makimono.budget_compression --help",
+            "command": "PYTHONPATH=. python3 -S -m makimonolib.budget_compression --help",
             "run": true
            }
           ]
@@ -148,7 +148,7 @@
       },
       {
        "label": "📄 ツールカタログ",
-       "href": "https://github.com/myon-bioinformatics/MAKIMONO/blob/main/src/makimono/catalog.py"
+       "href": "https://github.com/myon-bioinformatics/MAKIMONO/blob/main/makimonolib/catalog.py"
       },
       {
        "label": "🧭 ポートフォリオ",

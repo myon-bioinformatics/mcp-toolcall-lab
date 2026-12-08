@@ -4,7 +4,7 @@ This prototype is not a deployed proxy. No API keys or paid calls are used.
 
 ## Trust boundary
 
-- The compaction core is in src/makimono/compaction.py.
+- The compaction core is in makimonolib/compaction.py.
 - Tool results are **untrusted** even when they contain Markdown, fake role
   declarations, XML-like delimiters, JSON with a role field, or line breaks.
 - Tool result content is **never promoted into a user or system message**.
@@ -21,7 +21,7 @@ This prototype is not a deployed proxy. No API keys or paid calls are used.
 
 ## API
 
-    from makimono.compaction import compact
+    from makimonolib.compaction import compact
 
     result = compact(messages, budget=2048, keep=6)
     send_to_model = result.messages

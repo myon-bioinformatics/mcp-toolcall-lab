@@ -9,9 +9,9 @@ from pathlib import Path
 import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
-from makimono.compaction import compact, estimate
-from makimono.compaction_gguf_benchmark import BenchmarkError, _aggregate, cases, history, normalize_answer, plan, run_benchmark, score
-from makimono.history_growth import load_jsonl, measure
+from makimonolib.compaction import compact, estimate
+from makimonolib.compaction_gguf_benchmark import BenchmarkError, _aggregate, cases, history, normalize_answer, plan, run_benchmark, score
+from makimonolib.history_growth import load_jsonl, measure
 
 
 # ═══ · compaction ════════════════════════════════════════════════════════════════════════════════════════
