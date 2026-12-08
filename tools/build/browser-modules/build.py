@@ -3,6 +3,7 @@
 The Tone entry is extracted from PSWB at a13b029d159bc381e8fea7b4c0ab09d3f5c9834c.
 ExcelJS and Plotly use verified upstream browser distributions, not Python or Node reimplementations.
 3Dmol and fflate are already native ES modules: they are delivered byte for byte, without Node.
+The 🎸 guitar-acoustic recordings are delivered as a folder of files beside the Tone module, for its Sampler voice.
 Run npm ci --ignore-scripts in this directory before building Tone, ExcelJS or Plotly. No runtime
 installation, independent downloader, player, spreadsheet engine, molecular renderer or Pages UI lives here.
 """
@@ -15,36 +16,6 @@ HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[2]
 _cli = runpy.run_path(str(ROOT / "makimonolib/vendor_support.py"))["load_cli_args"]()
 
-# 🎛 The registered voices: name → icon, the Tone instrument this module exports and its options. A player builds
-# ``new module[instrument]({...options, volume})``; the receipt lists them, so a page can offer them before Tone loads.
-VOICES = {
-    "sine": {"icon": "〰️", "instrument": "Synth", "options": {"oscillator": {"type": "sine"}}},
-    "triangle": {"icon": "🔺", "instrument": "Synth", "options": {"oscillator": {"type": "triangle"}}},
-    "square": {"icon": "🟥", "instrument": "Synth", "options": {"oscillator": {"type": "square"}}},
-    "sawtooth": {"icon": "🪚", "instrument": "Synth", "options": {"oscillator": {"type": "sawtooth"}}},
-    # 🎸 a plucked string: a bright sawtooth whose lowpass closes fast while the note dies away (no AudioWorklet).
-    "guitar": {"icon": "🎸", "instrument": "MonoSynth", "options": {
-        "oscillator": {"type": "sawtooth"}, "filter": {"type": "lowpass", "Q": 1, "rolloff": -12},
-        "envelope": {"attack": 0.002, "decay": 1.2, "sustain": 0, "release": 0.4},
-        "filterEnvelope": {"attack": 0.001, "decay": 0.25, "sustain": 0.3, "release": 0.4, "baseFrequency": 400, "octaves": 3}}},
-}
-TONE_ENTRY = """import {Context} from 'tone/build/esm/core/context/Context.js';
-import {getContext, setContext, start as startTone} from 'tone/build/esm/core/Global.js';
-export {Synth} from 'tone/build/esm/instrument/Synth.js';
-export {MonoSynth} from 'tone/build/esm/instrument/MonoSynth.js';
-export const voices = """ + json.dumps(VOICES, ensure_ascii=False) + """;
-export {getContext};
-export const now = () => getContext().now();
-let configured = false;
-export function start() {
-    if (!configured) {
-        setContext(new Context({clockSource: 'timeout'}));
-        configured = true;
-    }
-    return startTone();
-}
-"""
-TONE_EXPORTS = ("Synth", "MonoSynth", "voices", "start", "now", "getContext")
 # Exact ExcelJS npm identity comes from Ironmate's existing package-lock.
 # Plotly 4.1.2 is the version declared by DRAgoWing's plotly_min.py.
 # The official release commit and original Git blobs are fixed independently
@@ -108,7 +79,63 @@ export function renderFigure(root, figure, options = {}) {
                       "fflate-license": "bd36874f34b9ae537f2bbc383fdf6e320dfafe98"},
         "output": "fflate.mjs", "native": True,
     },
+    # 🎸 The studio's guitar: real acoustic-guitar recordings (University of Iowa MIS) as tonejs-instruments ships them
+    # (samples CC-BY 3.0, reviewed; credit in its LICENSE.md and sample-source-info.txt). Five notes; Tone's Sampler
+    # re-pitches between them. Delivered as a folder of files beside tone-studio.min.js, not as a module.
+    "guitar-acoustic": {
+        "origin": {"source": None, "repository": "nbrosowsky/tonejs-instruments", "license": "CC-BY-3.0",
+                   "license_reviewed": True, "ref": "622c2f1c32c8cfce4158ddc3eb26e518ddef37e5"},
+        "files": {**{f"guitar-acoustic-{note.lower()}": (f"samples/guitar-acoustic/{note}.mp3",
+                                                         f"assets/guitar-acoustic/{note}.mp3")
+                     for note in ("G3", "C4", "F4", "A4", "D5")},
+                  "guitar-acoustic-license": ("LICENSE.md", "assets/guitar-acoustic/LICENSE.md"),
+                  "guitar-acoustic-sources": ("sample-source-info.txt", "assets/guitar-acoustic/sample-source-info.txt")},
+        "git_blobs": {"guitar-acoustic-g3": "3155b2b98440cf39479656e514494e406e9c7c96",
+                      "guitar-acoustic-c4": "9649e0e9fd72608342c95e22a71609a96ad4dbf8",
+                      "guitar-acoustic-f4": "5cf6f4e7b518845bb3a4bc6e1f9cd59c5cab2fa5",
+                      "guitar-acoustic-a4": "1558019bfaefb164e250b204aabcffb8d77914ac",
+                      "guitar-acoustic-d5": "0d0b357235b43bf01f926e49b403a9421af0d461",
+                      "guitar-acoustic-license": "a41abbc4e9d8563bcee9a80ca73aedb4fa2fb7e3",
+                      "guitar-acoustic-sources": "cdc072f79253df1dcb2dc2a007710b2b62267ec6"},
+        "output": "guitar-acoustic", "folder": True,
+    },
 }
+
+# 🎛 The registered voices: name → icon, the Tone instrument this module exports and its options. A player builds
+# ``new module[instrument]({...options, volume})`` and awaits ``loaded()``; the receipt lists them, so a page can offer
+# them before Tone loads. 🎸 is a Sampler of the adopted guitar-acoustic recordings (its ``baseUrl`` is resolved
+# against the module, so build guitar-acoustic into the same folder).
+VOICES = {
+    "sine": {"icon": "〰️", "instrument": "Synth", "options": {"oscillator": {"type": "sine"}}},
+    "triangle": {"icon": "🔺", "instrument": "Synth", "options": {"oscillator": {"type": "triangle"}}},
+    "square": {"icon": "🟥", "instrument": "Synth", "options": {"oscillator": {"type": "square"}}},
+    "sawtooth": {"icon": "🪚", "instrument": "Synth", "options": {"oscillator": {"type": "sawtooth"}}},
+    "guitar": {"icon": "🎸", "instrument": "Sampler", "options": {
+        "urls": {Path(path).stem: Path(path).name for path, _ in ADOPTED["guitar-acoustic"]["files"].values()
+                 if path.endswith(".mp3")},
+        "baseUrl": "./" + ADOPTED["guitar-acoustic"]["output"] + "/", "release": 1}},
+}
+TONE_ENTRY = """import {Context} from 'tone/build/esm/core/context/Context.js';
+import {getContext, setContext, start as startTone} from 'tone/build/esm/core/Global.js';
+export {Synth} from 'tone/build/esm/instrument/Synth.js';
+export {Sampler} from 'tone/build/esm/instrument/Sampler.js';
+import {ToneAudioBuffer} from 'tone/build/esm/core/context/ToneAudioBuffer.js';
+export const loaded = () => ToneAudioBuffer.loaded();   // every Sampler buffer has arrived
+export const voices = """ + json.dumps(VOICES, ensure_ascii=False) + """;
+for (const {options} of Object.values(voices))
+    if (options.baseUrl) options.baseUrl = new URL(options.baseUrl, import.meta.url).href;
+export {getContext};
+export const now = () => getContext().now();
+let configured = false;
+export function start() {
+    if (!configured) {
+        setContext(new Context({clockSource: 'timeout'}));
+        configured = true;
+    }
+    return startTone();
+}
+"""
+TONE_EXPORTS = ("Synth", "Sampler", "loaded", "voices", "start", "now", "getContext")
 
 
 
@@ -197,7 +224,8 @@ def prepare_adopted(name, root, adopt_tool):
         _cli.run_command(
             _cli.Command([sys.executable, "-S", str(adopt_tool), "--root", str(root),
                           *command, path, "--name", key, *rename,
-                          "--dest", target.parent.as_posix(), "--license", origin["license"]]),
+                          "--dest", target.parent.as_posix(), "--license", origin["license"],
+                          *(("--allow-license",) if origin.get("license_reviewed") else ())]),
             cwd=root, timeout=180, check=True, max_output_bytes=4_000_000,
         )
 
@@ -233,7 +261,7 @@ def verify_original_blobs(name, root, sources):
 
 
 def build_adopted(name, out, adopt_root, adopt_tool):
-    """Convert a verified upstream browser distribution into one closed ESM (a native one is delivered as is)."""
+    """Convert a verified upstream browser distribution into one closed ESM (a native one as is, a folder one as its files)."""
     provider = ADOPTED[name]
     adopt_root, adopt_tool = Path(adopt_root).resolve(), Path(adopt_tool).resolve()
     sources = adopted_sources(name, json.loads((adopt_root / "js.lock.json").read_text(encoding="utf-8")))
@@ -245,6 +273,18 @@ def build_adopted(name, out, adopt_root, adopt_tool):
     out.mkdir(parents=True, exist_ok=True)
     target = out / provider["output"]
     (out / f"{name}.LICENSE.txt").write_bytes((adopt_root / sources[f"{name}-license"]["destination"]).read_bytes())
+    if provider.get("folder"):    # 🎸 files (not a module) in out/<output>/, each measured in the receipt
+        folder = out / provider["output"]
+        folder.mkdir(exist_ok=True)
+        files = {}
+        for key, row in sources.items():
+            if key != f"{name}-license":
+                data = (adopt_root / row["destination"]).read_bytes()
+                (folder / Path(row["destination"]).name).write_bytes(data)
+                files[Path(row["destination"]).name] = {"bytes": len(data), "sha256": hashlib.sha256(data).hexdigest()}
+        return _write_report(out / f"{name}.build.json", {
+            "schema": f"makimono-{name}-build/1", "folder": provider["output"], "files": files,
+            "sources": sources, "git_blobs": provider["git_blobs"]})
     if provider.get("native"):
         data = (adopt_root / sources[name]["destination"]).read_bytes()
         target.write_bytes(data)

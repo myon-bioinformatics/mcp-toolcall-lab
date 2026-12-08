@@ -11,7 +11,7 @@ BUILDER = ROOT / "tools/build/browser-modules"
 CLI = load_cli_args()
 
 
-@pytest.mark.parametrize("name", ["exceljs", "plotly", "3dmol", "fflate"])
+@pytest.mark.parametrize("name", ["exceljs", "plotly", "3dmol", "fflate", "guitar-acoustic"])
 def test_adopted_receipt_contract(name, tmp_path):
     module = runpy.run_path(str(BUILDER / "build.py"))
     provider = module["ADOPTED"][name]
@@ -40,6 +40,7 @@ def test_adopted_receipt_contract(name, tmp_path):
     ("plotly", "add", "MIT"),
     ("3dmol", "add-npm", "BSD-3-Clause"),
     ("fflate", "add-npm", "MIT"),
+    ("guitar-acoustic", "add", "CC-BY-3.0"),
 ])
 def test_prepare_adopted_uses_declared_paths_and_canonical_provider(name, command, license_id, tmp_path):
     from unittest.mock import patch
@@ -59,7 +60,8 @@ def test_prepare_adopted_uses_declared_paths_and_canonical_provider(name, comman
         assert call.args[0].argv == (
             sys.executable, "-S", str(tool.resolve()), "--root", str(root.resolve()),
             command, *identity, source, "--name", key, *rename,
-            "--dest", target.parent.as_posix(), "--license", license_id)
+            "--dest", target.parent.as_posix(), "--license", license_id,
+            *(("--allow-license",) if origin.get("license_reviewed") else ()))   # 🎸 CC-BY 3.0: reviewed, so allowed
         assert call.kwargs == {"cwd": root.resolve(), "timeout": 180, "check": True, "max_output_bytes": 4_000_000}
 
 
@@ -309,15 +311,28 @@ assert.equal(result.getCell('E1').isMerged, true);
     run("node", str(entry), cwd=output)
     entry.unlink()
     # 🎛 The registered voices: the emitted module carries the receipt's list, and each names a constructor it exports.
+    # 🎸 guitar is a Sampler of the adopted recordings, built into the same folder; its urls are exactly those files.
     voices = json.loads((output / "tone-studio.build.json").read_text())["voices"]
-    assert voices["guitar"]["instrument"] == "MonoSynth" and voices["sine"]["instrument"] == "Synth"
+    assert voices["guitar"]["instrument"] == "Sampler" and voices["sine"]["instrument"] == "Synth"
+    prepare("guitar-acoustic", adopt, tool)
+    guitar = runpy.run_path(str(BUILDER / "build.py"))["build_adopted"]("guitar-acoustic", output, adopt, tool)
+    samples = sorted(name for name in guitar["files"] if name.endswith(".mp3"))
+    assert samples == sorted(voices["guitar"]["options"]["urls"].values()) == ["A4.mp3", "C4.mp3", "D5.mp3", "F4.mp3", "G3.mp3"]
+    for name in samples:
+        data = (output / "guitar-acoustic" / name).read_bytes()
+        assert data[:3] == b"ID3" or data[:2] == b"\xff\xfb", name            # 🎵 MP3 bytes, as recorded
+        assert hashlib.sha256(data).hexdigest() == guitar["files"][name]["sha256"]
+    assert "CC-BY 3.0" in (output / "guitar-acoustic.LICENSE.txt").read_text() and "Iowa" in (
+        output / "guitar-acoustic" / "sample-source-info.txt").read_text()
     entry = output / "tone-voices.mjs"
     entry.write_text(entry_module({"tone": "./tone-studio.min.js"}, """
 import assert from 'node:assert/strict';
 const tone = await load('tone');
 assert.deepEqual(tone.voices, input);
 for (const {instrument} of Object.values(tone.voices)) assert.equal(typeof tone[instrument], 'function');
-""", data=voices), encoding="utf-8")
+assert.equal(typeof tone.loaded, 'function');
+""", data={**voices, "guitar": {**voices["guitar"], "options": {**voices["guitar"]["options"],
+           "baseUrl": (output / "guitar-acoustic").as_uri() + "/"}}}), encoding="utf-8")
     run("node", str(entry), cwd=output)
     entry.unlink()
     # The actual Plotly distribution requires a DOM. Do not pretend a Node

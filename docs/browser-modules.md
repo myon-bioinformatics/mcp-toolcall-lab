@@ -205,10 +205,20 @@ python -S tools/build/browser-modules/build.py tone /tmp/assets
 Tone keeps the existing Synth/start/now/getContext contract and single
 `tone-studio.min.js` ES module. 🎛 It also registers the studio voices (`VOICES`
 in `build.py`): `voices` maps a name to its icon, the Tone instrument the module
-exports (`Synth`, `MonoSynth`) and its options — 〰️ sine, 🔺 triangle,
-🟥 square, 🪚 sawtooth and 🎸 guitar (a plucked sawtooth whose lowpass closes
-quickly; no AudioWorklet). The receipt lists the same `voices`, so a page can
-offer them before Tone loads; PSWB's player builds the one a caller names.
+exports (`Synth`, `Sampler`) and its options — 〰️ sine, 🔺 triangle,
+🟥 square, 🪚 sawtooth and 🎸 guitar. The receipt lists the same `voices`, so
+a page can offer them before Tone loads; PSWB's player builds the one a caller
+names and waits for `loaded()`.
+
+🎸 guitar plays real acoustic-guitar recordings: `guitar-acoustic` adopts five
+notes (G3 C4 F4 A4 D5; Tone's Sampler re-pitches between them) from
+[nbrosowsky/tonejs-instruments](https://github.com/nbrosowsky/tonejs-instruments)
+at a fixed commit through js_adopt, with their Git blobs pinned. The samples
+are the University of Iowa MIS recordings, released there under CC-BY 3.0
+(reviewed: `license_reviewed`); its LICENSE and `sample-source-info.txt`
+travel with them. Build it into the folder that holds `tone-studio.min.js`
+(`build.py guitar-acoustic OUT --adopt-tool ADOPT`): the voice's `baseUrl`
+(`./guitar-acoustic/`) is resolved against the module.
 PSWB's Successor studios and Portfolio's Pages workflows check out MAKIMONO's
 `main` (🔁) for this build. PSWB's former
 builder and npm lock are retired; its player and browser controls remain the
