@@ -308,6 +308,18 @@ assert.equal(result.getCell('E1').isMerged, true);
     entry.write_text(source, encoding="utf-8")
     run("node", str(entry), cwd=output)
     entry.unlink()
+    # 🎛 The registered voices: the emitted module carries the receipt's list, and each names a constructor it exports.
+    voices = json.loads((output / "tone-studio.build.json").read_text())["voices"]
+    assert voices["guitar"]["instrument"] == "MonoSynth" and voices["sine"]["instrument"] == "Synth"
+    entry = output / "tone-voices.mjs"
+    entry.write_text(entry_module({"tone": "./tone-studio.min.js"}, """
+import assert from 'node:assert/strict';
+const tone = await load('tone');
+assert.deepEqual(tone.voices, input);
+for (const {instrument} of Object.values(tone.voices)) assert.equal(typeof tone[instrument], 'function');
+""", data=voices), encoding="utf-8")
+    run("node", str(entry), cwd=output)
+    entry.unlink()
     # The actual Plotly distribution requires a DOM. Do not pretend a Node
     # import or a fake window validates rendering. Existing optional Playwright
     # is enabled for this one CI lane; no browser runtime is imported by Python.

@@ -203,9 +203,14 @@ python -S tools/build/browser-modules/build.py tone /tmp/assets
 ```
 
 Tone keeps the existing Synth/start/now/getContext contract and single
-`tone-studio.min.js` ES module. PSWB's Successor studios and Portfolio's Pages
-workflows use the same fixed MAKIMONO checkout
-(`cd7a07627787fd57957aef7364d4e87da3b1a608`) for this build. PSWB's former
+`tone-studio.min.js` ES module. 🎛 It also registers the studio voices (`VOICES`
+in `build.py`): `voices` maps a name to its icon, the Tone instrument the module
+exports (`Synth`, `MonoSynth`) and its options — 〰️ sine, 🔺 triangle,
+🟥 square, 🪚 sawtooth and 🎸 guitar (a plucked sawtooth whose lowpass closes
+quickly; no AudioWorklet). The receipt lists the same `voices`, so a page can
+offer them before Tone loads; PSWB's player builds the one a caller names.
+PSWB's Successor studios and Portfolio's Pages workflows check out MAKIMONO's
+`main` (🔁) for this build. PSWB's former
 builder and npm lock are retired; its player and browser controls remain the
 consumer boundary. Both consumers retain their real-audio browser checks.
 The generated module, licenses and receipt are build outputs.

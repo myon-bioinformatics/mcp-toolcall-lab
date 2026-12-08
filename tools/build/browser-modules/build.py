@@ -15,9 +15,24 @@ HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[2]
 _cli = runpy.run_path(str(ROOT / "makimonolib/vendor_support.py"))["load_cli_args"]()
 
+# 🎛 The registered voices: name → icon, the Tone instrument this module exports and its options. A player builds
+# ``new module[instrument]({...options, volume})``; the receipt lists them, so a page can offer them before Tone loads.
+VOICES = {
+    "sine": {"icon": "〰️", "instrument": "Synth", "options": {"oscillator": {"type": "sine"}}},
+    "triangle": {"icon": "🔺", "instrument": "Synth", "options": {"oscillator": {"type": "triangle"}}},
+    "square": {"icon": "🟥", "instrument": "Synth", "options": {"oscillator": {"type": "square"}}},
+    "sawtooth": {"icon": "🪚", "instrument": "Synth", "options": {"oscillator": {"type": "sawtooth"}}},
+    # 🎸 a plucked string: a bright sawtooth whose lowpass closes fast while the note dies away (no AudioWorklet).
+    "guitar": {"icon": "🎸", "instrument": "MonoSynth", "options": {
+        "oscillator": {"type": "sawtooth"}, "filter": {"type": "lowpass", "Q": 1, "rolloff": -12},
+        "envelope": {"attack": 0.002, "decay": 1.2, "sustain": 0, "release": 0.4},
+        "filterEnvelope": {"attack": 0.001, "decay": 0.25, "sustain": 0.3, "release": 0.4, "baseFrequency": 400, "octaves": 3}}},
+}
 TONE_ENTRY = """import {Context} from 'tone/build/esm/core/context/Context.js';
 import {getContext, setContext, start as startTone} from 'tone/build/esm/core/Global.js';
 export {Synth} from 'tone/build/esm/instrument/Synth.js';
+export {MonoSynth} from 'tone/build/esm/instrument/MonoSynth.js';
+export const voices = """ + json.dumps(VOICES, ensure_ascii=False) + """;
 export {getContext};
 export const now = () => getContext().now();
 let configured = false;
@@ -29,7 +44,7 @@ export function start() {
     return startTone();
 }
 """
-TONE_EXPORTS = ("Synth", "start", "now", "getContext")
+TONE_EXPORTS = ("Synth", "MonoSynth", "voices", "start", "now", "getContext")
 # Exact ExcelJS npm identity comes from Ironmate's existing package-lock.
 # Plotly 4.1.2 is the version declared by DRAgoWing's plotly_min.py.
 # The official release commit and original Git blobs are fixed independently
@@ -133,7 +148,7 @@ def _write_report(path, report):
 
 
 def build_tone(out):
-    """Preserve the existing PSWB playback exports and output names."""
+    """Preserve the existing PSWB playback exports and output names; 🎛 the registered VOICES go in the module and the receipt."""
     out = Path(out).resolve()
     out.mkdir(parents=True, exist_ok=True)
     pins = json.loads((HERE / "package.json").read_text(encoding="utf-8"))
@@ -155,7 +170,7 @@ def build_tone(out):
     node, (subset, full_umd) = _measure(target, HERE / "node_modules/tone/build/Tone.js")
     # Existing receipt fields and schema are kept for consumers of this artifact.
     report = {"schema": "pswb-audio-build/1", "node": node, "tone": pins["dependencies"]["tone"],
-              "esbuild": pins["devDependencies"]["esbuild"], "exports": list(TONE_EXPORTS),
+              "esbuild": pins["devDependencies"]["esbuild"], "exports": list(TONE_EXPORTS), "voices": VOICES,
               "packages": packages, "subset": subset, "full_umd": full_umd,
               "lock_sha256": hashlib.sha256((HERE / "package-lock.json").read_bytes()).hexdigest()}
     return _write_report(out / "tone-studio.build.json", report)
