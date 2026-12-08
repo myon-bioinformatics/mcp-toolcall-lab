@@ -60,20 +60,22 @@ def _locked(destination):
 
 
 def test_installed_layout_includes_the_locked_markdown_provider(tmp_path) -> None:
-    import shutil
     import tomllib
 
     config = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))
     includes = config["tool"]["hatch"]["build"]["targets"]["wheel"]["force-include"]
-    package = tmp_path / "makimonolib"
-    shutil.copytree(ROOT / "makimonolib", package, ignore=shutil.ignore_patterns("__pycache__"))
-    shutil.copyfile(ROOT / "makimono.py", tmp_path / "makimono.py")
+    assert includes["makimono.py"] == "makimono.py"
     for rel in ("vendor/cli_args.py", "vendor/markdown.py", "vendor/markdown-LICENSE", "vendor.lock.json"):
         expected = "makimonolib/cli_args.py" if rel == "vendor/cli_args.py" else "makimonolib/" + rel
         assert includes[rel] == expected
-        target = tmp_path / includes[rel]
-        target.parent.mkdir(parents=True, exist_ok=True)
-        shutil.copyfile(ROOT / rel, target)
+    dist = tmp_path / "dist"
+    installed = tmp_path / "installed"
+    run_command(Command(["uv", "build", "--wheel", "--out-dir", str(dist)]),
+                cwd=ROOT, timeout=180, check=True)
+    wheel, = dist.glob("*.whl")
+    run_command(Command(["uv", "pip", "install", "--no-deps", "--target", str(installed),
+                         "--python", sys.executable, str(wheel)]),
+                cwd=tmp_path, timeout=120, check=True)
     code = """
 import json, sys
 from pathlib import Path
@@ -110,7 +112,7 @@ assert '<td>Example</td>' in fragment and '<summary>Notes</summary>' in fragment
 assert native in fragment and '&amp;lt;script' not in fragment
 assert 'markdown="1"' not in fragment and '<script>' not in fragment
 """
-    result = run_command(Command([sys.executable, "-I", "-S", "-c", code, str(tmp_path),
+    result = run_command(Command([sys.executable, "-I", "-S", "-c", code, str(installed),
                                   json.dumps(assert_markdown_provenance())]), cwd=tmp_path)
     assert result.returncode == 0, result.stderr
 
