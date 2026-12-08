@@ -54,7 +54,16 @@ export const Workbook = ExcelJS.Workbook;
         "git_blobs": {"plotly": "4619cea89acb93064feb7cacca19798b352a7b77",
                       "plotly-license": "13ffac3c942fd6f6e8af7d4e58860bb306db3e2f"},
         "output": "plotly.min.mjs", "exports": ("default", "newPlot", "react", "purge", "renderFigure"),
-        "entry": """import Plotly from './assets/plotly/plotly.min.js';
+        "entry": """// The verified upstream UMD explicitly writes window.Plotly even under CommonJS.
+// esbuild resolves this literal require into the closed browser module, synchronously.
+const priorPlotly = Object.getOwnPropertyDescriptor(globalThis, 'Plotly');
+let Plotly;
+try {
+    Plotly = require('./assets/plotly/plotly.min.js');
+} finally {
+    if (priorPlotly) Object.defineProperty(globalThis, 'Plotly', priorPlotly);
+    else delete globalThis.Plotly;
+}
 export default Plotly;
 export const newPlot = (...args) => Plotly.newPlot(...args);
 export const react = (...args) => Plotly.react(...args);
