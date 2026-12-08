@@ -5,6 +5,7 @@ from pathlib import Path
 import pytest
 from makimonolib.browser_entry import JSExpr, await_, entry_module, js, new
 from makimonolib.esm import call_node
+from makimonolib.model_prepare import prepare_model_file
 from makimonolib.vendor_support import load_cli_args
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -858,7 +859,8 @@ def test_browser_engines(tmp_path):
     assert (output / "duckdb.mjs").read_bytes() == (tmp_path / "repeat/duckdb.mjs").read_bytes()
     for name in ("duckdb", "duckdb-eh", "onnxruntime-web"):                  # the license adopted from the release commit
         assert "Permission is hereby granted" in (output / (name + ".LICENSE.txt")).read_text(encoding="utf-8")
-    cases = {"duckdb": check_duckdb_engine(output, built), "onnxruntime-web": check_onnx_engine(output, built)}
+    cases = {"duckdb": check_duckdb_engine(output, built), "onnxruntime-web": check_onnx_engine(output, built),
+             "all-MiniLM-L6-v2": check_pretrained_model(output, built)}
     evidence = ROOT / "test-results/browser-modules/engines"
     evidence.mkdir(parents=True, exist_ok=True)
     (evidence / "browser.json").write_text(json.dumps({
@@ -922,4 +924,61 @@ window.receipt = {dims: product.dims, data: Array.from(product.data), version: e
         assert row["dims"] == [2, 2] and row["version"] == "4.3.2"
         assert all(math.isclose(got, want, rel_tol=1e-6) for got, want in zip(row["data"], expected, strict=True))
         row.update(graph="MatMul 2×2 (float32)", pretrained_model=False)
+    return cases
+
+
+# 🤗 The lane's one pretrained model: sentence embeddings (BERT, 6 layers, 384 dimensions; Apache-2.0), the 8-bit ONNX
+# export Transformers.js publishes. Pinned by Hub commit, byte count and SHA-256; a model is the host's to acquire,
+# so this pin is the test's own, not a recipe of the builder.
+PRETRAINED = ("Xenova/all-MiniLM-L6-v2", "751bff37182d3f1213fa05d7196b954e230abad9", {
+    "config.json": (650, "7135149f7cffa1a573466c6e4d8423ed73b62fd2332c575bf738a0d033f70df7"),
+    "tokenizer.json": (711661, "da0e79933b9ed51798a3ae27893d3c5fa4a201126cef75586296df9b4d2c62a0"),
+    "tokenizer_config.json": (366, "9261e7d79b44c8195c1cada2b453e55b00aeb81e907a6664974b4d7776172ab3"),
+    "onnx/model_quantized.onnx": (22972370, "afdb6f1a0e45b715d0bb9b11772f032c399babd23bfc31fed1c170afc848bdb1"),
+})
+
+
+def check_pretrained_model(output, built):
+    # 🤗 A pretrained model answers in the page: tokenizer → ONNX Runtime .wasm → pooled sentence vectors, all from
+    # served files (no CDN, no Hub at run time). The questions are worded differently from the sentences they
+    # match, so nearest-by-cosine is only right if the weights really ran.
+    repo, revision, files = PRETRAINED
+    cache = ROOT / "test-results/models" / repo                         # verified on every run, downloaded once
+    for path, (size, sha256) in files.items():
+        prepare_model_file(f"https://huggingface.co/{repo}/resolve/{revision}/{path}", cache / path,
+                           sha256=sha256, size=size)
+        served = output / "models" / repo / path
+        served.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(cache / path, served)
+    sentences = ["DNA is transcribed into messenger RNA inside the cell nucleus.",
+                 "The pitcher struck out the batter with a fastball in the ninth inning.",
+                 "Water speeds up when a pipe becomes narrower."]
+    questions = ["How does a gene turn into RNA?", "Who was throwing in the baseball game?",
+                 "Why does fluid flow faster through a thin tube?"]
+    source = entry_module({"./transformers.mjs": ("pipeline", "env")}, """
+env.allowRemoteModels = false;                                          // nothing may come from the Hub at run time
+env.allowLocalModels = true;
+env.localModelPath = new URL('./models/', location.href).pathname;      // a path: a full URL here loads nothing
+env.backends.onnx.wasm.wasmPaths = new URL('./onnxruntime-web/', location.href).href;
+const embed = await pipeline('feature-extraction', input.model, {dtype: 'q8', device: 'wasm'});
+const vectors = await embed(input.texts, {pooling: 'mean', normalize: true});
+window.receipt = {dims: vectors.dims, vectors: vectors.tolist(), version: env.version};
+""", data={"model": repo, "texts": sentences + questions})
+    engine = sorted(built["onnxruntime-web"]["files"])
+    cases = observe_module(output, ("transformers.mjs", *("onnxruntime-web/" + name for name in engine),
+                                    *(f"models/{repo}/{path}" for path in files)), source,
+                           "<main>all-MiniLM-L6-v2</main>", absent="models/")
+    dot = lambda a, b: sum(x * y for x, y in zip(a, b, strict=True))
+    for row in cases:
+        vectors = row.pop("vectors")
+        assert row["dims"] == [6, 384] and all(math.isclose(dot(v, v), 1, abs_tol=1e-4) for v in vectors)
+        table = [[dot(question, sentence) for sentence in vectors[:3]] for question in vectors[3:]]
+        for index, scores in enumerate(table):                          # each question is nearest to its own sentence,
+            others = [score for other, score in enumerate(scores) if other != index]
+            assert scores[index] > max(others) + 0.2, table             # by a clear margin
+        assert vectors == cases[0].get("first", vectors)                # and every run gives the same vectors
+        cases[0].setdefault("first", vectors)
+        row.update(model=f"{repo}@{revision[:7]}", dtype="q8", cosine=[[round(score, 4) for score in scores]
+                                                                        for scores in table])
+    cases[0].pop("first")
     return cases

@@ -486,13 +486,30 @@ page that serves the folder says where:
 env.backends.onnx.wasm.wasmPaths = new URL("./onnxruntime-web/", import.meta.url).href;
 ```
 
+A page that serves its own model files turns the Hub off and names their
+folder — as a **path**; a full URL there loads nothing:
+
+```js
+env.allowRemoteModels = false;
+env.allowLocalModels = true;
+env.localModelPath = new URL("./models/", location.href).pathname;   // models/<owner>/<name>/config.json …
+```
+
 The lane builds a tokenizer from a synthetic 8-token vocabulary (Python's own
 lookup is the witness, Japanese and an unknown emoji included); checks that,
 with a folder named and empty, the module asks for the engine only there; and
 runs a real ONNX graph (a 2×2 float32 `MatMul`) in the delivered `.wasm` in
-Chromium against plain Python. **No pretrained model runs in this lane.**
-Models, their acquisition and retention are the host's (and CCCC's)
-responsibility. The upstream bundle embeds ONNX Runtime Web's JavaScript (MIT);
+Chromium against plain Python.
+
+It also runs **one pretrained model** end to end in Chromium:
+[Xenova/all-MiniLM-L6-v2](https://huggingface.co/Xenova/all-MiniLM-L6-v2)
+(sentence embeddings, 8-bit ONNX, 23 MB, Apache-2.0), pinned by Hub commit,
+byte count and SHA-256 and fetched with `prepare_model_file`. Three questions
+are each nearest (cosine, by more than 0.2) to the differently worded sentence
+that answers them, the vectors have unit length, and all four runs return the
+same numbers. No reference implementation checks the vectors themselves.
+The model is the test's own pin, not a builder recipe: models, their
+acquisition and retention are the host's (and CCCC's) responsibility. The upstream bundle embeds ONNX Runtime Web's JavaScript (MIT);
 its license arrives with the engine folder (`onnxruntime-web.LICENSE.txt`,
 adopted from the release's commit because the npm tarball carries none).
 
