@@ -2,9 +2,10 @@
 
 The Tone entry is extracted from PSWB at a13b029d159bc381e8fea7b4c0ab09d3f5c9834c.
 ExcelJS and Plotly use verified upstream browser distributions, not Python or Node reimplementations.
-3Dmol and fflate are already native ES modules: they are delivered byte for byte, without Node.
+3Dmol, fflate, 🧮 Temml, 🏹 Flechette, 🔢 numpy-ts and 🤗 Transformers.js are already native ES modules: they are
+delivered byte for byte, without Node. 🎨 Shiki is bundled from the same npm lock as Tone, into one build-time highlighter.
 The 🎸 guitar-acoustic recordings are delivered as a folder of files beside the Tone module, for its Sampler voice.
-Run npm ci --ignore-scripts in this directory before building Tone, ExcelJS or Plotly. No runtime
+Run npm ci --ignore-scripts in this directory before building Tone, Shiki, ExcelJS or Plotly. No runtime
 installation, independent downloader, player, spreadsheet engine, molecular renderer or Pages UI lives here.
 """
 from __future__ import annotations
@@ -89,6 +90,47 @@ export function renderFigure(root, figure, options = {}) {
                       "fflate-license": "bd36874f34b9ae537f2bbc383fdf6e320dfafe98"},
         "output": "fflate.mjs", "native": True,
     },
+    # 🧮 LaTeX → MathML (the browser draws MathML itself, so a page built with it ships no math JS).
+    "temml": {
+        "origin": {"source": "npm", "package": "temml", "version": "0.14.0", "license": "MIT",
+                   "tarball_integrity": "sha512-tz1LW/5IZpThK8c7ZpdTSH/n56eAj+ThirLieErtKxYC3EKCIiB4sKdRUehAgH+fQmvIKqMfP3gqTLBdLpy9zw=="},
+        "files": {"temml": ("dist/temml.mjs", "assets/temml.mjs"),
+                  "temml-license": ("LICENSE", "assets/temml.LICENSE.txt")},
+        "git_blobs": {"temml": "af99bd8ca153828aa16e05454ed12c8345ee9460",
+                      "temml-license": "676c8a4728eb16d3a361abb167a5aeef5cf2321e"},
+        "output": "temml.mjs", "native": True,
+    },
+    # 🏹 Arrow IPC bytes ↔ tables (zero dependencies): how a table crosses Python/Worker/page without becoming JSON.
+    "flechette": {
+        "origin": {"source": "npm", "package": "@uwdata/flechette", "version": "2.8.1", "license": "BSD-3-Clause",
+                   "tarball_integrity": "sha512-HhmSXANXwSIGWxZjbom325agKhe0FWNE7pr1JAjtU6UjcXFf8amA48VHCwVgptfyv+ALStZhyCqDrVVvm/nTsw=="},
+        "files": {"flechette": ("dist/flechette.mjs", "assets/flechette.mjs"),
+                  "flechette-license": ("LICENSE", "assets/flechette.LICENSE.txt")},
+        "git_blobs": {"flechette": "a8108ff2636dc78ae4229d72fe5ad2e3f0a390ab",
+                      "flechette-license": "3455a133a470dc670c0f3aef0c5087c2dd8a5005"},
+        "output": "flechette.mjs", "native": True,
+    },
+    # 🔢 NumPy's API as one ES module (array, zeros, matmul, mean, … ; no Pyodide): numerics for JS-side code.
+    "numpy-ts": {
+        "origin": {"source": "npm", "package": "numpy-ts", "version": "1.8.0", "license": "MIT",
+                   "tarball_integrity": "sha512-ZhVAy86NHvUoxYS2Kbl2tOODXTXLafyuZG5TpvgGiv8H67ObS8v78RlQHqG5DBpv3tEWUhcd8kTgqBLnFXKjig=="},
+        "files": {"numpy-ts": ("dist/numpy-ts.browser.js", "assets/numpy-ts.mjs"),
+                  "numpy-ts-license": ("LICENSE", "assets/numpy-ts.LICENSE.txt")},
+        "git_blobs": {"numpy-ts": "4cc745e606411e1d67a915b1dbe961ade736a150",
+                      "numpy-ts-license": "9c277c3d5f5139c4d6e7ca04cd7031a8ce478d5d"},
+        "output": "numpy-ts.mjs", "native": True,
+    },
+    # 🤗 Tokenizers, tensors and pipelines in the page. The module is closed; its ONNX Runtime engine (a 27 MB
+    # .wasm) is not part of it: the page names where that is served (env.backends.onnx.wasm.wasmPaths).
+    "transformers": {
+        "origin": {"source": "npm", "package": "@huggingface/transformers", "version": "4.3.2", "license": "Apache-2.0",
+                   "tarball_integrity": "sha512-V3+dqf3iWlRYJ9I9GreM3zGQd0lAXnnoPeddmkOQYWAEE4l/+Fi6p7tx/qVUJlKQgLXGim2W76rTOzz+eC0i7g=="},
+        "files": {"transformers": ("dist/transformers.min.js", "assets/transformers.mjs"),
+                  "transformers-license": ("LICENSE", "assets/transformers.LICENSE.txt")},
+        "git_blobs": {"transformers": "3713a217e10ab4cb21e1819c0697b034c0a9c6f6",
+                      "transformers-license": "d645695673349e3947e8e5ae42332d0ac3164cd7"},
+        "output": "transformers.mjs", "native": True,
+    },
     # 🎸 The studio's guitar: real acoustic-guitar recordings (University of Iowa MIS) as tonejs-instruments ships them
     # (samples CC-BY 3.0, reviewed; credit in its LICENSE.md and sample-source-info.txt). One whole octave, C4–B4 with
     # its black keys (Cs4 = C♯4 = D♭4 …): each of its notes is a recording, Tone's Sampler re-pitches by octaves outside
@@ -154,6 +196,26 @@ export function start() {
 }
 """
 TONE_EXPORTS = ("Synth", "Sampler", "loaded", "voices", "start", "now", "getContext")
+# 🎨 The registered grammars of the build-time highlighter (TextMate grammars and VS Code themes, as Shiki ships them).
+# Its HTML carries both themes' colors inline as light-dark(), so a page follows its color-scheme with no highlighter
+# JS or CSS; the JavaScript regex engine keeps the module free of .wasm.
+SHIKI_LANGUAGES = ("python", "javascript", "typescript", "json", "shellscript", "html", "css", "yaml", "toml", "diff",
+                   "sql", "markdown")
+SHIKI_ENTRY = "".join(f"import l{i} from 'shiki/langs/{name}.mjs';\n" for i, name in enumerate(SHIKI_LANGUAGES)) + """
+import {createHighlighterCoreSync} from 'shiki/core';
+import {createJavaScriptRegexEngine} from 'shiki/engine/javascript';
+import light from 'shiki/themes/github-light.mjs';
+import dark from 'shiki/themes/github-dark.mjs';
+const highlighter = createHighlighterCoreSync({
+    themes: [light, dark], engine: createJavaScriptRegexEngine(),
+    langs: [""" + ", ".join(f"l{i}" for i in range(len(SHIKI_LANGUAGES))) + """],
+});
+export const languages = highlighter.getLoadedLanguages();   // the names above and their aliases (py, js, bash, yml …)
+export function codeToHtml(code, options = {}) {
+    return highlighter.codeToHtml(code, {lang: 'text', themes: {light: 'github-light', dark: 'github-dark'},
+                                         defaultColor: 'light-dark()', ...options});
+}
+"""
 
 
 
@@ -192,13 +254,8 @@ def _write_report(path, report):
     return report
 
 
-def build_tone(out):
-    """Preserve the existing PSWB playback exports and output names; 🎛 the registered VOICES go in the module and the receipt."""
-    out = Path(out).resolve()
-    out.mkdir(parents=True, exist_ok=True)
-    pins = json.loads((HERE / "package.json").read_text(encoding="utf-8"))
-    target = out / "tone-studio.min.js"
-    inputs = _bundle(TONE_ENTRY, target, cwd=HERE, exports=TONE_EXPORTS)
+def _bundled_licenses(inputs, path):
+    """Write the license of every locked package that went into a bundle; return those package names."""
     packages = sorted({m.group(1) for m in (re.search(r"node_modules/((?:@[^/]+/)?[^/]+)", name)
                                           for name in inputs) if m})
     licenses = []
@@ -211,7 +268,34 @@ def build_tone(out):
         if not text:
             raise ValueError("license missing for " + name)
         licenses.append(f"{name}@{package['version']} ({package['license']})\n{text}")
-    (out / "tone-studio.LICENSE.txt").write_bytes("\n\n----------------\n\n".join(licenses).encode("utf-8"))
+    path.write_bytes("\n\n----------------\n\n".join(licenses).encode("utf-8"))
+    return packages
+
+
+def build_shiki(out):
+    """🎨 One closed build-time highlighter from the locked Shiki: codeToHtml(code, {lang}) returns colored HTML."""
+    out = Path(out).resolve()
+    out.mkdir(parents=True, exist_ok=True)
+    pins = json.loads((HERE / "package.json").read_text(encoding="utf-8"))
+    target = out / "shiki.mjs"
+    exports = ("codeToHtml", "languages")
+    packages = _bundled_licenses(_bundle(SHIKI_ENTRY, target, cwd=HERE, exports=exports), out / "shiki.LICENSE.txt")
+    node, (bundle,) = _measure(target)
+    return _write_report(out / "shiki.build.json", {
+        "schema": "makimono-shiki-build/1", "node": node, "shiki": pins["dependencies"]["shiki"],
+        "esbuild": pins["devDependencies"]["esbuild"], "exports": list(exports), "languages": list(SHIKI_LANGUAGES),
+        "themes": {"light": "github-light", "dark": "github-dark"}, "packages": packages, "bundle": bundle,
+        "lock_sha256": hashlib.sha256((HERE / "package-lock.json").read_bytes()).hexdigest()})
+
+
+def build_tone(out):
+    """Preserve the existing PSWB playback exports and output names; 🎛 the registered VOICES go in the module and the receipt."""
+    out = Path(out).resolve()
+    out.mkdir(parents=True, exist_ok=True)
+    pins = json.loads((HERE / "package.json").read_text(encoding="utf-8"))
+    target = out / "tone-studio.min.js"
+    packages = _bundled_licenses(_bundle(TONE_ENTRY, target, cwd=HERE, exports=TONE_EXPORTS),
+                                 out / "tone-studio.LICENSE.txt")
     node, (subset, full_umd) = _measure(target, HERE / "node_modules/tone/build/Tone.js")
     # Existing receipt fields and schema are kept for consumers of this artifact.
     report = {"schema": "pswb-audio-build/1", "node": node, "tone": pins["dependencies"]["tone"],
@@ -326,7 +410,7 @@ def build_adopted(name, out, adopt_root, adopt_tool):
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("tool", choices=("tone", *ADOPTED))
+    parser.add_argument("tool", choices=("tone", "shiki", *ADOPTED))
     parser.add_argument("out", type=Path)
     parser.add_argument("--adopt-root", type=Path)
     parser.add_argument("--adopt-tool", type=Path)
@@ -342,8 +426,8 @@ def main(argv=None):
             result = build_adopted(args.tool, args.out, args.adopt_root, args.adopt_tool)
     else:
         if args.adopt_root is not None or args.adopt_tool is not None:
-            parser.error("tone does not use an adoption workspace")
-        result = build_tone(args.out)
+            parser.error(f"{args.tool} does not use an adoption workspace")
+        result = {"tone": build_tone, "shiki": build_shiki}[args.tool](args.out)
     print(json.dumps(result, separators=(",", ":")))
 
 

@@ -64,6 +64,10 @@ await room.boot();   // Pyodide, then numpy, then the sources; nothing starts be
 `packages` defaults to `[]`; the names are Pyodide package names and are passed
 unchanged to `pyodide.loadPackage`. The host serves the matching Pyodide files.
 
+That is the route for **Python** code. 🔢 JavaScript-side code (an entry body, a
+Node build step) that needs the same arithmetic without booting Pyodide uses
+[numpy-ts](#-numpy-ts-numpys-api-as-one-module), NumPy's API as one ES module.
+
 ## Python entry point
 
 The same stdlib-only Python helper works for a native browser ESM or the
@@ -302,6 +306,45 @@ The CI artifact is not a permanent asset store: reusable asset retention,
 sync and restoration belong to CCCC and the existing locks. No new asset
 registry or runtime npm installation is introduced.
 
+### 🎨 Shiki: code colored at build time
+
+Shiki highlights with VS Code's TextMate grammars and themes. It comes from the
+same npm lock as Tone (`shiki` 4.6.1 and its dependencies; a consumer's
+`npm ci` here now installs 52 more packages) and is bundled into one closed
+`shiki.mjs` with the JavaScript regex engine, so there is no `.wasm`:
+
+```sh
+python -S tools/build/browser-modules/build.py shiki /tmp/assets
+```
+
+The module exports `codeToHtml(code, options)` and `languages`. The registered
+grammars are `SHIKI_LANGUAGES` in `build.py` (Python, JavaScript, TypeScript,
+JSON, shell, HTML, CSS, YAML, TOML, diff, SQL, Markdown, and their aliases such
+as `py`, `js`, `bash`, `yml`); without `lang` the text is escaped and left
+uncolored, and an unregistered grammar is an error rather than a guess.
+The intended call is at build time, from Python through Node:
+
+```python
+from makimono import call_node
+
+html = call_node("assets/shiki.mjs", "codeToHtml", [source_text, {"lang": "python"}])
+```
+
+The returned `<pre>` carries the colors of both themes (GitHub light and dark)
+inline as CSS `light-dark()`, so the block follows the page's `color-scheme`
+and the page ships **no highlighter JavaScript and no highlighter CSS**. The
+same module also runs in a browser when a page must color text it only
+receives at run time. Pass `themes`/`defaultColor` in `options` to override.
+`shiki.LICENSE.txt` lists every bundled package; `shiki.build.json` records the
+languages, themes, packages and the bundle's size and SHA-256.
+
+The lane builds it twice (identical bytes), calls it from Python through Node
+(Japanese text, `</script>`, an alias, plain text, an unknown grammar) and, in
+Chromium, checks that the build-time HTML shows `#D73A49` under a light
+scheme and `#F97583` under a dark one with nothing else loaded, and that the
+browser and Node produce the same HTML. Where highlighted code is placed
+(Markdown's `code_block` fence, a guide page) stays with markdown/PSWB.
+
 ## Native ESM: no Node build
 
 [3Dmol.js 2.5.5](https://github.com/3dmol/3Dmol.js/releases/tag/2.5.5)
@@ -343,7 +386,97 @@ serials, elements, coordinates and rotation, plus a PNG receipt. Acquisition
 uses Python -S with empty PATH, not Node. No actual scientific accuracy or GPU
 performance claim follows from this synthetic test.
 
+### More native modules: 🧮 Temml, 🏹 Flechette, 🔢 numpy-ts, 🤗 Transformers.js
+
+Four more official, closed ES modules are delivered the same way: the npm
+tarball integrity and the Git blobs of the module and its license are pinned
+in `build.py`, `js_adopt` acquires them with Python only, and the bytes are
+written unchanged with a license and a receipt.
+
+```sh
+for name in temml flechette numpy-ts transformers; do
+  python -S tools/build/browser-modules/build.py "$name" /tmp/assets --adopt-tool "$ADOPT"
+done
+```
+
+| Module | Upstream (license) | Size (gzip) | What it connects |
+| --- | --- | --- | --- |
+| 🧮 `temml.mjs` | [Temml 0.14.0](https://github.com/ronkok/Temml) (MIT) | 479 KB (115 KB) | LaTeX → MathML text |
+| 🏹 `flechette.mjs` | [Flechette 2.8.1](https://github.com/uwdata/flechette) (BSD-3-Clause) | 189 KB (44 KB) | Arrow IPC bytes ↔ tables |
+| 🔢 `numpy-ts.mjs` | [numpy-ts 1.8.0](https://github.com/dupontcyborg/numpy-ts) (MIT) | 2.95 MB (680 KB) | NumPy's API in JavaScript |
+| 🤗 `transformers.mjs` | [Transformers.js 4.3.2](https://github.com/huggingface/transformers.js) (Apache-2.0) | 588 KB (171 KB) | tokenizers, tensors, pipelines |
+
+A build step reaches a module's exports from Python by writing a small entry
+beside it and calling that entry in Node. Nothing new is needed for this:
+`entry_module` writes the entry and `call_node` calls it.
+
+#### 🧮 Temml: MathML written at build time
+
+Browsers draw MathML themselves, so a formula converted at build time needs no
+math JavaScript on the page:
+
+```python
+from pathlib import Path
+from makimono import call_node, entry_module
+
+Path("assets/temml-bridge.mjs").write_text(entry_module(
+    {"./temml.mjs": {"default": "temml"}},
+    "export const mathml = (tex, options) => temml.renderToString(tex, options);"))
+mathml = call_node("assets/temml-bridge.mjs", "mathml", [r"\frac{a}{b}", {"displayMode": True}])
+```
+
+`{"throwOnError": True}` turns a malformed formula into a failed build. Temml's
+optional fonts and CSS are not delivered; the result uses the page's math font.
+The lane checks that Node and Chromium return the same MathML text and that
+Chromium lays the fraction out (numerator above denominator) at two widths and
+two themes. Rich Markdown's `mathml` provider is unchanged (`pswlib.mathml`
+has its own input syntax); accepting LaTeX there is PSWB's decision.
+
+#### 🏹 Flechette: a table as Arrow IPC bytes
+
+`tableToIPC` / `tableFromIPC` carry typed columns (with nulls and Unicode)
+across Node, Python, a Worker and the page as bytes instead of JSON. The lane
+writes a table in Node (stream and file format), has Python check Arrow's
+framing (the stream's continuation marker, the file's `ARROW1` magic at both
+ends), reads it back in Chromium, re-encodes it there and reads that in Node
+again. Bytes that are not Arrow are refused. No query engine is included.
+
+#### 🔢 numpy-ts: NumPy's API as one module
+
+`array`, `zeros`, `linspace`, `matmul`, `mean`, `sum`, `log`, `reshape`, `.T`,
+`.tolist()` and the rest of the upstream export list, with no dependency and no
+Pyodide boot. The lane draws its input values as A×10⁻ᴺ per run, computes in
+Node and in Chromium, requires both to agree exactly, and compares them with
+plain Python arithmetic (the independent witness); shapes that cannot be
+multiplied are refused. Python code that needs real NumPy keeps using the
+Pyodide room above. This is upstream's own NumPy compatibility, not a claim
+checked here beyond those operations.
+
+#### 🤗 Transformers.js: the module, not its engine
+
+`transformers.mjs` is closed and its pure-JavaScript parts (tokenizers, `Tensor`)
+work as delivered. Inference needs ONNX Runtime's engine, which is **not**
+delivered: `ort-wasm-simd-threaded.asyncify.mjs` and its 27 MB `.wasm` from
+`onnxruntime-web` 1.31.0-dev.20260914-8d85527a0 exceed `js_adopt`'s limits
+(10 MB a file, 100 MB an unpacked tarball). Left alone, the module fetches
+them from jsDelivr at that exact version; a page that serves them itself says
+where:
+
+```js
+env.backends.onnx.wasm.wasmPaths = new URL("./engine/", location.href).href;
+```
+
+The lane builds a tokenizer from a synthetic 8-token vocabulary (Python's own
+lookup is the witness, Japanese and an unknown emoji included) and checks that,
+with that folder named and empty, the module asks for the engine only there
+and nowhere else. **No model and no inference run in this lane.** Models,
+their acquisition and retention are the host's (and CCCC's) responsibility.
+The upstream bundle embeds ONNX Runtime Web's JavaScript (MIT) without its
+notice; only Transformers.js's own Apache-2.0 license file is delivered.
+
 SSIS owns scientific input/geometry/force-field validation. DRAgoWing owns
 general figure contracts and measurement visualization. 3Dmol owns molecular
-representations, surfaces and rendering. MAKIMONO only connects the existing
+representations, surfaces and rendering. Temml owns LaTeX parsing, Flechette the Arrow
+format, numpy-ts its numerics, Transformers.js and ONNX Runtime tokenization
+and inference, Shiki grammars and themes. MAKIMONO only connects the existing
 assets; no new renderer, compression algorithm, runtime or registry.
