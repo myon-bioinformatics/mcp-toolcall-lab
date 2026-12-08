@@ -24,7 +24,7 @@ ALM agents can reproduce verification in a disposable checkout:
 ```bash
 git clone https://github.com/myon-bioinformatics/myon-bioinformatics.git .vendor-sync-tools
 git -C .vendor-sync-tools checkout --detach 1eda992aa6fa31a902e2c06428e53ab17e8fe3c1
-python -S .vendor-sync-tools/vendor_sync.py check --manifest vendor.lock.json
+python -S .vendor-sync-tools/tools/vendor_sync.py check --manifest vendor.lock.json
 ```
 
 Run the existing Python suite with its test-only dependencies after verification.

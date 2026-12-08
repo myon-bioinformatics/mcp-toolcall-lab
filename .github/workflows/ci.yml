@@ -68,7 +68,7 @@ jobs:
           path: .vendor-sync-tools
           persist-credentials: false
       - name: Verify and recreate locked vendor snapshot
-        run: python -S .vendor-sync-tools/vendor_sync.py recreate --manifest vendor.lock.json
+        run: python -S .vendor-sync-tools/tools/vendor_sync.py recreate --manifest vendor.lock.json
 
   test:
     timeout-minutes: 30
@@ -124,8 +124,8 @@ jobs:
           ref: main
           path: .js-adopt-provider
           sparse-checkout: |
-            js_adopt.py
-            repo_cli.py
+            tools/js_adopt.py
+            tools/repo_cli.py
             vendor/cli_args.py
           sparse-checkout-cone-mode: false
           persist-credentials: false
@@ -134,7 +134,7 @@ jobs:
         run: uv run --locked --extra test --extra browser-test python -m playwright install --with-deps chromium
       - name: Test
         env:
-          MAKIMONO_JS_ADOPT: ${{ matrix.python-version == '3.15' && format('{0}/.js-adopt-provider/js_adopt.py', github.workspace) || '' }}
+          MAKIMONO_JS_ADOPT: ${{ matrix.python-version == '3.15' && format('{0}/.js-adopt-provider/tools/js_adopt.py', github.workspace) || '' }}
         run: uv run --locked --extra test ${{ matrix.python-version == '3.15' && '--extra browser-test' || '' }} pytest -q --junitxml=reports/pytest.xml
       - name: Preserve generated browser modules and receipts
         if: matrix.python-version == '3.15' && success()

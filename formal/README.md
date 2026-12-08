@@ -37,7 +37,7 @@ PYTHONPATH=. python -S -m unittest discover -s tests -p test_formal_nli_routing.
 ```
 
 Lean の検査と公理監査は、Aoi と同じ親リポジトリの
-[`lean_verify.py`](https://github.com/myon-bioinformatics/myon-bioinformatics/blob/main/lean_verify.py) で実行する。
+[`lean_verify.py`](https://github.com/myon-bioinformatics/myon-bioinformatics/blob/main/tools/lean_verify.py) で実行する。
 以下は親リポジトリを隣にチェックアウトした場合の例である。
 
 ```sh

@@ -29,7 +29,7 @@ def test_vendor_lock_matches_checked_in_bytes() -> None:
     # Every row, parent tools included: full-SHA ref == commit, blob_sha and sha256 of the placed bytes.
     assert set(json.loads((ROOT / "vendor.lock.json").read_text(encoding="utf-8"))) == {"schema", "files"}
     rows = fleet.check_lock(ROOT)
-    assert (rows["vendor/fleet_check.py"]["repository"], rows["vendor/fleet_check.py"]["source"]) == (fleet.PARENT, "fleet_check.py")
+    assert (rows["vendor/fleet_check.py"]["repository"], rows["vendor/fleet_check.py"]["source"]) == (fleet.PARENT, "tools/fleet_check.py")
 
 
 def test_parent_workflow_references_use_reviewed_rollout_commit():
@@ -72,15 +72,15 @@ def test_vendor_lock_lists_expected_sources():
     lock = json.loads((ROOT / "vendor.lock.json").read_text(encoding="utf-8"))
     expected = {
         ("myon-bioinformatics/ascii_artist", "ascii_artist.py", "vendor/ascii_artist.py"),
-        ("myon-bioinformatics/myon-bioinformatics", "gh_ops.py", "vendor/gh_ops.py"),
-        ("myon-bioinformatics/myon-bioinformatics", "vendor_fleet_plan.py", "vendor/vendor_fleet_plan.py"),
+        ("myon-bioinformatics/myon-bioinformatics", "tools/gh_ops.py", "vendor/gh_ops.py"),
+        ("myon-bioinformatics/myon-bioinformatics", "tools/vendor_fleet_plan.py", "vendor/vendor_fleet_plan.py"),
         ("myon-bioinformatics/markdown", "markdown.py", "vendor/markdown.py"),
         ("myon-bioinformatics/ascii_artist", "LICENSE", "vendor/ascii_artist-LICENSE"),
         ("myon-bioinformatics/markdown", "LICENSE", "vendor/markdown-LICENSE"),
         ("myon-bioinformatics/myon-bioinformatics", "LICENSE", "vendor/myon-bioinformatics-LICENSE"),
         ("myon-bioinformatics/gh_identity", "gh_identity.py", "vendor/gh_identity.py"),
         ("myon-bioinformatics/gh_identity", "LICENSE", "vendor/gh_identity-LICENSE"),
-        (fleet.PARENT, "fleet_check.py", "vendor/fleet_check.py"),
+        (fleet.PARENT, "tools/fleet_check.py", "vendor/fleet_check.py"),
         ("myon-bioinformatics/cli_args", "cli_args.py", "vendor/cli_args.py"),
         ("myon-bioinformatics/cli_args", "LICENSE", "vendor/cli_args-LICENSE"),
         ("myon-bioinformatics/TalkCompress", "shared/llama_tokenizer.py", "makimonolib/_llama_tokenizer.py"),
@@ -120,14 +120,14 @@ def test_ci_verifies_vendor_lock_without_auto_update_jobs():
         (".vendor-sync-tools", VENDOR_SYNC_PIN), (".js-adopt-provider", VENDOR_SYNC_PIN),
     ]
     assert checkouts[1]["sparse-checkout"].splitlines() == [
-        "js_adopt.py", "repo_cli.py", "vendor/cli_args.py",
+        "tools/js_adopt.py", "tools/repo_cli.py", "vendor/cli_args.py",
     ]
     assert checkouts[1]["persist-credentials"] == "false"
 
     vendor_commands = [step.get("run", "") for step in vendor_job["steps"]]
     assert not any("vendor_sync.py check" in command for command in vendor_commands)
     assert [command for command in vendor_commands if "vendor_sync.py recreate" in command] == [
-        "python -S .vendor-sync-tools/vendor_sync.py recreate --manifest vendor.lock.json"
+        "python -S .vendor-sync-tools/tools/vendor_sync.py recreate --manifest vendor.lock.json"
     ]
     assert not any("vendor_sync.py" in step.get("run", "") for step in test_job["steps"])
     assert any(
