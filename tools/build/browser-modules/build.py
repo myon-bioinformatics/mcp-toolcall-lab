@@ -4,7 +4,7 @@ The Tone entry is extracted from PSWB at a13b029d159bc381e8fea7b4c0ab09d3f5c9834
 ExcelJS and Plotly use verified upstream browser distributions, not Python or Node reimplementations.
 3Dmol, fflate, 🧮 Temml, 🏹 Flechette, 🔢 numpy-ts and 🤗 Transformers.js are already native ES modules: they are
 delivered byte for byte, without Node. 🎨 Shiki is bundled from the same npm lock as Tone, into one build-time highlighter.
-The 🎸 guitar-acoustic recordings are delivered as a folder of files beside the Tone module, for its Sampler voice.
+The sampled voices' recordings (🎸 🎹 🎻 …) are delivered as folders of files beside the Tone module, for its Sampler voices.
 Run npm ci --ignore-scripts in this directory before building Tone, Shiki, ExcelJS or Plotly. No runtime
 installation, independent downloader, player, spreadsheet engine, molecular renderer or Pages UI lives here.
 """
@@ -131,49 +131,133 @@ export function renderFigure(root, figure, options = {}) {
                       "transformers-license": "d645695673349e3947e8e5ae42332d0ac3164cd7"},
         "output": "transformers.mjs", "native": True,
     },
-    # 🎸 The studio's guitar: real acoustic-guitar recordings (University of Iowa MIS) as tonejs-instruments ships them
-    # (samples CC-BY 3.0, reviewed; credit in its LICENSE.md and sample-source-info.txt). One whole octave, C4–B4 with
-    # its black keys (Cs4 = C♯4 = D♭4 …): each of its notes is a recording, Tone's Sampler re-pitches by octaves outside
-    # it. Delivered as a folder of files beside tone-studio.min.js, not as a module.
-    "guitar-acoustic": {
-        "origin": {"source": None, "repository": "nbrosowsky/tonejs-instruments", "license": "CC-BY-3.0",
-                   "license_reviewed": True, "ref": "622c2f1c32c8cfce4158ddc3eb26e518ddef37e5"},
-        "files": {**{f"guitar-acoustic-{note.lower()}": (f"samples/guitar-acoustic/{note}.mp3",
-                                                         f"assets/guitar-acoustic/{note}.mp3")
-                     for note in ("C4", "Cs4", "D4", "Ds4", "E4", "F4", "Fs4", "G4", "Gs4", "A4", "As4", "B4")},
-                  "guitar-acoustic-license": ("LICENSE.md", "assets/guitar-acoustic/LICENSE.md"),
-                  "guitar-acoustic-sources": ("sample-source-info.txt", "assets/guitar-acoustic/sample-source-info.txt")},
-        "git_blobs": {"guitar-acoustic-c4": "9649e0e9fd72608342c95e22a71609a96ad4dbf8",
-                      "guitar-acoustic-cs4": "52b104803b12e016d542c237edd6982e72fd69ba",
-                      "guitar-acoustic-d4": "32c010d975402925b175c76bcbb3967a7738648a",
-                      "guitar-acoustic-ds4": "c9aaae1e7de648cbe50d5cd3a5ef52e862690df7",
-                      "guitar-acoustic-e4": "4b22dcd424038c8f4632dc810cea7c1574a12180",
-                      "guitar-acoustic-f4": "5cf6f4e7b518845bb3a4bc6e1f9cd59c5cab2fa5",
-                      "guitar-acoustic-fs4": "b7fdde7451a783e253254018d7734ca5db1b9519",
-                      "guitar-acoustic-g4": "f2442ff4492f189c0203d1b72ef85a54ba5fb856",
-                      "guitar-acoustic-gs4": "627dbdcd4922a94828cae6b85b4185f8620e8d37",
-                      "guitar-acoustic-a4": "1558019bfaefb164e250b204aabcffb8d77914ac",
-                      "guitar-acoustic-as4": "2d0972a4e99c8389ec0200c60d4d63ede2c1b9ea",
-                      "guitar-acoustic-b4": "9be9e04c3c8aedfe6ca1cfbaaecfdf8e20a4e679",
-                      "guitar-acoustic-license": "a41abbc4e9d8563bcee9a80ca73aedb4fa2fb7e3",
-                      "guitar-acoustic-sources": "cdc072f79253df1dcb2dc2a007710b2b62267ec6"},
-        "output": "guitar-acoustic", "folder": True,
-    },
 }
+
+# 🎼 The sampled voices: real recordings as nbrosowsky/tonejs-instruments ships them (GitHub, one .mp3 per note, pinned
+# commit and Git blobs; its edits are CC-BY 3.0, reviewed — its LICENSE.md and sample-source-info.txt travel with
+# every folder). Only instruments whose original recording's licence was confirmed are here:
+#   guitar            University of Iowa MIS (free for any use, no restrictions)
+#   harmonium         Freesound 330410 by donyaquick (CC0)
+#   every other one   VSCO 2 Community Edition, sgossner/VSCO-2-CE@4403009 on GitHub (CC0 1.0)
+# voice → (icon, its folder there, {note: Git blob of <note>.mp3}); Cs4 = C♯4 = D♭4. Tone's Sampler plays a recorded
+# note as recorded and re-pitches the nearest one for the rest. Each is delivered as a folder beside the Tone module.
+SAMPLED = {
+    "guitar": ("🎸", "guitar-acoustic", {
+        "C4": "9649e0e9fd72608342c95e22a71609a96ad4dbf8", "Cs4": "52b104803b12e016d542c237edd6982e72fd69ba",
+        "D4": "32c010d975402925b175c76bcbb3967a7738648a", "Ds4": "c9aaae1e7de648cbe50d5cd3a5ef52e862690df7",
+        "E4": "4b22dcd424038c8f4632dc810cea7c1574a12180", "F4": "5cf6f4e7b518845bb3a4bc6e1f9cd59c5cab2fa5",
+        "Fs4": "b7fdde7451a783e253254018d7734ca5db1b9519", "G4": "f2442ff4492f189c0203d1b72ef85a54ba5fb856",
+        "Gs4": "627dbdcd4922a94828cae6b85b4185f8620e8d37", "A4": "1558019bfaefb164e250b204aabcffb8d77914ac",
+        "As4": "2d0972a4e99c8389ec0200c60d4d63ede2c1b9ea", "B4": "9be9e04c3c8aedfe6ca1cfbaaecfdf8e20a4e679"}),
+    "piano": ("🎹", "piano", {
+        "C4": "9bb45377ea63ceb4409ec52ebd7d46f8342aafc0", "Cs4": "9a7799523b668f8ffed4c1b02619ef6e89a26759",
+        "D4": "adfd8e88cb519c10efb2bdc83fc603727d72c617", "Ds4": "f148dff5aae377414767f9a8c1a3e2aff869ba2d",
+        "E4": "a1e2e6f85d5cc19dee5d1bc35c8469ed084d2f50", "F4": "955fa757417a40c3ad1058885545bd4331c2749f",
+        "Fs4": "f9e80e6f1d5a8fc18ce0e860700edbeef5bfcac1", "G4": "59e486f41d61c6bd30a804b6f7b84b2c82400335",
+        "Gs4": "f2edcfeece3c2d7d4bcb18bb3e86175bc59552a3", "A4": "6fd3ccb03a4e602c399260920dac61be45f1283d",
+        "As4": "b087e3879e4bcf6152800e344aa3548849d16e0c", "B4": "7198ab7010a8d40ff1e9e35500b10578e4e335c3"}),
+    "harmonium": ("🪗", "harmonium", {
+        "C4": "f8fa3d0dafaae80e59af145c325b29c592ca8cbe", "Cs4": "e4b9bed769e6b6409bbd8af13f031a2d10ef7fe1",
+        "D4": "bb187bcbb3de07a0f9b718310505937742884b23", "Ds4": "c79c2fb20ceed244196accae3e50243431f538db",
+        "E4": "a6ba447a1df88570cac5f0e3b24fedf707a3c7c6", "F4": "5975e579c35033831ba8b697ddaa23b365b3b9f0",
+        "G4": "a37cdd1df4ab0443bc93ac44c80fbc3a50dea5ed", "Gs4": "51eedeecb4489638e112ea2cf41df9d74c037a7b",
+        "A4": "994dd41c1758fd8e9a18b90168b21aefd10ddf29", "As4": "2be49acc295d4059f85f5088462b5d4c2b9e92c6",
+        "B4": "32b91b650a407fbabbb33329c4e1518142c65470"}),
+    "organ": ("⛪", "organ", {
+        "C3": "31fe80db3e9facac0cc0455ea9c47b65ca61e38b", "Ds3": "2559dcc56a5886371e8d4e4b20ecb359e10ef856",
+        "Fs3": "7256430f0a1526708850e61d2f2683d0e31fdc46", "A3": "42f1d2aa045f67525d234f595a93020ed083836c",
+        "C4": "4e6142e7b9bde67c6448098704ec3fd9f2210171", "Ds4": "acf87b6bd496c0768bcd1ead835db8a065fd0407",
+        "Fs4": "652d3bd364735dcf754e439f6543f7def9cff1bd", "A4": "af848614a6e19c7853ec203d3b3b5fd3f0bb86e0",
+        "C5": "97c2eaccb5796019bbf4f1c5934a288e3e8fe2b7", "Ds5": "e2b4c98a6e1a6c54f476af886b8b20400de2d7ef",
+        "Fs5": "ee664f2400ae59f16e3197f4f5fe8108b3c6309a", "A5": "5bda82d08fc5e1d88196bd1f479c6b3197c75d40"}),
+    "harp": ("🎼", "harp", {
+        "C3": "daad8dd7df79f2eeb087e3c05b68ba81d7d9b48f", "E3": "a551d2c78e7ab4fc4cb164d1e970ead43082dcd5",
+        "G3": "ae2a7eda20ca4171adb8810c5f8bedfd64e55ce1", "B3": "7a3becc855d11f09993ab3769b29538e1751639f",
+        "D4": "8e86df12b6987891609fc1600d7bd8330afb25e8", "F4": "adbb88ed404824f979d71fb09b578d669514a6d1",
+        "A4": "d4d3a9c924e316fa792a939b49192224359ecbad", "C5": "8984e861eb23582f1beea27cab4fac7b9e9f870f",
+        "E5": "6ff51cfcd022ce23a4599a8331fb3f20779b766a", "G5": "3b4acf65033dad9dd8a23013cdcb9234483f3417",
+        "B5": "877df4f86aadceb5cf7f0cd9e8cc5cf9b4d7fa90"}),
+    "violin": ("🎻", "violin", {
+        "G3": "3c9454a1f4bf011293b05ce40b7e426b5450c716", "A3": "21df7a4ad23e176b58aefa8e4002adbd85b682a1",
+        "C4": "a0d87d8f374d8d201df54ac15ba671a31674371b", "E4": "cc175581fbda73806292d8cec7830dc6563deb62",
+        "G4": "820af1f52cd2a62f1e083a73b6b9ec2ff5fd739b", "A4": "fdec1284d2c24456315f3f2a6118b253241823ae",
+        "C5": "7cdf4a5b2135fca006230772b85b6462fd58b596", "E5": "1a4351abef4cecab8235ab96d44dc6513df8b44c",
+        "G5": "c559c09829cf35b37156f925b3e0cb3280101728", "A5": "c7d625bea4f7a3319ffe95d3a848237a07fea52c"}),
+    "contrabass": ("🎻", "contrabass", {
+        "C2": "032ae1ee3d8d59153a144ec7dc3e0d267be3a50f", "D2": "d519ab5ca0213a0a9fc13313890061313fa27d4b",
+        "E2": "f445efe4ae4931b6c1c5ea5c77678128c3abbfc5", "Fs2": "c564618865b36331feb016a9619322af96a6ef2c",
+        "Gs2": "27c43d10293c3bfb0472df8530a6386740829eef", "A2": "8c0f0e7e95bb19ba43287fa0af4b42f62ca08570",
+        "Cs3": "ec65591107ec14c13d477ae5fd0b4d9495a9bdeb", "E3": "f3a4879660f4efff0c8dacf1a1e8676089f3dae5",
+        "Gs3": "990b238bf2088a7d2d35d0190a4d2fc7bf68f720", "B3": "d942003bcfd8663cb8498028ef861962cfc16057"}),
+    "flute": ("🪈", "flute", {
+        "C4": "186f5822be429415df812af5b2c082275c05127c", "E4": "4292a74a0994f4f79c7fe8008e0c94f4a365eba2",
+        "A4": "217d28967a9202a3530aa8df9043e21a317d83e4", "C5": "f184ace719a2b41e7d1011397acb5ef34bda8979",
+        "E5": "89db47bf9ed935387d85808c539184192a5bc38c", "A5": "206f907797287fa48c3137f1d62be6c163bdd4e9",
+        "C6": "83b86027fde989f9e433c151b86970c8fe74a936", "E6": "cae0be107a7bfb9f60b75a3b88f9444abf032f48",
+        "A6": "836da103ea1e56d4603b161f72b6ab5fb1c96c77", "C7": "2f0d93a04145c0d90439d72d4898a26cf56026ea"}),
+    "bassoon": ("🎶", "bassoon", {
+        "G2": "82653724b3a7d9785482245b0b5bcfb3266f31cd", "A2": "4c9736749e4bf2212805662f5031b3dbdd64c0c6",
+        "C3": "9fa479532f7bd7f1f598ccf9c12bbed0e2e3afa4", "G3": "b40f11069bb9340885f7b57611c4733cff5783a3",
+        "A3": "9bfc03d095e47a52a631cd4bae9acecdb4e27555", "C4": "3d478215edf69ae5d56a4f3c5dcf01309f8ca822",
+        "E4": "10eacdff115d3c0e3e0f55f4c54eaa118f42694d", "G4": "7965ef2674c8bb8a98046bd1d1d82b01401e6ceb",
+        "A4": "4ad52c6542e3516dbb88856d8dab3db861ef2110", "C5": "b8c1f71c5a784f7179e962d6ef5c5e0af8619b54"}),
+    "trumpet": ("🎺", "trumpet", {
+        "F3": "c1f8976c6270bb3c47960ea506f6f4c33343c2b2", "A3": "adccf3824553b63e69bdeec9d2e01bef207c402a",
+        "C4": "1d8e9c8892b5db8046a3e8b4d73e2ea6dad1ed18", "Ds4": "5e5b7716b01d5312c787d0867ab987e7d370281f",
+        "F4": "dd670642a81fa3cc7a0b1a717f5107c588f49c5d", "G4": "61928c569d58308497e5dbc08f4d9f8269b76b44",
+        "As4": "c35fac4f37b53b34bc040c4339ee48e0cbb099a0", "D5": "eed0884d1d0364019e448c9ef361735e79dae1a8",
+        "F5": "5b2b954f532c6ed8b70a5d335a06b22b65c38116", "A5": "637be491dacef70e4ac21914eddc66b84af9d319",
+        "C6": "5cc20282b9dcb9610ac6afd0ca7d03204a4b8876"}),
+    "french-horn": ("📯", "french-horn", {
+        "A1": "18eb74b181779687f7c15ff9215048e4192f9e85", "C2": "222acdee1b605d9899f87937a354e4ab2575e5bf",
+        "Ds2": "73dd513b95ede2d3f2999bee8aea1d947cca5f91", "G2": "f170646833abd1bccc9a1a30054547249bea9411",
+        "D3": "2d8bfaac0d8eed0876d3e0627862189230205435", "F3": "a1b47164567da38fcbb858fd4e3d0fe0298b04ca",
+        "A3": "8859783b2f9fe528524dba668903777b827ee209", "C4": "b6f9493189009034d4a09085a3216d4acef8120e",
+        "D5": "805ac1e858cb6449a38c3c796ff280e8ff1150f4", "F5": "14e2d7bcc1ba20298946b85f157e080b7bdded01"}),
+    "trombone": ("🎺", "trombone", {
+        "C3": "0fcb0c16188f27af0c900231cc55a4fd2add0872", "D3": "00cc0ba9070fcad71f30821fe10ac9fe7ba133e5",
+        "Ds3": "9c3c496bf554862dc351ffbff96eb9a77904fd3f", "F3": "72210d9fecfdad029ed60bcfa2efa796b4de82a6",
+        "Gs3": "ef3afc052424b9c63962094f7c782a0ad32b1b57", "As3": "cb19b147bb33471af0b88ab15db0ffa647ff605e",
+        "C4": "7aefefeacd168137fd36bd7d70118fabfe908964", "Cs4": "90a9ec8f8cb222d1606d9e40c17f263ada29f23b",
+        "D4": "379afbee7a7820ff9bc66c4cba31b35f3b1378a8", "Ds4": "80fd7e4cb2723a5c2b64d8aee3c356398d53edea",
+        "F4": "60b882f8501c834e52f5dce7786f007db39b711a"}),
+    "tuba": ("🎺", "tuba", {
+        "F1": "c4fea9c09cc7faf6a0217742ed19b1bef894c80e", "As1": "847bf773c08f497b1b6a917fd4e24e47653db2a2",
+        "Ds2": "3b06e12b27c2f218819afd27d1aa65171f3c6469", "F2": "21d1b48899b32a0af3f39d129540ec0f6f6b8062",
+        "As2": "c00da206f3e2e6c7f5954fd0f7d30cb090a9a288", "D3": "fb269806bcaeb1135fb8f823e5a0feb8de4342a1",
+        "F3": "dfd328a27b0c959e7d92d699b97afe38740c7788", "As3": "71b1c62237f5951a43f8b14e53ea1b38a35d724e",
+        "D4": "7c121a91fea1bd897b2cb91b91a768bf38e375f8"}),
+    "xylophone": ("🥁", "xylophone", {
+        "G4": "a62330170a270e40bb520acd9ad6aed80a7c80e1", "C5": "82b721cdbe238dcca792bb6d45813862e1a195c0",
+        "G5": "89060fad8029f5b12e173ace94993c1140662eb3", "C6": "b8cf585bb5749942cf784d299106d3e91342a103",
+        "G6": "c5b78f7bcdde48a6c63d1fe81a7f239dc0f42db4", "C7": "f5c142158071d34da7d8ce4028d1a8207e07325b",
+        "G7": "eaa225f9b01f5d700095b6277de01c1d9441f72a", "C8": "35df34340ea226d1a783dd9a887409ab70d34b9a"}),
+}
+ADOPTED.update({folder: {
+    "origin": {"source": None, "repository": "nbrosowsky/tonejs-instruments", "license": "CC-BY-3.0",
+               "license_reviewed": True, "ref": "622c2f1c32c8cfce4158ddc3eb26e518ddef37e5"},
+    "files": {**{f"{folder}-{note.lower()}": (f"samples/{folder}/{note}.mp3", f"assets/{folder}/{note}.mp3")
+                 for note in notes},
+              f"{folder}-license": ("LICENSE.md", f"assets/{folder}/LICENSE.md"),
+              f"{folder}-sources": ("sample-source-info.txt", f"assets/{folder}/sample-source-info.txt")},
+    "git_blobs": {**{f"{folder}-{note.lower()}": blob for note, blob in notes.items()},
+                  f"{folder}-license": "a41abbc4e9d8563bcee9a80ca73aedb4fa2fb7e3",
+                  f"{folder}-sources": "cdc072f79253df1dcb2dc2a007710b2b62267ec6"},
+    "output": folder, "folder": True,
+} for _, folder, notes in SAMPLED.values()})
 
 # 🎛 The registered voices: name → icon, the Tone instrument this module exports and its options. A player builds
 # ``new module[instrument]({...options, volume})`` and awaits ``loaded()``; the receipt lists them, so a page can offer
-# them before Tone loads. 🎸 is a Sampler of the adopted guitar-acoustic recordings (its ``baseUrl`` is resolved
-# against the module, so build guitar-acoustic into the same folder).
+# them before Tone loads. A sampled voice is a Sampler of its adopted recordings: its ``baseUrl`` is resolved against
+# the module, so its folder is built beside it (``build.py tone OUT --adopt-tool ADOPT`` delivers them all).
 VOICES = {
     "sine": {"icon": "〰️", "instrument": "Synth", "options": {"oscillator": {"type": "sine"}}},
     "triangle": {"icon": "🔺", "instrument": "Synth", "options": {"oscillator": {"type": "triangle"}}},
     "square": {"icon": "🟥", "instrument": "Synth", "options": {"oscillator": {"type": "square"}}},
     "sawtooth": {"icon": "🪚", "instrument": "Synth", "options": {"oscillator": {"type": "sawtooth"}}},
-    "guitar": {"icon": "🎸", "instrument": "Sampler", "options": {
-        "urls": {Path(path).stem.replace("s", "#"): Path(path).name   # Cs4.mp3 plays C#4 (= D♭4)
-                 for path, _ in ADOPTED["guitar-acoustic"]["files"].values() if path.endswith(".mp3")},
-        "baseUrl": "./" + ADOPTED["guitar-acoustic"]["output"] + "/", "release": 1}},
+    **{voice: {"icon": icon, "instrument": "Sampler", "options": {
+        "urls": {note.replace("s", "#"): f"{note}.mp3" for note in notes},   # Cs4.mp3 plays C#4 (= D♭4)
+        "baseUrl": f"./{folder}/", "release": 1}} for voice, (icon, folder, notes) in SAMPLED.items()},
 }
 TONE_ENTRY = """import {Context} from 'tone/build/esm/core/context/Context.js';
 import {getContext, setContext, start as startTone} from 'tone/build/esm/core/Global.js';
@@ -425,9 +509,18 @@ def main(argv=None):
         else:
             result = build_adopted(args.tool, args.out, args.adopt_root, args.adopt_tool)
     else:
-        if args.adopt_root is not None or args.adopt_tool is not None:
+        if args.adopt_tool is not None and args.tool != "tone":
             parser.error(f"{args.tool} does not use an adoption workspace")
+        if args.adopt_root is not None and args.adopt_tool is None:
+            parser.error("--adopt-root needs --adopt-tool")
         result = {"tone": build_tone, "shiki": build_shiki}[args.tool](args.out)
+        if args.adopt_tool is not None:    # 🎼 tone … and every sampled voice's recordings beside the module
+            with tempfile.TemporaryDirectory(prefix="makimono-adopt-") as directory:
+                for _, folder, _ in SAMPLED.values():
+                    if args.adopt_root is None:
+                        prepare_adopted(folder, directory, args.adopt_tool)
+                    build_adopted(folder, args.out, args.adopt_root or directory, args.adopt_tool)
+            result["recordings"] = [folder for _, folder, _ in SAMPLED.values()]
     print(json.dumps(result, separators=(",", ":")))
 
 

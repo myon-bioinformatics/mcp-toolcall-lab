@@ -210,20 +210,35 @@ Tone keeps the existing Synth/start/now/getContext contract and single
 `tone-studio.min.js` ES module. 🎛 It also registers the studio voices (`VOICES`
 in `build.py`): `voices` maps a name to its icon, the Tone instrument the module
 exports (`Synth`, `Sampler`) and its options — 〰️ sine, 🔺 triangle,
-🟥 square, 🪚 sawtooth and 🎸 guitar. The receipt lists the same `voices`, so
-a page can offer them before Tone loads; PSWB's player builds the one a caller
-names and waits for `loaded()`.
+🟥 square, 🪚 sawtooth and the sampled voices below. The receipt lists the same
+`voices`, so a page can offer them before Tone loads; PSWB's player builds the
+one a caller names and waits for `loaded()`.
 
-🎸 guitar plays real acoustic-guitar recordings: `guitar-acoustic` adopts one
-whole octave, C4–B4 with its black keys (`Cs4.mp3` plays C♯4 = D♭4; Tone's
-Sampler re-pitches by octaves outside it), from
+🎼 A sampled voice plays real recordings (`SAMPLED` in `build.py`): one `.mp3`
+per note from
 [nbrosowsky/tonejs-instruments](https://github.com/nbrosowsky/tonejs-instruments)
-at a fixed commit through js_adopt, with their Git blobs pinned. The samples
-are the University of Iowa MIS recordings, released there under CC-BY 3.0
-(reviewed: `license_reviewed`); its LICENSE and `sample-source-info.txt`
-travel with them. Build it into the folder that holds `tone-studio.min.js`
-(`build.py guitar-acoustic OUT --adopt-tool ADOPT`): the voice's `baseUrl`
-(`./guitar-acoustic/`) is resolved against the module.
+at a fixed commit through js_adopt, every Git blob pinned (`Cs4.mp3` plays
+C♯4 = D♭4; Tone's Sampler plays a recorded note as recorded and re-pitches the
+nearest one for the rest). Its edits are CC-BY 3.0 (reviewed:
+`license_reviewed`); its LICENSE and `sample-source-info.txt` travel with
+every folder. Only instruments whose original recording's licence was
+confirmed are registered:
+
+| voice | original recording | its licence |
+| --- | --- | --- |
+| 🎸 guitar (one whole octave, C4–B4) | University of Iowa MIS | free for any use, no restrictions |
+| 🪗 harmonium | Freesound 330410 by donyaquick | CC0 |
+| 🎹 piano, ⛪ organ, 🎼 harp, 🎻 violin, contrabass, 🪈 flute, bassoon, 🎺 trumpet, 📯 french-horn, trombone, tuba, 🥁 xylophone | [VSCO 2 Community Edition](https://github.com/sgossner/VSCO-2-CE) (`4403009`) | CC0 1.0 |
+
+Left out until their source is pinned down: bass-electric, guitar-electric and
+saxophone ("Karoryfer", library not named), cello and guitar-nylon (Freesound
+packs, CC BY 4.0 seen on one sound each, not on every file) and clarinet (no
+source listed).
+
+`build.py tone OUT --adopt-tool ADOPT` delivers the module and every voice's
+folder beside it (each voice's `baseUrl`, `./<folder>/`, is resolved against
+the module); `build.py <folder> OUT --adopt-tool ADOPT` builds one. Without
+`--adopt-tool`, `tone` builds the module alone.
 PSWB's Successor studios and Portfolio's Pages workflows check out MAKIMONO's
 `main` (🔁) for this build. PSWB's former
 builder and npm lock are retired; its player and browser controls remain the

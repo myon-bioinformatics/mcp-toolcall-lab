@@ -10,10 +10,11 @@ from makimonolib.vendor_support import load_cli_args
 ROOT = Path(__file__).resolve().parents[1]
 BUILDER = ROOT / "tools/build/browser-modules"
 CLI = load_cli_args()
+RECORDINGS = [folder for _, folder, _ in runpy.run_path(str(BUILDER / "build.py"))["SAMPLED"].values()]   # 🎼 one folder a sampled voice
 
 
 @pytest.mark.parametrize("name", ["exceljs", "plotly", "3dmol", "fflate", "temml", "flechette", "numpy-ts",
-                                  "transformers", "guitar-acoustic"])
+                                  "transformers", *RECORDINGS])
 def test_adopted_receipt_contract(name, tmp_path):
     module = runpy.run_path(str(BUILDER / "build.py"))
     provider = module["ADOPTED"][name]
@@ -46,7 +47,7 @@ def test_adopted_receipt_contract(name, tmp_path):
     ("flechette", "add-npm", "BSD-3-Clause"),
     ("numpy-ts", "add-npm", "MIT"),
     ("transformers", "add-npm", "Apache-2.0"),
-    ("guitar-acoustic", "add", "CC-BY-3.0"),
+    *((folder, "add", "CC-BY-3.0") for folder in RECORDINGS),
 ])
 def test_prepare_adopted_uses_declared_paths_and_canonical_provider(name, command, license_id, tmp_path):
     from unittest.mock import patch
@@ -319,21 +320,30 @@ assert.equal(result.getCell('E1').isMerged, true);
     run("node", str(entry), cwd=output)
     entry.unlink()
     # 🎛 The registered voices: the emitted module carries the receipt's list, and each names a constructor it exports.
-    # 🎸 guitar is a Sampler of the adopted recordings, built into the same folder; its urls are exactly those files.
+    # 🎼 A sampled voice is a Sampler of its adopted recordings: `tone OUT --adopt-tool` delivers every folder beside
+    # the module, and each voice's urls are exactly the .mp3 files there (🎸 one whole octave, black keys too).
+    module = runpy.run_path(str(BUILDER / "build.py"))
+    module["main"](["tone", str(output), "--adopt-tool", str(tool)])
     voices = json.loads((output / "tone-studio.build.json").read_text())["voices"]
-    assert voices["guitar"]["instrument"] == "Sampler" and voices["sine"]["instrument"] == "Synth"
-    prepare("guitar-acoustic", adopt, tool)
-    guitar = runpy.run_path(str(BUILDER / "build.py"))["build_adopted"]("guitar-acoustic", output, adopt, tool)
-    samples = sorted(name for name in guitar["files"] if name.endswith(".mp3"))
-    octave = ["C4", "Cs4", "D4", "Ds4", "E4", "F4", "Fs4", "G4", "Gs4", "A4", "As4", "B4"]   # 🎹 one octave, black keys too
-    assert samples == sorted(voices["guitar"]["options"]["urls"].values()) == sorted(n + ".mp3" for n in octave)
+    assert voices["sine"]["instrument"] == "Synth" and len(voices) == 4 + len(RECORDINGS) >= 18
+    octave = ["C4", "Cs4", "D4", "Ds4", "E4", "F4", "Fs4", "G4", "Gs4", "A4", "As4", "B4"]
     assert list(voices["guitar"]["options"]["urls"]) == [n.replace("s", "#") for n in octave]
-    for name in samples:
-        data = (output / "guitar-acoustic" / name).read_bytes()
-        assert data[:3] == b"ID3" or data[:2] == b"\xff\xfb", name            # 🎵 MP3 bytes, as recorded
-        assert hashlib.sha256(data).hexdigest() == guitar["files"][name]["sha256"]
-    assert "CC-BY 3.0" in (output / "guitar-acoustic.LICENSE.txt").read_text() and "Iowa" in (
-        output / "guitar-acoustic" / "sample-source-info.txt").read_text()
+    assert list(voices["piano"]["options"]["urls"].values()) == [n + ".mp3" for n in octave]
+    served = dict(voices)
+    for voice, (_, folder, notes) in module["SAMPLED"].items():
+        options = voices[voice]["options"]
+        assert (voices[voice]["instrument"], options["baseUrl"]) == ("Sampler", f"./{folder}/")
+        receipt = json.loads((output / f"{folder}.build.json").read_text())
+        samples = sorted(name for name in receipt["files"] if name.endswith(".mp3"))
+        assert samples == sorted(options["urls"].values()) == sorted(note + ".mp3" for note in notes), voice
+        for name in samples:
+            data = (output / folder / name).read_bytes()
+            assert data[:3] == b"ID3" or (data[0] == 0xFF and data[1] & 0xE0 == 0xE0), (voice, name)   # 🎵 MP3 bytes
+            assert hashlib.sha256(data).hexdigest() == receipt["files"][name]["sha256"]
+        assert "CC-BY 3.0" in (output / f"{folder}.LICENSE.txt").read_text()
+        sources = (output / folder / "sample-source-info.txt").read_text()                 # where each was recorded
+        assert "Iowa" in sources and "VSO2" in sources and "330410__donyaquick" in sources
+        served[voice] = {**voices[voice], "options": {**options, "baseUrl": (output / folder).as_uri() + "/"}}
     entry = output / "tone-voices.mjs"
     entry.write_text(entry_module({"tone": "./tone-studio.min.js"}, """
 import assert from 'node:assert/strict';
@@ -341,8 +351,7 @@ const tone = await load('tone');
 assert.deepEqual(tone.voices, input);
 for (const {instrument} of Object.values(tone.voices)) assert.equal(typeof tone[instrument], 'function');
 assert.equal(typeof tone.loaded, 'function');
-""", data={**voices, "guitar": {**voices["guitar"], "options": {**voices["guitar"]["options"],
-           "baseUrl": (output / "guitar-acoustic").as_uri() + "/"}}}), encoding="utf-8")
+""", data=served), encoding="utf-8")
     run("node", str(entry), cwd=output)
     entry.unlink()
     # The actual Plotly distribution requires a DOM. Do not pretend a Node
