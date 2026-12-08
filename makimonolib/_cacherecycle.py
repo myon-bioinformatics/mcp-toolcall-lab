@@ -41,7 +41,7 @@ from pathlib import Path
 from typing import Iterable, Iterator
 
 __all__ = ["put", "get", "entry", "ls", "drop", "derive", "resize", "ico", "sync", "temporary_cache", "spell", "unspell",
-           "spell_alphabet", "IntegrityError", "verify_stream", "DeflateWriter", "inflate_verified", "BinaryCache", "measure_binary_cache",
+           "spell_alphabet", "IntegrityError", "DigestReader", "verify_stream", "DeflateWriter", "inflate_verified", "BinaryCache", "measure_binary_cache",
            "archive_write", "archive_pack", "archive_list", "archive_get", "archive_read_many", "verify_zip_archive", "main"]
 __version__ = "0.2.0"
 
@@ -494,28 +494,62 @@ def _expected(sha256, size):
         raise ValueError("expected size must be a nonnegative integer")
 
 
-def verify_stream(source, *, sha256=None, size=None, destination=None, max_bytes=None):
-    """Hash/copy bytes in bounded chunks; destination must be private staging.
+class DigestReader:
+    """Sequential binary reader with an EOF-verified size/SHA-256 receipt.
 
-    The caller owns network policy, storage, cleanup and publication.
+    Caller owns the source and its lifetime. No seeking or implicit draining:
+    consumers must read through EOF before publishing a receipt. Bounded read
+    requests keep memory bounded, including when used as gzip's fileobj.
     """
-    _expected(sha256, size)
-    _expected(None, max_bytes)
-    digest, count = hashlib.sha256(), 0
-    while block := source.read(_CHUNK):
-        count += len(block)
-        if (size is not None and count > size or
-                max_bytes is not None and count > max_bytes):
-            raise IntegrityError("stream exceeds expected size or max_bytes")
-        digest.update(block)
+
+    def __init__(self, source, *, sha256=None, size=None, max_bytes=None):
+        _expected(sha256, size)
+        _expected(None, max_bytes)
+        self._source = source
+        self._sha256, self._size, self._max_bytes = sha256, size, max_bytes
+        self._hash, self._count = hashlib.sha256(), 0
+        self._receipt, self._failed = None, False
+
+    def read(self, size=-1):
+        if self._failed:
+            raise ValueError("digest reader failed")
+        if size == 0 or self._receipt is not None:
+            return b""
+        try:
+            block = self._source.read(size)
+            if not isinstance(block, (bytes, bytearray, memoryview)):
+                raise IntegrityError("expected a blocking binary stream")
+            if block:
+                self._count += len(block)
+                if (self._size is not None and self._count > self._size or
+                        self._max_bytes is not None and self._count > self._max_bytes):
+                    raise IntegrityError("stream exceeds expected size or max_bytes")
+                self._hash.update(block)
+            else:
+                actual = self._hash.hexdigest()
+                if self._size is not None and self._count != self._size:
+                    raise IntegrityError("stream size mismatch")
+                if self._sha256 is not None and actual != self._sha256:
+                    raise IntegrityError("stream sha256 mismatch")
+                self._receipt = {"bytes": self._count, "sha256": actual}
+            return block
+        except BaseException:
+            self._failed = True
+            raise
+
+    def receipt(self):
+        if self._receipt is None or self._failed:
+            raise IntegrityError("complete verified stream receipt requires EOF")
+        return dict(self._receipt)
+
+
+def verify_stream(source, *, sha256=None, size=None, destination=None, max_bytes=None):
+    """Hash/copy bytes in bounded chunks; destination must be private staging."""
+    reader = DigestReader(source, sha256=sha256, size=size, max_bytes=max_bytes)
+    while block := reader.read(_CHUNK):
         if destination is not None and destination.write(block) != len(block):
             raise OSError("short write to staging stream")
-    actual = digest.hexdigest()
-    if size is not None and count != size:
-        raise IntegrityError("stream size mismatch")
-    if sha256 is not None and actual != sha256:
-        raise IntegrityError("stream sha256 mismatch")
-    return {"bytes": count, "sha256": actual}
+    return reader.receipt()
 
 
 class DeflateWriter:

@@ -9,7 +9,7 @@ archives remain readable; their normalized index requires full-scan search.
 
 from __future__ import annotations
 
-import argparse, errno, hashlib, json, lzma, os, re, struct, sys, unicodedata, zlib
+import argparse, errno, hashlib, io, json, lzma, os, re, struct, sys, unicodedata, zlib
 from collections import defaultdict; from collections.abc import Iterable, Iterator, Sequence; from pathlib import Path; from typing import Any
 
 MAGIC = b"JLOGARC1"
@@ -91,16 +91,11 @@ def _crc32(data: bytes) -> int:
     return zlib.crc32(data) & 0xFFFFFFFF
 
 
-def _read_lines(path: Path) -> list[str]:
-    text = path.read_text(encoding="utf-8")
-    if not text:
-        return []
-    # JSONL records are separated by LF only. Unicode line separators such as
-    # U+2028/U+2029/U+0085 are legal within a JSON string, not record breaks.
-    lines = text.split("\n")
-    if lines[-1] == "":
-        lines.pop()
-    return lines
+def _read_lines(path: Path) -> tuple[list[str], int]:
+    # Retain universal newlines, not Unicode splitlines() record boundaries.
+    # Count the actual source bytes at EOF without keeping a second full copy.
+    with path.open("rb") as raw, io.TextIOWrapper(raw, encoding="utf-8") as text:
+        return [line.removesuffix("\n") for line in text], raw.tell()
 
 
 def _pack_header(
@@ -310,8 +305,7 @@ def build_archive(
     *,
     include_sim: bool = False,
 ) -> dict[str, Any]:
-    lines = _read_lines(source)
-    source_bytes = source.read_bytes()
+    lines, source_bytes = _read_lines(source)
     postings: dict[str, set[int]] = defaultdict(set)
     id_table: dict[str, list[int]] = {}
     sim_rows: list[bytes] = []
@@ -371,7 +365,7 @@ def build_archive(
 
     header = _pack_header(
         line_count=len(lines),
-        source_bytes=len(source_bytes),
+        source_bytes=source_bytes,
         block_count=block_count,
         sections=section_map,
     )
@@ -385,10 +379,10 @@ def build_archive(
 
     return {
         "lines": len(lines),
-        "source_bytes": len(source_bytes),
+        "source_bytes": source_bytes,
         "archive_bytes": len(archive),
         "blocks": block_count,
-        "ratio": len(archive) / len(source_bytes) if source_bytes else 0.0,
+        "ratio": len(archive) / source_bytes if source_bytes else 0.0,
         "index_bytes": len(index_blob),
         "ids_keys": len(id_table),
         "include_sim": include_sim,
