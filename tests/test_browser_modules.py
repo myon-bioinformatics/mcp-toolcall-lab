@@ -879,19 +879,61 @@ def check_duckdb_engine(output, built):
            "SELECT 名前, sum(値) AS 合計, count(値) AS 件数 FROM 測定 GROUP BY 名前 ORDER BY 件数 DESC" % tuple(values))
     expected = [dict(zip(("名前", "合計", "件数"), row)) for row in sqlite3.connect(":memory:").execute(sql)]
     assert [row["件数"] for row in expected] == [2, 1]
+    # SakAnalytics owns this statement; the existing vendor-lock gate verifies the exact source bytes.
+    season_sql = (ROOT / "tests/fixtures/team_season.sql").read_text(encoding="utf-8")
+    create = ("CREATE TABLE team_games (season INTEGER, team VARCHAR, team_name VARCHAR, "
+              "league VARCHAR, rf INTEGER, ra INTEGER, is_home BOOLEAN)")
+    # Small independent fixture, including all-tie and incomplete-score groups.
+    pairs = [(3, 2), (2, 1), (4, 2), (6, 1), (1, 2), (0, 8), (2, 2)]
+    games = [(2024, "d", "中日", "C", rf, ra, True) for rf, ra in pairs]
+    games += [(2024, "g", "巨人", "C", ra, rf, False) for rf, ra in pairs]
+    games += [(2024, "t", "阪神", "C", 1, 0, True), (2024, "t", "阪神", "C", 0, 1, False),
+              (2024, "u", "広島", "C", 0, 1, False), (2024, "u", "広島", "C", 1, 0, True),
+              (2024, "h", "ソフトバンク", "P", 0, 0, True),
+              (2024, "h", "ソフトバンク", "P", None, 1, False),
+              (2025, "d", "中日", "C", 0, 2, False)]
+    # Fixed test literals only: not a production SQL encoder or a query builder.
+    values = ", ".join("(" + ", ".join(
+        "NULL" if v is None else repr(v) if isinstance(v, str) else str(v) for v in row
+    ) + ")" for row in games)
+    insert = "INSERT INTO team_games VALUES " + values
+    from contextlib import closing
+    with closing(sqlite3.connect(":memory:")) as db:
+        db.row_factory = sqlite3.Row
+        db.execute(create)
+        db.execute(insert)
+        season_expected = [dict(row) for row in db.execute(season_sql)]
+    d = next(row for row in season_expected if row["season"] == 2024 and row["team"] == "d")
+    assert (d["W"], d["L"], d["T"], d["RF"], d["RA"]) == (4, 2, 1, 18, 18)
+    assert d["wpct"] == 2 / 3
     source = entry_module({"./duckdb.mjs": ("open", "queryIPC"), "./flechette.mjs": ("tableFromIPC",)}, """
+const started = performance.now();
 const database = await open();                       // the engine folder beside the module
+const engine_open_ms = performance.now() - started;
 const connection = await database.connect();
+const setupStarted = performance.now();
+await queryIPC(connection, input.create);
+await queryIPC(connection, input.insert);
+const setup_ms = performance.now() - setupStarted;
+const measured = async () => {
+    const before = performance.now();
+    const result = tableFromIPC(await queryIPC(connection, input.season_sql)).toArray();
+    // These bounded fixtures have small integers; convert BigInt for JSON receipts only.
+    const rows = JSON.parse(JSON.stringify(result, (_, v) => typeof v === "bigint" ? Number(v) : v));
+    return {rows, ms: performance.now() - before};
+};
+const first = await measured();
+const repeat = await measured();
 const rows = tableFromIPC(await queryIPC(connection, input.sql)).toArray();
 const version = tableFromIPC(await queryIPC(connection, 'SELECT version() AS v')).toArray()[0].v;
 const refuse = async work => { try { await work(); return null; } catch (error) { return String(error.message ?? error); } };
-window.receipt = {rows, version,
+window.receipt = {rows, version, season: {first, repeat, engine_open_ms, setup_ms},
     bad_sql: await refuse(() => queryIPC(connection, 'SELEC 1')),
     arrow_js: await refuse(() => connection.query('SELECT 1')),
     no_engine: await refuse(() => open(new URL('./nowhere/', location.href)))};
 await connection.close();
 await database.terminate();
-""", data={"sql": sql})
+""", data={"sql": sql, "season_sql": season_sql, "create": create, "insert": insert})
     cases = observe_module(output, ("duckdb.mjs", "flechette.mjs", "duckdb-eh/duckdb-browser-eh.worker.js",
                                     "duckdb-eh/duckdb-eh.wasm"), source, "<main>DuckDB</main>", absent="nowhere/")
     for row in cases:
@@ -901,6 +943,22 @@ await database.terminate();
         assert row["version"].startswith("v") and "syntax error" in row["bad_sql"]
         assert "Arrow JS is not part of duckdb.mjs" in row["arrow_js"]     # the left-out import says so
         assert row["no_engine"] and row["absent"] and all(name.startswith("nowhere/duckdb-") for name in row["absent"])
+        season = row["season"]
+        for phase in ("first", "repeat"):
+            result = season[phase].pop("rows")
+            assert len(result) == len(season_expected)
+            for got, want in zip(result, season_expected, strict=True):
+                assert set(got) == set(want)
+                for key, value in want.items():
+                    if isinstance(value, float):
+                        assert got[key] == pytest.approx(value), key
+                    else:
+                        assert got[key] == value, key
+            assert season[phase]["ms"] >= 0
+        season.update(rows=len(season_expected), same_as_sqlite=True,
+                      sql_sha256=hashlib.sha256(season_sql.encode("utf-8")).hexdigest(),
+                      source_commit="68ae831976ffb74334e1095c6e9eb6a6cdc709d9",
+                      transport="local routed assets; not network download timing")
         row.update(sql=sql, same_as_sqlite=True)
     return cases
 

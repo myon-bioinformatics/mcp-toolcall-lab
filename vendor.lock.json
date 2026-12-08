@@ -144,6 +144,24 @@
       "destination": "makimonolib/_cacherecycle-LICENSE",
       "blob_sha": "4ec4989b801bf1a3df6184d21f79e6e7ed5931f6",
       "sha256": "15f66204c4a6a1ce0c94f0ed4319ff9400f872e85fd32c95f21695c2f231af59"
+    },
+    {
+      "repository": "myon-bioinformatics/SakAnalytics",
+      "ref": "main",
+      "commit": "68ae831976ffb74334e1095c6e9eb6a6cdc709d9",
+      "source": "sakalib/team_season.sql",
+      "destination": "tests/fixtures/team_season.sql",
+      "blob_sha": "82303914758d7fc32286f5b2f538559108cd8bb9",
+      "sha256": "0c28a6e88e11f5f94d75aed2ba22c1c442167dcbf6eeaf42c43faedb2b032e37"
+    },
+    {
+      "repository": "myon-bioinformatics/SakAnalytics",
+      "ref": "main",
+      "commit": "68ae831976ffb74334e1095c6e9eb6a6cdc709d9",
+      "source": "LICENSE",
+      "destination": "vendor/SakAnalytics-LICENSE",
+      "blob_sha": "4ec4989b801bf1a3df6184d21f79e6e7ed5931f6",
+      "sha256": "15f66204c4a6a1ce0c94f0ed4319ff9400f872e85fd32c95f21695c2f231af59"
     }
   ]
 }
