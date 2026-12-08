@@ -181,11 +181,10 @@ def runtime_version_matches(output: str, runtime: dict[str, Any]) -> bool:
     lines = [line.strip() for line in output.splitlines() if line.lstrip().startswith("version:")]
     if len(lines) != 1:
         return False
-    legacy = re.fullmatch(r"version:[ \t]+b?([0-9]+)[ \t]+\(([0-9a-f]{7,40})\)", lines[0])
-    modern = re.fullmatch(
+    # The pinned v0.7.0 server prints "version: 0.7.0 (build 11669, commit 620d2225c)".
+    match = re.fullmatch(
         r"version:[ \t]+[0-9]+\.[0-9]+\.[0-9]+(?:-[0-9A-Za-z][0-9A-Za-z.-]*)?"
         r"(?:\+[0-9A-Za-z][0-9A-Za-z.-]*)?[ \t]+\(build ([0-9]+), commit ([0-9a-f]{7,40})\)", lines[0])
-    match = legacy or modern
     return match is not None and match.group(1) == expected_build.removeprefix("b") and revision.startswith(match.group(2))
 
 

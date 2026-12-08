@@ -36,7 +36,7 @@ from makimonolib.portable_summary_corpus import SummaryCorpus, make_case, normal
 # Offline contracts only: mocked completions are not real model execution evidence.
 
 SOURCE_SHA = 'a' * 40
-TEST_RUNTIME = {'version_output': 'version: 11669 (620d2225)\nSYNTHETIC UNIT TEST ONLY', 'binary_sha256': 'f' * 64, 'verification': 'Owned local process; version/revision checked and executable bytes hashed. The version string alone is not producer authentication.', 'observed_default_top_k': 40}
+TEST_RUNTIME = {'version_output': 'version: 0.7.0 (build 11669, commit 620d2225c)\nSYNTHETIC UNIT TEST ONLY', 'binary_sha256': 'f' * 64, 'verification': 'Owned local process; version/revision checked and executable bytes hashed. The version string alone is not producer authentication.', 'observed_default_top_k': 40}
 REVIEW = {'classification': 'reviewed_public', 'reviewed_by': 'unit-test reviewer', 'reviewed_at': '2026-10-23T00:00:00+00:00'}
 
 
@@ -264,7 +264,7 @@ console.log(createHash('sha256').update(JSON.stringify(sort(JSON.parse(readFileS
                 with patch.object(summary.subprocess, 'run', return_value=completed):
                     with self.assertRaisesRegex(summary.SummaryBuildError, 'version/revision'):
                         summary.verify_runtime(binary)
-            completed = subprocess.CompletedProcess([], 0, b'', b'version: 11669 (620d2225)\nbuilt with test\n')
+            completed = subprocess.CompletedProcess([], 0, b'', b'version: 0.7.0 (build 11669, commit 620d2225c)\nbuilt with test\n')
             with patch.object(summary.subprocess, 'run', return_value=completed):
                 observed = summary.verify_runtime(binary)
                 self.assertEqual(observed['binary_sha256'], hashlib.sha256(binary.read_bytes()).hexdigest())
@@ -272,7 +272,6 @@ console.log(createHash('sha256').update(JSON.stringify(sort(JSON.parse(readFileS
     def test_runtime_version_matches_actual_pinned_format_and_entire_commit_prefix(self):
         actual = 'version: 0.7.0 (build 11669, commit 620d2225c)'
         accepted = [actual, actual + '\nbuilt with compiler details\n',
-            'version: 11669 (620d2225)', 'version: b11669 (620d222)',
             f'version: 0.7.0 (build 11669, commit {summary.RUNTIME["revision"]})']
         rejected = [actual.replace('build 11669', 'build 11668'),
             actual.replace('620d2225c', 'deadbeef0'),
@@ -282,7 +281,7 @@ console.log(createHash('sha256').update(JSON.stringify(sort(JSON.parse(readFileS
             actual.replace('620d2225c', summary.RUNTIME['revision'] + '0'),
             actual.replace('build 11669', 'build 011669'),
             actual + ' trailing text', actual + '\n' + accepted[2],
-            'version: 11669 (620d222deadbeef)', 'version: 11669 (620d2225c0)',
+            'version: 11669 (620d2225)', 'version: b11669 (620d222)',  # the pre-semver line is not the pinned server's
             actual.replace('0.7.0', 'not-a-version'), 'prefix ' + actual]
         for output in accepted:
             with self.subTest(accepted=output):
@@ -1160,8 +1159,6 @@ def test_coverage_rejects_invalid_records_instead_of_inventing_counts(selection_
 
 @pytest.mark.parametrize("version", [
     "version: 0.7.0 (build 11669, commit 620d2225c)",
-    "version: 11669 (620d2225)",
-    "version: b11669 (620d222)",
     f"version: 0.7.0 (build 11669, commit {summary.RUNTIME['revision']})",
 ])
 def test_runtime_observation_accepts_recorded_build_and_entire_revision(selection_request, version):
@@ -1175,10 +1172,10 @@ def test_runtime_observation_accepts_recorded_build_and_entire_revision(selectio
     "version: 0.7.0 (build 11669, commit deadbeef0)",
     "version: 0.7.0 (build 11669, commit 620d2225c0)",
     "version: 0.7.0 (build 11669, commit 620d222deadbeef)",
-    "version: 11669 (620d222deadbeef)",
-    "version: 11669 (620d2225c0)",
+    "version: 11669 (620d2225)",
+    "version: b11669 (620d222)",
     f"version: 0.7.0 (build 11669, commit {summary.RUNTIME['revision']}0)",
-    "version: 11669 (620d2225)\nversion: 11668 (620d2225)",
+    "version: 0.7.0 (build 11669, commit 620d2225c)\nversion: 0.7.0 (build 11668, commit 620d2225c)",
 ])
 def test_runtime_observation_rejects_wrong_build_or_commit_extension(selection_request, version):
     artifact, raw = synthetic_result(selection_request)
@@ -1563,7 +1560,7 @@ class OfflineClient:
                 'usage':{'prompt_tokens':50,'completion_tokens':10,'total_tokens':60}}
 @contextmanager
 def fake_server(*args):
-    yield OfflineClient(), {'version_output':'version: 11669 (620d2225)\\nSYNTHETIC UNIT TEST ONLY',
+    yield OfflineClient(), {'version_output':'version: 0.7.0 (build 11669, commit 620d2225c)\\nSYNTHETIC UNIT TEST ONLY',
       'binary_sha256':'f'*64,'verification':'Owned local process; version/revision checked and executable bytes hashed. The version string alone is not producer authentication.',
       'observed_default_top_k':40}
 with patch.object(generation,'owned_server',fake_server):
