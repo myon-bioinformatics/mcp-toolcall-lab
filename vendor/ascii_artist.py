@@ -1890,7 +1890,7 @@ def patch_flow_workspace(workspace, operations):
 # contract; every concrete figure continues to use its canonical validator
 # and renderer. Neither Markdown nor consumers need to duplicate layout code.
 FIGURE_SCHEMA = "ascii-artist-figure/1"
-FIGURE_KINDS = ("flow", "axis", "checklist", "diagram", "grid", "panel")
+FIGURE_KINDS = ("flow", "axis", "checklist", "diagram", "grid", "panel", "set-relation")
 
 
 def _strict_json(source, *, name):
@@ -2692,6 +2692,48 @@ def grid_html(spec):
             + text + caption + '</figure>')
 
 
+def _validate_set_relation(spec):
+    """An explicitly selected, non-quantitative two-set schematic."""
+    _figure_fields(spec, ("title", "a", "b", "relation"), ("caption",))
+    result = {key: _flow_label(spec[key], length=120) for key in ("title", "a", "b")}
+    result["relation"] = _axis_choice(spec["relation"],
+                                      ("intersects", "contains_all"), "set relation")
+    if "caption" in spec:
+        result["caption"] = _flow_label(spec["caption"], required=False)
+    return result
+
+
+def _set_relation_html(spec):
+    data = _validate_set_relation(spec)
+    esc = html.escape
+    if data["relation"] == "intersects":
+        geometry = ((59, 48, 36, 36, 39), (101, 48, 36, 36, 121))
+        formula = "A ∩ B ≠ ∅"
+    else:
+        geometry = ((80, 48, 68, 40, 27), (80, 48, 36, 22, 80))
+        formula = "B ⊆ A"
+    shapes, marks = [], []
+    for key, (cx, cy, rx, ry, x), color in zip(
+            ("a", "b"), geometry, ("#318ca8", "#27865e")):
+        shapes.append(f'<ellipse data-set-role="{key}" cx="{cx}" cy="{cy}" '
+                      f'rx="{rx}" ry="{ry}" fill="{color}" fill-opacity=".15" '
+                      f'stroke="{color}" stroke-width="2"/>')
+        marks.append(f'<text x="{x}" y="48" text-anchor="middle" '
+                     f'dominant-baseline="middle" fill="currentColor">{key.upper()}</text>')
+    caption = '<p>' + esc(data["caption"]) + '</p>' if data.get("caption") else ""
+    return ('<figure class="ascii-artist-set-relation" data-set-relation="'
+            + data["relation"] + '" style="min-width:0;max-width:100%;margin:1rem 0;'
+            'text-align:center;overflow-wrap:anywhere">'
+            '<figcaption>' + esc(data["title"]) + '</figcaption>'
+            '<svg aria-hidden="true" focusable="false" viewBox="0 0 160 96" '
+            'width="160" height="96" style="display:block;max-width:100%;height:auto;'
+            'margin:auto;font-size:14px">'
+            + "".join(shapes + marks) + '</svg>'
+            '<p data-set-formula="">' + formula + '</p>'
+            '<p>A: ' + esc(data["a"]) + ' / B: ' + esc(data["b"]) + '</p>'
+            + caption + '</figure>')
+
+
 def _validate_panel(spec):
     _figure_fields(spec, ("title", "figures"), ("columns", "formula", "caption"))
     figures = spec["figures"]
@@ -2735,7 +2777,8 @@ def validate_figure(spec):
     kind = _axis_choice(spec["kind"], FIGURE_KINDS, "figure kind")
     validators = {"flow": validate_flow, "axis": validate_axis,
                   "checklist": validate_checklist, "diagram": _validate_diagram_figure,
-                  "grid": validate_grid, "panel": _validate_panel}
+                  "grid": validate_grid, "panel": _validate_panel,
+                  "set-relation": _validate_set_relation}
     return {"schema": FIGURE_SCHEMA, "kind": kind,
             "data": validators[kind](spec["data"])}
 
@@ -2762,6 +2805,9 @@ def figure_template(kind):
         return make_figure("grid", title="Untitled grid", matrix=[[0, 1], [1, 0]],
                            items=[{"value": 0, "char": " ", "color": "#eeeeee"},
                                   {"value": 1, "char": "#", "color": "#27865e"}])
+    if kind == "set-relation":
+        return make_figure("set-relation", title="Untitled relation",
+                           a="Set A", b="Set B", relation="intersects")
     if kind == "panel":
         return make_figure("panel", title="Untitled panel", columns=2,
                            figures=[figure_template("grid"), figure_template("axis")])
@@ -2778,7 +2824,8 @@ def figure_html(spec):
     """Render the validated figure using its canonical renderer only."""
     normalized = validate_figure(spec)
     renderers = {"flow": flow_html, "axis": axis_html, "checklist": checklist_html,
-                 "diagram": _diagram_figure_html, "grid": grid_html, "panel": _panel_html}
+                 "diagram": _diagram_figure_html, "grid": grid_html, "panel": _panel_html,
+                 "set-relation": _set_relation_html}
     return renderers[normalized["kind"]](normalized["data"])
 
 
