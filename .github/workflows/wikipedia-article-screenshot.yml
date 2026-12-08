@@ -7,10 +7,10 @@ name: Wikipedia article screenshot
 on:
   pull_request:
     paths:
-      - "src/makimono/wikipedia_tool.py"
-      - "src/makimono/stub_front.py"
-      - "src/makimono/catalog.py"
-      - "src/makimono/server.py"
+      - "makimonolib/wikipedia_tool.py"
+      - "makimonolib/stub_front.py"
+      - "makimonolib/catalog.py"
+      - "makimonolib/server.py"
       - "scripts/wikipedia_article_screenshot.py"
       - "fixtures/wikipedia/**"
       - "docs/wikipedia-tool.md"

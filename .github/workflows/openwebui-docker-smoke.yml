@@ -17,20 +17,20 @@ on:
       - "vendor/markdown.py"
       - "vendor.lock.json"
       - "demos/openai_toolcall_mock.py"
-      - "src/makimono/chat_ui.py"
-      - "src/makimono/frontends.py"
-      - "src/makimono/mcp_http.py"
-      - "src/makimono/__main__.py"
-      - "src/makimono/server.py"
-      - "src/makimono/markdown_lib.py"
-      - "src/makimono/wikipedia_tool.py"
-      - "src/makimono/pixiv*.py"
-      - "src/makimono/record.py"
-      - "src/makimono/catalog.py"
-      - "src/makimono/antipatterns.py"
-      - "src/makimono/trace_probe.py"
-      - "src/makimono/mock/**"
-      - "src/makimono/docker_logs.py"
+      - "makimonolib/chat_ui.py"
+      - "makimonolib/frontends.py"
+      - "makimonolib/mcp_http.py"
+      - "makimonolib/__main__.py"
+      - "makimonolib/server.py"
+      - "makimonolib/markdown_lib.py"
+      - "makimonolib/wikipedia_tool.py"
+      - "makimonolib/pixiv*.py"
+      - "makimonolib/record.py"
+      - "makimonolib/catalog.py"
+      - "makimonolib/antipatterns.py"
+      - "makimonolib/trace_probe.py"
+      - "makimonolib/mock/**"
+      - "makimonolib/docker_logs.py"
       - "tests/real_chat_ui/test_openwebui_docker.py"
       - "tests/real_chat_ui/openwebui_loop.py"
       - "tests/real_chat_ui/conftest.py"
@@ -66,7 +66,7 @@ jobs:
 
       - name: Record Open WebUI image digest
         if: always()
-        run: uv run --locked --extra test --extra browser-test python -m makimono.docker_logs image --compose docker/openwebui-smoke/docker-compose.yml --service open-webui --out test-results/openwebui-image.json
+        run: uv run --locked --extra test --extra browser-test python -m makimonolib.docker_logs image --compose docker/openwebui-smoke/docker-compose.yml --service open-webui --out test-results/openwebui-image.json
 
       - name: Playwright — input, Send, assert OpenAI + MCP wire loop
         env:

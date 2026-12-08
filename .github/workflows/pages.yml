@@ -10,7 +10,7 @@ on:
     paths:
       - "docs/guide.page.json"
       - "docs/assets/makimono-*.png"
-      - "src/makimono/**"
+      - "makimonolib/**"
       - "vendor/**"
       - "scripts/build_portable_pages.py"
       - ".github/workflows/pages.yml"
@@ -18,7 +18,7 @@ on:
     paths:
       - "docs/guide.page.json"
       - "docs/assets/makimono-*.png"
-      - "src/makimono/**"
+      - "makimonolib/**"
       - "vendor/**"
       - "scripts/build_portable_pages.py"
       - ".github/workflows/pages.yml"
@@ -52,16 +52,16 @@ jobs:
           prune-cache: true
       - name: Build static stub pages the portfolio publishes (tools/mcp/)
         env:
-          PYTHONPATH: src:vendor
+          PYTHONPATH: .:vendor
         # 📦 the pages group: the pinned PySaiyanWeBoo alone (pyproject.toml), not the whole lab.
-        run: uv run --locked --only-group pages python -m makimono.stub_front pages --out site/tools
+        run: uv run --locked --only-group pages python -m makimonolib.stub_front pages --out site/tools
       - name: Generate repository diagnostics (tools/mcp/)
         env:
-          PYTHONPATH: src:vendor
-        run: uv run --locked --only-group pages python -m makimono.makimono_repository_diagnostics site/tools
+          PYTHONPATH: .:vendor
+        run: uv run --locked --only-group pages python -m makimonolib.makimono_repository_diagnostics site/tools
       - name: Build portable execution pages (tools/mcp/execution/)
         env:
-          PYTHONPATH: src:vendor
+          PYTHONPATH: .:vendor
         run: python3 -S scripts/build_portable_pages.py --source-sha "${{ github.sha }}" --out site/lab
       - name: Verify generated pages outputs
         run: python3 -S scripts/ci_checks.py verify-pages-outputs
@@ -77,4 +77,4 @@ jobs:
       # guide_brand is an id in the CaChereCyCle icon store (`<brand>.icon`, `<brand>.favicon`), not a project
       # name: the pinned CaChereCyCle commit in the reusable workflow carries `MAKIMONO.icon` and `MAKIMONO.favicon`.
       guide_brand: MAKIMONO
-      guide_features: src/makimono/catalog.py
+      guide_features: makimonolib/catalog.py

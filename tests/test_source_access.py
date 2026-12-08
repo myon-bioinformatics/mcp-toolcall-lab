@@ -17,14 +17,14 @@ from urllib.error import HTTPError, URLError
 import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
-from makimono import source_access as source
-from makimono.adapters.css_inspect import declarations, inspect_css
-from makimono.adapters.html_snapshot import MAX_BYTES, extract
-from makimono.adapters.niconico_source import register_niconico
-from makimono.conversation_url import main, parse_reference
-from makimono.github_public_resolver import candidate_urls, diagnostics_payload, probe_url, resolve_public_github, write_diagnostics
-from makimono.source_access import default_registry, make_snapshot
-from makimono.trace_probe import extract_ids_from_url
+from makimonolib import source_access as source
+from makimonolib.adapters.css_inspect import declarations, inspect_css
+from makimonolib.adapters.html_snapshot import MAX_BYTES, extract
+from makimonolib.adapters.niconico_source import register_niconico
+from makimonolib.conversation_url import main, parse_reference
+from makimonolib.github_public_resolver import candidate_urls, diagnostics_payload, probe_url, resolve_public_github, write_diagnostics
+from makimonolib.source_access import default_registry, make_snapshot
+from makimonolib.trace_probe import extract_ids_from_url
 
 
 # ═══ · source access ═════════════════════════════════════════════════════════════════════════════════════
@@ -157,7 +157,7 @@ def test_registry_selection_argument_validation_and_permission():
 
 @pytest.mark.usefixtures("forbid_network")
 def test_wikipedia_wrapper_reuses_existing_cache(monkeypatch):
-    from makimono import wikipedia_tool as wiki
+    from makimonolib import wikipedia_tool as wiki
     payload = {'query': {'pages': {'1': {'pageid': 1, 'title': 'Example', 'extract': 'Public text'}}}}
     opener = Mock(side_effect=lambda *a, **k: io.BytesIO(json.dumps(payload).encode()))
     monkeypatch.delenv(wiki.FIXTURE_ENV, raising=False)
@@ -263,7 +263,7 @@ DITTO = (Path(__file__).resolve().parents[1] / 'fixtures' / 'pokeapi' / 'ditto.j
 
 
 def test_pokeapi_missing_markdown_provider_is_not_a_partial_success(monkeypatch):
-    from makimono.adapters import pokeapi
+    from makimonolib.adapters import pokeapi
 
     monkeypatch.setattr(pokeapi, "load_markdown", lambda: None)
     with pytest.raises(FileNotFoundError, match="vendor/markdown.py"):
@@ -273,7 +273,7 @@ def test_pokeapi_missing_markdown_provider_is_not_a_partial_success(monkeypatch)
 @pytest.fixture
 def poke(monkeypatch):
     """Registry whose single-GET transport is a Mock answering with the fixture; the process cache starts empty."""
-    from makimono.adapters import pokeapi
+    from makimonolib.adapters import pokeapi
     pokeapi._CACHE.clear()
     opener = Mock(side_effect=lambda *a, **k: Response(DITTO.encode(), 'application/json; charset=utf-8'))
     original = source.fetch_bytes
@@ -323,7 +323,7 @@ def test_pokeapi_names_are_checked_before_any_request_and_the_cache_is_bounded(p
     with pytest.raises(ValueError, match='invalid operation arguments'):
         registry.invoke('pokeapi', 'pokemon', {'name': 'ditto', 'opener': 'x'}, allow_network=True)             # the transport is not a request argument
     opener.assert_not_called()
-    from makimono.adapters import pokeapi
+    from makimonolib.adapters import pokeapi
     for number in range(1, pokeapi.CACHE_MAXSIZE + 3):
         registry.invoke('pokeapi', 'pokemon', {'name': str(number)}, allow_network=True)
     assert len(pokeapi._CACHE) == pokeapi.CACHE_MAXSIZE and '1' not in pokeapi._CACHE and str(pokeapi.CACHE_MAXSIZE + 2) in pokeapi._CACHE
@@ -335,7 +335,7 @@ def test_pokeapi_names_are_checked_before_any_request_and_the_cache_is_bounded(p
     (b'<html>', 'application/json', None), (b'[1]', 'application/json', None), (b'{"id":1}', 'application/json', None)],
     ids=['html', 'gzip', 'oversize', 'not-json', 'not-an-object', 'wrong-shape'])
 def test_pokeapi_bad_responses_are_errors_not_records(monkeypatch, body, content_type, encoding):
-    from makimono.adapters import pokeapi
+    from makimonolib.adapters import pokeapi
     pokeapi._CACHE.clear()
     original = source.fetch_bytes
     monkeypatch.setattr(source, 'fetch_bytes', lambda *a, **k: original(*a, **k, opener=lambda *x, **y: Response(body, content_type, encoding)))
@@ -405,7 +405,7 @@ def _keyless_get(asked):
 
 @pytest.fixture
 def keyless_module(monkeypatch):
-    from makimono.adapters import keyless
+    from makimonolib.adapters import keyless
     monkeypatch.setattr(keyless, '_REGISTRY', {})                        # 📇 each test reads the registry anew
     return keyless
 
@@ -490,8 +490,8 @@ def test_keyless_registry_needs_network_and_reads_one_json(monkeypatch):
 @pytest.fixture
 def page_session(monkeypatch, keyless_module):
     """A session as a page builds one: this repository's browser readers and one tool of the host's own."""
-    from makimono import mcp_inprocess, wikipedia_tool
-    from makimono.jev_backend import KeywordBackend
+    from makimonolib import mcp_inprocess, wikipedia_tool
+    from makimonolib.jev_backend import KeywordBackend
     monkeypatch.setattr(wikipedia_tool, '_fetch_extract_payload', wikipedia_tool._fetch_extract_payload)   # browser_tools replaces it
     wikipedia_tool.reset_article_cache()
     asked = []
@@ -552,7 +552,7 @@ def test_inprocess_server_answers_the_messages_the_http_server_does(page_session
 
 @pytest.mark.usefixtures("forbid_network")
 def test_inprocess_browser_tools_read_through_the_injected_get(page_session):
-    from makimono.mcp_inprocess import call_text
+    from makimonolib.mcp_inprocess import call_text
     s = page_session
     ok, article = call_text(s.request('tools/call', {'name': 'fetch_wikipedia_article', 'arguments': {'title': 'Exampleville'}}))
     assert ok and article.startswith('### 📚 Exampleville (en)\n\n- Exampleville\n  - Geography\n  - History\n    - Climate') and 'origin=%2A' in s.asked[0]   # 🌐 CORS, through get
@@ -597,7 +597,7 @@ def test_inprocess_ask_offers_the_judged_tools_and_refuses_the_rest(page_session
 
 @pytest.mark.usefixtures("forbid_network")
 def test_inprocess_arguments_and_calls_from_words(page_session):
-    from makimono.mcp_inprocess import check_arguments, loose_arguments
+    from makimonolib.mcp_inprocess import check_arguments, loose_arguments
     s, tools = page_session, page_session.tools()
     assert loose_arguments(tools['fetch_wikidata_entity']['inputSchema'], 'Q42 lang=ja') == {'lang': 'ja', 'id': 'Q42'}
     assert loose_arguments(tools['find']['inputSchema'], 'onto 「概念 一覧」 台帳') == {'kind': 'onto', 'words': ['概念 一覧', '台帳']}
@@ -703,7 +703,7 @@ def test_role_equality_selectors(selector):
 
 
 def test_group_snapshot_replay_keeps_original_hash_and_rejects_tampering():
-    from makimono.source_access import extract_snapshot
+    from makimonolib.source_access import extract_snapshot
     snapshot = make_snapshot('<nav>Excluded</nav><div role="main">Body</div>', 'https://example.test')
     result = extract_snapshot(snapshot, selector="main, [role='main']")
     assert result['extraction']['text'] == 'Body'
@@ -750,7 +750,7 @@ def test_niconico_binding_with_real_adapter_offline(monkeypatch, scenario):
     from pathlib import Path
     from urllib.parse import parse_qs, urlsplit
 
-    from makimono.adapters import niconico_adapter
+    from makimonolib.adapters import niconico_adapter
 
     fixture = json.loads((Path(__file__).resolve().parents[1] /
                           'fixtures/niconico_snapshot_v2.json').read_text())
@@ -934,8 +934,8 @@ def test_diagnostics_payload_still_rejects_a_bad_repository_name():
 # ═══ · portable source ═══════════════════════════════════════════════════════════════════════════════════
 # Shared source selection requires only stdlib Python and Node, never a model.
 
-SOURCE = ROOT / 'src/makimono/static/portable_source.mjs'
-CORE = ROOT / 'src/makimono/static/portable_execution.mjs'
+SOURCE = ROOT / 'makimonolib/static/portable_source.mjs'
+CORE = ROOT / 'makimonolib/static/portable_execution.mjs'
 SCRIPT = '''
 import {readFileSync} from 'node:fs';
 import {executeSourceSelection, validateSourceInput} from SOURCE;
@@ -1378,7 +1378,7 @@ def test_pinned_web_ui_reference_styles_are_read_without_fetching():
 
 @pytest.mark.usefixtures("no_network")
 def test_inactive_style_subtrees_are_not_treated_as_active_sources():
-    from makimono.adapters.css_inspect import inspect_html_styles
+    from makimonolib.adapters.css_inspect import inspect_html_styles
     result = inspect_html_styles('<template><style>body{color:#fff}</style></template><main>x</main>',
                                  'https://example.test')
     assert result['sources'] == []

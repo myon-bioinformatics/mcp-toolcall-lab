@@ -2,8 +2,8 @@
 
 [Aoi のリクエスト選択](https://github.com/myon-bioinformatics/Aoi/blob/main/formal/README.md) と同様に、
 一度の選択に使う入力を固定し、Lean 4.36.0 と実装を直接呼ぶ Python テストで検査する。
-対象は [候補選択](../src/makimono/jev_router.py) と
-[`Session.ask` 後のモデルからの道具呼び出し](../src/makimono/mcp_inprocess.py) である。
+対象は [候補選択](../makimonolib/jev_router.py) と
+[`Session.ask` 後のモデルからの道具呼び出し](../makimonolib/mcp_inprocess.py) である。
 
 | Lean の表現 | 実装との対応 |
 |---|---|
@@ -33,7 +33,7 @@ Lean の証明範囲は固定された選択と実行条件のモデルであり
 Python の接続テストはリポジトリのルートから実行する。
 
 ```sh
-PYTHONPATH=src python -S -m unittest discover -s tests -p test_formal_nli_routing.py
+PYTHONPATH=. python -S -m unittest discover -s tests -p test_formal_nli_routing.py
 ```
 
 Lean の検査と公理監査は、Aoi と同じ親リポジトリの

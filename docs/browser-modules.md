@@ -10,7 +10,7 @@ Ironmate's native OOXML implementation and Node ExcelJS oracle remain there.
 
 ## Pyodide room composition
 
-`makimono.pyodide.python_room_source()` is the canonical source of the browser
+`makimono.python_room_source()` is the canonical source of the browser
 Python room. It owns Pyodide loading, source installation, module import,
 keyword calls, shared boot, explicit recovery and Worker/Blob cleanup. PSWB
 owns generic `startTask`/`workerClient` transport and the lab/chat DOM. The
@@ -18,8 +18,8 @@ room uses the caller's `workerClient` binding, without importing a UI package
 or keeping a second implementation of the transport.
 
 ```python
-from makimono.browser_entry import entry_module
-from makimono.pyodide import python_room_source
+from makimono import entry_module
+from makimono import python_room_source
 
 source = entry_module(
     {"./vendor/pswb/js/async-task.js": ("workerClient",)},
@@ -71,7 +71,7 @@ generated module below. The asset is supplied by the caller; the helper
 does not build, acquire or run it.
 
 ```python
-from makimono.browser_entry import await_, entry_module, js
+from makimono import await_, entry_module, js
 
 root = js.document.getElementById("chart")
 traces = [{"type": "bar", "y": [3, 5, 8]}]
@@ -105,7 +105,7 @@ the declared modules. This is native ESM, not tree-shaking of served files.
 No registry, additional package, or per-library runtime wrapper is required.
 
 ```python
-from makimono.browser_entry import await_, entry_module, js, new
+from makimono import await_, entry_module, js, new
 
 source = entry_module(
     {"./exceljs.mjs": ("Workbook",),
@@ -162,7 +162,7 @@ code-generation path.
 ### Python-style symbolic calls
 
 ```python
-from makimono.browser_entry import await_, entry_module, js
+from makimono import await_, entry_module, js
 
 source = entry_module(
     {"./plotly.min.mjs": ("newPlot",)},
@@ -253,7 +253,7 @@ existing pinned esbuild. It emits `plotly.min.mjs`, `plotly.LICENSE.txt`
 and `plotly.build.json`. Python does not need Node to construct an entry:
 
 ```python
-from makimono.browser_entry import await_, entry_module, js
+from makimono import await_, entry_module, js
 
 figure = {"data": [{"type": "scatter", "x": [1, 2], "y": [3, 5]}],
           "layout": {"title": {"text": "測定値"}}}
@@ -304,12 +304,12 @@ python -S tools/build/browser-modules/build.py 3dmol /tmp/assets --adopt-root /t
 The builder pins the npm tarball integrity and the Git blobs of the module and
 its license, runs `js_adopt check`, and writes `3dmol.mjs` byte for byte with
 `3dmol.LICENSE.txt` and `3dmol.build.json` (bytes, gzip bytes, SHA-256).
-Pass the delivered module to `makimono.browser_entry.entry_module`; 3Dmol is
+Pass the delivered module to `makimono.entry_module`; 3Dmol is
 544 KB (157 KB gzip), so a page that does not always show a molecule loads it
 on demand with the single-specifier form and `load()`:
 
 ```python
-from makimono.browser_entry import entry_module
+from makimono import entry_module
 
 source = entry_module("./vendor/3dmol.mjs", """
 const {createViewer} = await load();

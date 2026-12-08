@@ -19,7 +19,7 @@ from collections.abc import Iterator; from contextlib import contextmanager; fro
 
 import pytest
 
-from makimono.stub_front import OWUI_INPUT, OWUI_SEND, write_stub_demo_page
+from makimonolib.stub_front import OWUI_INPUT, OWUI_SEND, write_stub_demo_page
 
 sync_playwright = pytest.importorskip("playwright.sync_api").sync_playwright
 
@@ -141,8 +141,8 @@ def _assert_readable_colors(locator) -> None:
 
 
 def test_published_pages_and_shared_diagnostics_keep_readable_colors(tmp_path, browser):
-    from makimono.stub_front import write_pages
-    from makimono import makimono_repository_diagnostics as diagnostics
+    from makimonolib.stub_front import write_pages
+    from makimonolib import makimono_repository_diagnostics as diagnostics
 
     write_pages(tmp_path)
     diagnostics.write_pages(tmp_path, probe=False)

@@ -14,14 +14,14 @@ dependencies = [
 ]
 
 [project.scripts]
-makimono-budget-compression = "makimono.budget_compression:main"
-makimono-chat-ui = "makimono.chat_ui:main"
-makimono-frontends = "makimono.frontends:main"
-makimono-trace-probe = "makimono.trace_probe:main"
-makimono-stub-front = "makimono.stub_front:main"
-makimono-docker-logs = "makimono.docker_logs:main"
-makimono-jsonl-log-archive = "makimono.jsonl_log_archive:main"
-makimono-portable-execution = "makimono.portable_execution:main"
+makimono-budget-compression = "makimonolib.budget_compression:main"
+makimono-chat-ui = "makimonolib.chat_ui:main"
+makimono-frontends = "makimonolib.frontends:main"
+makimono-trace-probe = "makimonolib.trace_probe:main"
+makimono-stub-front = "makimonolib.stub_front:main"
+makimono-docker-logs = "makimonolib.docker_logs:main"
+makimono-jsonl-log-archive = "makimonolib.jsonl_log_archive:main"
+makimono-portable-execution = "makimonolib.portable_execution:main"
 
 [project.optional-dependencies]
 galleria = [
@@ -64,13 +64,14 @@ ci-stdlib = [
 allow-direct-references = true
 
 [tool.hatch.build.targets.wheel]
-packages = ["src/makimono"]
+packages = ["makimonolib"]
 
 [tool.hatch.build.targets.wheel.force-include]
-"vendor/cli_args.py" = "makimono/cli_args.py"
-"vendor/markdown.py" = "makimono/vendor/markdown.py"
-"vendor/markdown-LICENSE" = "makimono/vendor/markdown-LICENSE"
-"vendor.lock.json" = "makimono/vendor.lock.json"
+"makimono.py" = "makimono.py"
+"vendor/cli_args.py" = "makimonolib/cli_args.py"
+"vendor/markdown.py" = "makimonolib/vendor/markdown.py"
+"vendor/markdown-LICENSE" = "makimonolib/vendor/markdown-LICENSE"
+"vendor.lock.json" = "makimonolib/vendor.lock.json"
 
 [tool.pytest.ini_options]
 asyncio_mode = "auto"

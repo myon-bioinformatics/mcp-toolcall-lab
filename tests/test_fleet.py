@@ -13,7 +13,7 @@ import pytest
 import yaml
 
 
-from makimono.vendor_support import load_cli_args
+from makimonolib.vendor_support import load_cli_args
 
 
 fleet = load_cli_args().load_vendored("makimono_fleet_check", Path(__file__).resolve().parents[1] / "vendor/fleet_check.py")
@@ -83,10 +83,10 @@ def test_vendor_lock_lists_expected_sources():
         (fleet.PARENT, "fleet_check.py", "vendor/fleet_check.py"),
         ("myon-bioinformatics/cli_args", "cli_args.py", "vendor/cli_args.py"),
         ("myon-bioinformatics/cli_args", "LICENSE", "vendor/cli_args-LICENSE"),
-        ("myon-bioinformatics/TalkCompress", "shared/llama_tokenizer.py", "src/makimono/_llama_tokenizer.py"),
-        ("myon-bioinformatics/TalkCompress", "LICENSE", "src/makimono/_llama_tokenizer-LICENSE"),
-        ("myon-bioinformatics/CaChereCyCle", "cacherecycle.py", "src/makimono/_cacherecycle.py"),
-        ("myon-bioinformatics/CaChereCyCle", "LICENSE", "src/makimono/_cacherecycle-LICENSE"),
+        ("myon-bioinformatics/TalkCompress", "shared/llama_tokenizer.py", "makimonolib/_llama_tokenizer.py"),
+        ("myon-bioinformatics/TalkCompress", "LICENSE", "makimonolib/_llama_tokenizer-LICENSE"),
+        ("myon-bioinformatics/CaChereCyCle", "cacherecycle.py", "makimonolib/_cacherecycle.py"),
+        ("myon-bioinformatics/CaChereCyCle", "LICENSE", "makimonolib/_cacherecycle-LICENSE"),
     }
     actual = {(e["repository"], e["source"], e["destination"]) for e in lock["files"]}
     assert actual == expected
@@ -177,8 +177,8 @@ def test_existing_pytest_plugins_are_available() -> None:
 def test_archive_workflow_selects_only_group_without_shadowing_source() -> None:
     workflow = (ROOT / ".github/workflows/jsonl-archive.yml").read_text(encoding="utf-8")
     assert "uv run --locked --only-group ci-stdlib --exact pytest -q tests/test_jsonl_log_archive.py" in workflow
-    assert "PYTHONPATH: src" in workflow
-    assert "uv run --no-project python -S src/makimono/jsonl_log_archive.py --help" in workflow
+    assert "PYTHONPATH: ." in workflow
+    assert "uv run --no-project python -S makimonolib/jsonl_log_archive.py --help" in workflow
     assert "PYTEST_DISABLE_PLUGIN_AUTOLOAD" not in workflow
     # Both PR and main-push path filters must exercise future group/lock changes.
     for path in ("pyproject.toml", "uv.lock", "tests/test_fleet.py"):
@@ -249,7 +249,7 @@ def test_all_screenshot_commands_use_the_same_exact_group():
         assert f'      - "{path}"' in workflow
     # The script supplies the same source tree without installing the server package.
     script = (ROOT / 'scripts/wikipedia_article_screenshot.py').read_text(encoding="utf-8")
-    assert 'sys.path.insert(0, str(ROOT / "src"))' in script
+    assert 'sys.path.insert(0, str(ROOT))' in script
     assert '"--full-page"' in script
     assert 'wiki-title-entered.png' in script and 'wiki-heading-selected.png' in script
 

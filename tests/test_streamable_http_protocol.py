@@ -10,7 +10,7 @@ import pytest
 from mcp import ClientSession
 from mcp.client.streamable_http import streamable_http_client
 
-from makimono.record import mcp_tool_calls
+from makimonolib.record import mcp_tool_calls
 from tests.test_schema import EXPECTED_TOOL_SPECS, advertised_specs_from_list_tools
 
 ROOT = Path(__file__).resolve().parents[1]

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Regenerate src/makimono/static/terminal.css and galleria.css from PySaiyanWeBoo's pysaiyanweboo.
+"""Regenerate makimonolib/static/terminal.css and galleria.css from PySaiyanWeBoo's pysaiyanweboo.
 
 terminal.css is ``pysaiyanweboo.write_bundle`` output: ``core_css("terminal")`` (tokens, base, components and the
 terminal theme: ``# `` titles, ``[tags]``, ``> `` buttons) plus the few lab-only layout rules below, under
@@ -17,7 +17,7 @@ import re
 import sys
 from pathlib import Path
 
-STATIC = Path(__file__).resolve().parents[1] / "src" / "makimono" / "static"
+STATIC = Path(__file__).resolve().parents[1] / "makimonolib" / "static"
 TARGET = STATIC / "terminal.css"
 GALLERIA = STATIC / "galleria.css"
 

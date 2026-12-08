@@ -18,8 +18,8 @@ Example for the existing opt-in llama.cpp service:
 
 ```python
 from functools import partial
-from makimono.jev_live_benchmark import run_backend_routing_benchmark, urllib_json_post
-from makimono.jev_openai_compat import OpenAICompatBackend
+from makimonolib.jev_live_benchmark import run_backend_routing_benchmark, urllib_json_post
+from makimonolib.jev_openai_compat import OpenAICompatBackend
 
 backend = OpenAICompatBackend(
     base_url="http://cpu-llm:8080",

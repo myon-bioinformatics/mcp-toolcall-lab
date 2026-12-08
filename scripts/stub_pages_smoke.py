@@ -7,10 +7,10 @@ import json, os, sys, urllib.error, urllib.request
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-if str(ROOT / "src") not in sys.path:
-    sys.path.insert(0, str(ROOT / "src"))
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
 
-from makimono.antipatterns import (  # noqa: E402
+from makimonolib.antipatterns import (  # noqa: E402
     CPU_LLM_COMPLETION_FAILED,
     CPU_LLM_UNREACHABLE,
     MCP_ERROR,

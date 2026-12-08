@@ -3,8 +3,8 @@ import argparse, hashlib, json, sys
 from pathlib import Path
 
 if __name__ == "__main__":
-    sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
-from makimono.model_prepare import prepare_model_file
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from makimonolib.model_prepare import prepare_model_file
 
 CATALOG = Path('fixtures/budget_compression/models.json')
 

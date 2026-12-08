@@ -85,8 +85,8 @@ convention (see `tests/conftest.py`, `docs/jev-shim.md`).
 ## Usage
 
 ```python
-from makimono.jev_backend import DEFAULT_FIXTURE_DIR, FixtureBackend, TypeSafeMockBackend, answer_with_trace
-from makimono.jev_typesafe import noul_question
+from makimonolib.jev_backend import DEFAULT_FIXTURE_DIR, FixtureBackend, TypeSafeMockBackend, answer_with_trace
+from makimonolib.jev_typesafe import noul_question
 
 fixture_backend = FixtureBackend.from_path(DEFAULT_FIXTURE_DIR / "sample_answers.json")
 answer_with_trace(fixture_backend, "is_actionable", noul_question(), state="some state")

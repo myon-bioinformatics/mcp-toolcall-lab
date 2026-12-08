@@ -53,18 +53,18 @@ def test_openwebui_docs_and_workflow_track_the_shared_mock() -> None:
         encoding="utf-8"
     )
     default_ci = (ROOT / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
-    assert "src/makimono/chat_ui.py" in workflow
-    assert "src/makimono/frontends.py" in workflow
-    assert "src/makimono/mcp_http.py" in workflow
-    assert "src/makimono/catalog.py" in workflow
-    assert "src/makimono/antipatterns.py" in workflow
-    assert "src/makimono/trace_probe.py" in workflow
+    assert "makimonolib/chat_ui.py" in workflow
+    assert "makimonolib/frontends.py" in workflow
+    assert "makimonolib/mcp_http.py" in workflow
+    assert "makimonolib/catalog.py" in workflow
+    assert "makimonolib/antipatterns.py" in workflow
+    assert "makimonolib/trace_probe.py" in workflow
     assert "tests/real_chat_ui/conftest.py" in workflow
     assert "docker/Dockerfile.mcp" in workflow
     assert "demos/openai_toolcall_mock.py" in workflow
     assert "workflow_dispatch:" not in workflow
     assert "tests/real_chat_ui/test_openwebui_docker.py" in workflow
-    assert "makimono.docker_logs" in workflow
+    assert "makimonolib.docker_logs" in workflow
     assert "scripts/ci_checks.py docker-logs" in workflow
     ci_checks = (ROOT / "scripts" / "ci_checks.py").read_text(encoding="utf-8")
     assert "test-results/docker-logs" in ci_checks
@@ -75,7 +75,7 @@ def test_openwebui_docs_and_workflow_track_the_shared_mock() -> None:
 
 
 def test_openwebui_frontend_catalog_points_at_the_smoke_stack() -> None:
-    from makimono.frontends import OPENWEBUI
+    from makimonolib.frontends import OPENWEBUI
 
     assert OPENWEBUI.compose_file == "docker/openwebui-smoke/docker-compose.yml"
     assert OPENWEBUI.mcp.compose_mcp_url == "http://mcp-mock:8000/mcp"

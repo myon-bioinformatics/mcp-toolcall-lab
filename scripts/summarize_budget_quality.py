@@ -47,7 +47,7 @@ def main(argv=None):
     strict = model.get('quality_gate', True) or args.require_success
     provenance = {
         'source_commit': subprocess.check_output(['git', 'rev-parse', 'HEAD'], text=True).strip(),
-        'source_sha256': hashlib.sha256(Path('src/makimono/budget_compression.py').read_bytes()).hexdigest(),
+        'source_sha256': hashlib.sha256(Path('makimonolib/budget_compression.py').read_bytes()).hexdigest(),
         'baseline_commit': report['baseline_commit'],
         'model': model,
         'quality_gate': strict,

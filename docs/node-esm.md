@@ -6,7 +6,7 @@ provider for Node 26+ discovery, argv, binary stdin/stdout, timeout and shared
 stdout/stderr cap. MAKIMONO owns only the export invocation and JSON boundary.
 
 ```python
-from makimono.esm import call_node
+from makimono import call_node
 
 result = call_node("./analytics.mjs", "aggregate", [[1, 2, 3]])
 ```

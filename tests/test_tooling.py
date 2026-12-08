@@ -16,11 +16,11 @@ import pytest
 import yaml
 
 ROOT = Path(__file__).resolve().parents[1]
-from makimono import makimono_repository_diagnostics as diagnostics
-from makimono.docker_logs import (
+from makimonolib import makimono_repository_diagnostics as diagnostics
+from makimonolib.docker_logs import (
     digests_from_inspect, parse_compose_line, parse_compose_text, parse_docker_images_digests, redact, timeline_rows,
 )
-from makimono.github_public_resolver import candidate_urls, diagnostics_payload, probe_url
+from makimonolib.github_public_resolver import candidate_urls, diagnostics_payload, probe_url
 
 
 # ═══ · makimono repository diagnostics ═══════════════════════════════════════════════════════════
@@ -64,7 +64,7 @@ def sample_record():
 
 
 def test_diagnostics_delegates_tracked_bytes(monkeypatch):
-    from makimono.vendor_support import load_cli_args
+    from makimonolib.vendor_support import load_cli_args
 
     gh = diagnostics._load_gh_identity()
     assert gh is load_cli_args().load_vendored(
@@ -461,7 +461,7 @@ def test_jsonl_archive_portability_uses_locked_uv():
     assert verify_python[0]["run"] == (
         'uv run --no-project python -S scripts/ci_checks.py check-python-exact --expected "${{ matrix.python }}"'
     )
-    assert "run: uv run --no-project python -S src/makimono/jsonl_log_archive.py --help" in workflow
+    assert "run: uv run --no-project python -S makimonolib/jsonl_log_archive.py --help" in workflow
     assert "pip install pytest" not in workflow
     assert "python -m pytest" not in workflow
 
@@ -704,7 +704,7 @@ def test_result_parity_uses_one_automatic_workflow():
     job = text.split('\n  python-result-parity:\n', 1)[1].split('\n  changes:\n', 1)[0]
     assert 'candidate-versions: "3.12"' in job
     assert 'compare-python-results@main' in job
-    assert 'src/makimono/char_compress.py' in job
+    assert 'makimonolib/char_compress.py' in job
 
 
 def test_actionlint_and_follow_main_use_canonical_ci():
@@ -731,7 +731,7 @@ def test_ci_command_uses_locked_cli_args_and_preserves_failure_status():
     from runpy import run_path
 
     checks = run_path(str(ROOT / "scripts/ci_checks.py"))
-    from makimono.vendor_support import load_cli_args
+    from makimonolib.vendor_support import load_cli_args
     shared = load_cli_args()
     assert checks["_cli_args"] is shared
     assert "_run_checked" not in checks
