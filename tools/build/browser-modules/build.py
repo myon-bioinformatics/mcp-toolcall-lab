@@ -55,7 +55,17 @@ export const newPlot = (...args) => Plotly.newPlot(...args);
 export const react = (...args) => Plotly.react(...args);
 export const purge = (...args) => Plotly.purge(...args);
 export function renderFigure(root, figure, options = {}) {
-    return react(root, figure.data, {...figure.layout, ...options.layout}, {...figure.config, ...options.config});
+    const layout = {...figure.layout, ...options.layout};
+    if (options.inheritTheme === true) {
+        const style = getComputedStyle(root);
+        Object.assign(layout, {
+            paper_bgcolor: 'rgba(0,0,0,0)', plot_bgcolor: 'rgba(0,0,0,0)',
+            font: {family: style.fontFamily, ...figure.layout?.font, ...options.layout?.font, color: style.color},
+            xaxis: {...figure.layout?.xaxis, ...options.layout?.xaxis, gridcolor: 'rgba(128,128,128,.3)'},
+            yaxis: {...figure.layout?.yaxis, ...options.layout?.yaxis, gridcolor: 'rgba(128,128,128,.3)'}
+        });
+    }
+    return react(root, figure.data, layout, {...figure.config, ...options.config});
 }
 """,
     },

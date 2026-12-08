@@ -390,9 +390,38 @@ for (const trace of input.traces) {
 }
 await newPlot(root, [input.traces[0]], layout, config);
 await renderFigure(root, {data: [{...input.traces[0], y: row}], layout, config},
-                   {layout: {title: {text: '測定値'}}, config: {displayModeBar: false}});
+                   {layout: {title: {text: '測定値'}, font: {color: 'rgb(180, 0, 0)'}},
+                    config: {displayModeBar: false}});
 if (root.data[0].y.join(',') !== '3,5') throw Error('renderFigure did not update');
 if (root.layout.title.text !== '測定値') throw Error('caller layout options were lost');
+if (root._fullLayout.font.color !== 'rgb(180, 0, 0)') throw Error('theme inheritance must be opt-in');
+const themedFigure = {data: [{...input.traces[0], y: row}], config,
+                     layout: {...layout, title: {text: '測定値'}, xaxis: {tickangle: 15}, yaxis: {range: [0, 8]}}};
+const inherited = {color: getComputedStyle(root).color, family: getComputedStyle(root).fontFamily};
+await renderFigure(root, themedFigure, {inheritTheme: true});
+if (root._fullLayout.font.color !== inherited.color || root._fullLayout.font.family !== inherited.family ||
+    getComputedStyle(root.querySelector('.xtick text')).fill !== inherited.color)
+    throw Error('the rendered figure did not inherit the host font and color');
+// A later render reads the current host style; caller font family/size and axis
+// fields survive partial overrides, while inherited ink owns the final color.
+root.style.color = inherited.color === 'rgb(227, 231, 235)' ? 'rgb(23, 27, 31)' : 'rgb(227, 231, 235)';
+root.style.fontFamily = 'monospace';
+themedFigure.layout.font = {family: 'serif', size: 14, color: 'red'};
+const themeOptions = {inheritTheme: true, layout: {font: {size: 17}, xaxis: {zeroline: false}, yaxis: {tickangle: 20}}};
+const originals = JSON.stringify([themedFigure.layout, themeOptions]);
+await renderFigure(root, themedFigure, themeOptions);
+const ink = getComputedStyle(root).color;
+if (root._fullLayout.font.family !== 'serif' || root._fullLayout.font.size !== 17 ||
+    root._fullLayout.font.color !== ink || getComputedStyle(root.querySelector('.xtick text')).fill !== ink)
+    throw Error('inherited color or caller font precedence was lost');
+if (root._fullLayout.xaxis.tickangle !== 15 || root._fullLayout.xaxis.zeroline !== false ||
+    root._fullLayout.yaxis.tickangle !== 20 || root._fullLayout.yaxis.range.join(',') !== '0,8')
+    throw Error('partial theme options lost figure axis fields');
+if (root._fullLayout.paper_bgcolor !== 'rgba(0,0,0,0)' || root._fullLayout.plot_bgcolor !== 'rgba(0,0,0,0)' ||
+    root._fullLayout.xaxis.gridcolor !== 'rgba(128,128,128,.3)' || root._fullLayout.yaxis.gridcolor !== 'rgba(128,128,128,.3)')
+    throw Error('transparent surfaces or inherited grid style were lost');
+if (JSON.stringify([themedFigure.layout, themeOptions]) !== originals)
+    throw Error('theme application mutated the caller layout or options');
 const prior = globalThis.__makimonoPriorPlotly;
 const actual = Object.getOwnPropertyDescriptor(globalThis, 'Plotly');
 if (prior === undefined ? actual !== undefined :
@@ -402,6 +431,9 @@ const bounds = root.getBoundingClientRect();
 window.receipt = {version: Plotly.version, types: observations, updated: [...root.data[0].y],
                   sheet: sheet.name, import_mode: 'static', symbolic_body: true,
                   plotly_global_preexisting: prior !== undefined,
+                  theme_inheritance: {initial_color: inherited.color, initial_family: inherited.family,
+                                      updated_color: ink, caller_family: root._fullLayout.font.family,
+                                      caller_size: root._fullLayout.font.size},
                   label, proto_ok: Object.hasOwn(metadata, '__proto__') &&
                       metadata.__proto__.value === 7 && Object.getPrototypeOf(metadata) === Object.prototype,
                   initializer_value: initialized,
@@ -418,6 +450,10 @@ window.receipt = {version: Plotly.version, types: observations, updated: [...roo
         assert observed["sheet"] == "測定値" and observed["import_mode"] == "static"
         assert observed["symbolic_body"]
         assert observed["plotly_global_preexisting"] == (observed["width"] == 1280 and observed["theme"] == "github-like")
+        assert observed["theme_inheritance"]["initial_color"] != observed["theme_inheritance"]["updated_color"]
+        assert observed["theme_inheritance"]["initial_family"]
+        assert observed["theme_inheritance"]["caller_family"] == "serif"
+        assert observed["theme_inheritance"]["caller_size"] == 17
         assert observed["label"] == "日本語</script>🧬" and observed["proto_ok"]
         assert observed["initializer_value"] == 8
         assert 0 < observed["chart_width"] <= observed["width"]
@@ -438,7 +474,7 @@ def observe_module(output, module, source, markup, css="", *, software_gl=False)
     bundles = {origin + "/nested/" + name: (output / name).read_bytes() for name in names}
     args = ["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader"] if software_gl else []
     cases = []
-    with sync_playwright() as pw, pw.chromium.launch(args=args) as browser:
+    with sync_playwright() as pw, ui.launch_chromium(pw, extra=args) as browser:
         for width in (320, 1280):
             for theme in ("modern", "github-like"):
                 page = browser.new_page(viewport={"width": width, "height": 720})
