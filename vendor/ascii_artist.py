@@ -2228,8 +2228,11 @@ def _card_diagram_routes(previous, following, incoming):
         return []
     fan = len(previous) == 1 or len(following) == 1
     if fan:
-        # A shared segment cannot faithfully show two conflicting styles.
-        if len({(e.get("style", "solid"), e.get("tone", "neutral")) for e in edges}) > 1:
+        # A fan-out can separate branch styles from a neutral shared rail.
+        # A mixed fan-in still needs named local arrows to avoid ambiguity.
+        if len(previous) != 1 and len({
+            (e.get("style", "solid"), e.get("tone", "neutral")) for e in edges
+        }) > 1:
             return []
     elif len(previous) != len(following) or any(
         previous.index(a) != following.index(b) for a, b in pairs
@@ -2244,6 +2247,20 @@ def _card_diagram_lines(previous, following, edges):
         return (row.index(identity) + .5) * 1000 / len(row)
 
     paths, heads = [], {}
+    mixed_fan = len(previous) == 1 and len({
+        (e.get("style", "solid"), e.get("tone", "neutral")) for e in edges
+    }) > 1
+    if mixed_fan:
+        # Only individual branches carry status; the shared rail is topology,
+        # not a claim that every downstream edge has the same state.
+        origin = center(previous, previous[0])
+        positions = [origin, *(center(following, e["target"]) for e in edges)]
+        paths.append(
+            '<path data-diagram-shared-line="" '
+            f'd="M{origin:g} 0 V17 M{min(positions):g} 17 H{max(positions):g}" '
+            'style="stroke:var(--ui-muted,currentColor)" '
+            'vector-effect="non-scaling-stroke"/>'
+        )
     for edge in edges:
         a, b = center(previous, edge["source"]), center(following, edge["target"])
         stroke = _CARD_DIAGRAM_TONES[edge.get("tone", "neutral")]
@@ -2251,16 +2268,16 @@ def _card_diagram_lines(previous, following, edges):
             stroke = "var(--ui-muted,currentColor)"
         dash = ' stroke-dasharray="5 4"' if edge.get("style") == "dashed" else ""
         # Adjacent-row routes share a final segment on fan-in. Draw one
-        # directional head per target, not a second semantic edge. Mixed
-        # fan styles already fall back to the named local arrows.
+        # directional head per target, not a second semantic edge.
         heads.setdefault(edge["target"],
             '<polyline data-diagram-arrow-target="' + html.escape(edge["target"], quote=True)
             + f'" points="{b-7:g},26 {b:g},33 {b+7:g},26" style="stroke:{stroke}"'
             + ' vector-effect="non-scaling-stroke"/>')
+        route = f"M{b:g} 17 V34" if mixed_fan else f"M{a:g} 0 V17 H{b:g} V34"
         paths.append(
             '<path data-diagram-line-source="' + html.escape(edge["source"], quote=True)
             + '" data-diagram-line-target="' + html.escape(edge["target"], quote=True)
-            + f'" d="M{a:g} 0 V17 H{b:g} V34" style="stroke:{stroke}"'
+            + f'" d="{route}" style="stroke:{stroke}"'
             + dash + ' vector-effect="non-scaling-stroke"/>'
         )
     return ('<svg class="aa-diagram-line-gap" aria-hidden="true" focusable="false" '
