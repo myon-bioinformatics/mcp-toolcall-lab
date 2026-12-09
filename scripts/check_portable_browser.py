@@ -1,7 +1,8 @@
 """Exercise exported portable UI on a local static server (Chromium, no backend)."""
 from __future__ import annotations
-import argparse, hashlib, json, shutil, tempfile, threading
-from functools import partial; from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer; from pathlib import Path
+import argparse, hashlib, json, shutil, tempfile
+from pathlib import Path
+from btk import serve_static
 from playwright.sync_api import sync_playwright
 import sys
 
@@ -9,18 +10,14 @@ import sys
 def check(site: Path, screenshot: Path, executable: str | None = None, *, require_generated: bool = False) -> None:
     # Serve beneath a project prefix, as GitHub project Pages does. Absolute
     # root paths must not accidentally work in this browser regression check.
-    temporary = tempfile.TemporaryDirectory()
-    shutil.copytree(site, Path(temporary.name) / 'MAKIMONO')
-    server = ThreadingHTTPServer(('127.0.0.1', 0), partial(SimpleHTTPRequestHandler, directory=temporary.name))
-    thread = threading.Thread(target=server.serve_forever, daemon=True)
-    thread.start()
-    try:
-        with sync_playwright() as playwright:
+    with tempfile.TemporaryDirectory() as temporary:
+        shutil.copytree(site, Path(temporary) / 'MAKIMONO')
+        with serve_static(Path(temporary)) as origin, sync_playwright() as playwright:
             browser = playwright.chromium.launch(executable_path=executable)
             page = browser.new_page(viewport={'width': 1280, 'height': 900})
             errors = []
             page.on('pageerror', lambda error: errors.append(str(error)))
-            base = f'http://127.0.0.1:{server.server_port}/MAKIMONO/execution/'
+            base = origin + '/MAKIMONO/execution/'
             page.goto(base)
             # Legacy trace controls live inside a collapsed disclosure. Exercise
             # the real visible control rather than forcing clicks on hidden UI.
@@ -302,10 +299,6 @@ def check(site: Path, screenshot: Path, executable: str | None = None, *, requir
             if not (not errors):
                 raise SystemExit(errors)
             browser.close()
-    finally:
-        server.shutdown()
-        server.server_close()
-        temporary.cleanup()
 
 
 def main(argv=None):

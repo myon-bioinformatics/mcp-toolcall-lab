@@ -1232,10 +1232,14 @@ from unittest.mock import MagicMock, patch
 script, change = sys.argv[1:]
 module = types.ModuleType('playwright.sync_api')
 module.sync_playwright = MagicMock()
-with patch.dict(sys.modules, {'playwright': types.ModuleType('playwright'), 'playwright.sync_api': module}):
+btk = types.ModuleType('btk')
+btk.serve_static = MagicMock()
+server = btk.serve_static.return_value
+server.__enter__.return_value = 'http://127.0.0.1:12345'
+server.__exit__.return_value = False
+with patch.dict(sys.modules, {'playwright': types.ModuleType('playwright'), 'playwright.sync_api': module, 'btk': btk}):
     g = runpy.run_path(script)['check'].__globals__
 page, logo, favicon = MagicMock(), MagicMock(), MagicMock()
-server = MagicMock(server_port=12345)
 base = 'http://127.0.0.1:12345/MAKIMONO/execution/'
 logo.is_visible.return_value = change != 'logo'
 logo.evaluate.side_effect = lambda js, *args: base + 'logo.png' if args else (511 if change == 'height' else 512)
@@ -1257,17 +1261,27 @@ playwright.chromium.launch.return_value.new_page.return_value = page
 with tempfile.TemporaryDirectory() as tmp:
     site = Path(tmp) / 'site'
     site.mkdir()
+    (site / 'fixture.txt').write_text('portable bytes')
     screenshot = Path(tmp) / 'evidence.png'
+    def enter():
+        directory = btk.serve_static.call_args.args[0]
+        if (directory / 'MAKIMONO' / 'fixture.txt').read_text() != 'portable bytes':
+            raise RuntimeError('project prefix or fixture bytes changed')
+        return 'http://127.0.0.1:12345'
+    server.__enter__.side_effect = enter
     try:
-        with patch.dict(g, {'ThreadingHTTPServer': MagicMock(return_value=server)}), patch.object(g['threading'], 'Thread'):
-            g['check'](site, screenshot)
+        g['check'](site, screenshot)
     except ProbeComplete:
         if change != 'none': raise RuntimeError('invalid observation accepted')
         if not page.evaluate.called: raise RuntimeError('browser decode was skipped')
         print('valid observations accepted')
     finally:
-        if server.shutdown.call_count != 1 or server.server_close.call_count != 1:
-            raise RuntimeError('server cleanup skipped')
+        if btk.serve_static.call_count != 1 or server.__enter__.call_count != 1 or server.__exit__.call_count != 1:
+            raise RuntimeError('shared server lifecycle skipped')
+        if btk.serve_static.call_args.args[0].exists():
+            raise RuntimeError('temporary fixture directory leaked')
+        if page.goto.call_args.args != (base,):
+            raise RuntimeError('project prefix was not used')
         if screenshot.exists(): raise RuntimeError('unexpected success screenshot')
 '''
                     result = subprocess.run([sys.executable, '-S', *(['-O'] if optimized else []), '-c', code,
