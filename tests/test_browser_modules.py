@@ -963,8 +963,15 @@ def check_duckdb_engine(output, built):
            "SELECT 名前, sum(値) AS 合計, count(値) AS 件数 FROM 測定 GROUP BY 名前 ORDER BY 件数 DESC" % tuple(values))
     expected = [dict(zip(("名前", "合計", "件数"), row)) for row in sqlite3.connect(":memory:").execute(sql)]
     assert [row["件数"] for row in expected] == [2, 1]
-    # SakAnalytics owns this statement; the existing vendor-lock gate verifies the exact source bytes.
-    season_sql = (ROOT / "tests/fixtures/team_season.sql").read_text(encoding="utf-8")
+    # SakAnalytics owns this statement. Bind the browser receipt to its locked bytes and commit.
+    sql_path = "tests/fixtures/team_season.sql"
+    lock = json.loads((ROOT / "vendor.lock.json").read_text(encoding="utf-8"))
+    season_pin, = (entry for entry in lock["files"] if entry["destination"] == sql_path)
+    assert (season_pin["repository"], season_pin["source"]) == (
+        "myon-bioinformatics/SakAnalytics", "sakalib/team_season.sql")
+    season_bytes = (ROOT / sql_path).read_bytes()
+    assert hashlib.sha256(season_bytes).hexdigest() == season_pin["sha256"]
+    season_sql = season_bytes.decode("utf-8")
     create = ("CREATE TABLE team_games (season INTEGER, team VARCHAR, team_name VARCHAR, "
               "league VARCHAR, rf INTEGER, ra INTEGER, is_home BOOLEAN)")
     # Small independent fixture, including all-tie and incomplete-score groups.
@@ -1040,8 +1047,7 @@ await database.terminate();
                         assert got[key] == value, key
             assert season[phase]["ms"] >= 0
         season.update(rows=len(season_expected), same_as_sqlite=True,
-                      sql_sha256=hashlib.sha256(season_sql.encode("utf-8")).hexdigest(),
-                      source_commit="68ae831976ffb74334e1095c6e9eb6a6cdc709d9",
+                      sql_sha256=season_pin["sha256"], source_commit=season_pin["commit"],
                       transport="local routed assets; not network download timing")
         row.update(sql=sql, same_as_sqlite=True)
     return cases
