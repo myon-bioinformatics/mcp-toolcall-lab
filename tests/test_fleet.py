@@ -81,7 +81,7 @@ def test_vendor_lock_lists_expected_sources():
         ("myon-bioinformatics/gh_identity", "gh_identity.py", "vendor/gh_identity.py"),
         ("myon-bioinformatics/gh_identity", "LICENSE", "vendor/gh_identity-LICENSE"),
         (fleet.PARENT, "tools/fleet_check.py", "vendor/fleet_check.py"),
-        (fleet.PARENT, "templates/AGENTS.md", "AGENTS.md"),
+        (fleet.PARENT, "templates/agents/MAKIMONO.md", "AGENTS.md"),
         ("myon-bioinformatics/cli_args", "cli_args.py", "vendor/cli_args.py"),
         ("myon-bioinformatics/cli_args", "LICENSE", "vendor/cli_args-LICENSE"),
         ("myon-bioinformatics/TalkCompress", "shared/llama_tokenizer.py", "makimonolib/_llama_tokenizer.py"),

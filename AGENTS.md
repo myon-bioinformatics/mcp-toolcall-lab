@@ -1,7 +1,8 @@
 # Repository guidance
 
-<!-- Canonical cross-repository template. A repository without rules of its own locks this file as AGENTS.md
-     (vendor.lock.json, follows main); one with project-specific deltas keeps its own AGENTS.md. -->
+<!-- Every myon-bioinformatics repository's AGENTS.md opens with this common head, written in the parent's AGENTS.md;
+     its own 🎯 section follows. Each child's whole file is written in the parent as templates/agents/<Repo>.md and
+     locked by the child (vendor.lock.json, follows main): change it there, never in the child. -->
 
 ## Scope
 
@@ -9,7 +10,7 @@
 - Keep changes scoped to the request. Do not refactor unrelated code or upgrade dependencies without an explicit request.
 - Preserve existing CI, deployment, and GitHub Pages configuration unless the task specifically requires a change.
 - For review-only requests, report findings without editing files, creating commits, or opening a pull request unless implementation is requested.
-- Repository-local rules may override a shared rule only when the difference is intentional; document the reason next to the local override.
+- This repository's own rules and responsibility boundaries are its 🎯 section below, written in the parent with the rest of this file. Do not add a local override.
 
 ## Workflow changes
 
@@ -30,6 +31,10 @@
 - Work on a feature branch and open a pull request; do not merge without explicit approval.
 - In each PR, summarize the change, verification performed, and any known limitations.
 
+## Fleet rules
+
+The parent's [AGENTS.md](https://github.com/myon-bioinformatics/myon-bioinformatics/blob/main/AGENTS.md) and [small-runtime principles](https://github.com/myon-bioinformatics/myon-bioinformatics/blob/main/docs/small-runtime-principles.md) bind every repository: declarative CI (宣言型CI以外NG), specialist reuse, CI composition and delegation, Python import order, queue and worker boundaries, acquisition and evidence handoff, bounded parallelism. Read the relevant section before changing CI, placement or tests. Each repository's role is one row of the [30-repository responsibility table](https://github.com/myon-bioinformatics/myon-bioinformatics/blob/main/docs/fleet-records.md#30リポジトリの役割と適用条件).
+
 ## RFP: cross-repository capability reuse and handoff
 
 Apply [Responsibility-First Placement (RFP)](https://github.com/myon-bioinformatics/myon-bioinformatics/blob/main/docs/small-runtime-principles.md#responsibility-first-module-placement-rfp) before implementing a feature or fulfilling a natural-language request.
@@ -41,3 +46,9 @@ Apply [Responsibility-First Placement (RFP)](https://github.com/myon-bioinformat
 5. Validate actual integration, negative inputs and provenance, respecting fixed SHA, subtree and evidence contracts.
 
 For every feature PR, include a concise **RFP / responsibility placement** note: requested capability, canonical owners/API links and revisions, reused vs. missing work, duplicates retired, consumer/tests checked and unverified limitations. Leave enough detail for the next AI to continue without rediscovering or reimplementing the same function.
+
+## 🎯 MAKIMONO: own role and boundaries
+
+- 🎯 Role: cross-runtime capability connection and reusable entry-module/Worker composition, and the tool-call protocol (`makimono.py`, `makimonolib/`: `dispatch_tool`, shared tool catalog; empty results and errors; offline mock kept distinct from real HTTP).
+- ✅ Required when: MCP arguments, return contracts or transport are the target.
+- 🚫 Not here: an independent runtime, package resolver, inference engine, cache, renderer or player. Use provider exports, browser-native APIs and existing build tools; QueRyu and gh_identity for acquisition and identity, CaChereCyCle for bytes, PySaiyanWeBoo for UI assembly, BrowserTestKit for browser evidence, and the consumer for publication.
