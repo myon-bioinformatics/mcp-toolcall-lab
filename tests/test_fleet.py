@@ -89,6 +89,9 @@ def test_vendor_lock_lists_expected_sources():
         ("myon-bioinformatics/CaChereCyCle", "LICENSE", "makimonolib/_cacherecycle-LICENSE"),
         ("myon-bioinformatics/SakAnalytics", "sakalib/team_season.sql", "tests/fixtures/team_season.sql"),
         ("myon-bioinformatics/SakAnalytics", "LICENSE", "vendor/SakAnalytics-LICENSE"),
+        ("myon-bioinformatics/PySaiyanWeBoo", "tests/fixtures/source/ditto.json", "fixtures/pokeapi/ditto.json"),
+        ("myon-bioinformatics/PySaiyanWeBoo", "tests/fixtures/source/pokeapi.spec.json", "fixtures/pokeapi/pokeapi.spec.json"),
+        (fleet.PARENT, "tests/fixtures/lean/lean-toolchain", "formal/lean-toolchain"),
     }
     actual = {(e["repository"], e["source"], e["destination"]) for e in lock["files"]}
     assert actual == expected

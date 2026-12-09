@@ -162,6 +162,33 @@
       "destination": "vendor/SakAnalytics-LICENSE",
       "blob_sha": "4ec4989b801bf1a3df6184d21f79e6e7ed5931f6",
       "sha256": "15f66204c4a6a1ce0c94f0ed4319ff9400f872e85fd32c95f21695c2f231af59"
+    },
+    {
+      "repository": "myon-bioinformatics/myon-bioinformatics",
+      "ref": "main",
+      "commit": "f5d7f92534dbd88715c96457129fde23ab1c7ab6",
+      "source": "tests/fixtures/lean/lean-toolchain",
+      "destination": "formal/lean-toolchain",
+      "blob_sha": "00f848359b1cdaf7c12cd6b7acc5b4364752e154",
+      "sha256": "582a63f8f9c5128067b688778c1051cf1464c3ca9d57b9325025c051c29b774a"
+    },
+    {
+      "repository": "myon-bioinformatics/PySaiyanWeBoo",
+      "ref": "main",
+      "commit": "3c6951a7ca6b01f6620934133beac53447cc08ee",
+      "source": "tests/fixtures/source/ditto.json",
+      "destination": "fixtures/pokeapi/ditto.json",
+      "blob_sha": "86706e1d2040202c8b914f30e741bccd83fb9c1a",
+      "sha256": "b7585a1f3fcd35e0362c308bbebaff67ee304c04caeb5470032c1727bd5d2ebb"
+    },
+    {
+      "repository": "myon-bioinformatics/PySaiyanWeBoo",
+      "ref": "main",
+      "commit": "3c6951a7ca6b01f6620934133beac53447cc08ee",
+      "source": "tests/fixtures/source/pokeapi.spec.json",
+      "destination": "fixtures/pokeapi/pokeapi.spec.json",
+      "blob_sha": "cdf969428fd665548233ad61f43c865655d95596",
+      "sha256": "0602403ce5264eea95f5c9d698886d7b9cc92c0ce2f222b6ecdd57e5ec66ef17"
     }
   ]
 }

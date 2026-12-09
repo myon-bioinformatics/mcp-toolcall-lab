@@ -9,3 +9,6 @@ vendor/gh_identity-LICENSE -text
 vendor/fleet_check.py -text
 vendor/cli_args.py -text
 vendor/cli_args-LICENSE -text
+formal/lean-toolchain -text
+fixtures/pokeapi/ditto.json -text
+fixtures/pokeapi/pokeapi.spec.json -text
