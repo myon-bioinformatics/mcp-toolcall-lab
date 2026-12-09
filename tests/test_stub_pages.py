@@ -9,6 +9,7 @@ import threading
 from http.server import ThreadingHTTPServer
 from pathlib import Path
 from urllib.request import Request, urlopen
+from zipfile import ZipFile
 
 import pytest
 
@@ -59,7 +60,7 @@ def _locked(destination):
     return next(e for e in lock["files"] if e["destination"] == destination)
 
 
-def test_installed_layout_includes_the_locked_markdown_provider(tmp_path) -> None:
+def test_installed_layout_preserves_markdown_and_browser_tools(tmp_path) -> None:
     import tomllib
 
     config = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))
@@ -73,6 +74,9 @@ def test_installed_layout_includes_the_locked_markdown_provider(tmp_path) -> Non
     run_command(Command(["uv", "build", "--wheel", "--out-dir", str(dist)]),
                 cwd=ROOT, timeout=180, check=True)
     wheel, = dist.glob("*.whl")
+    catalog_path = "deploy/wikipedia-mcp/catalog.generated.json"
+    with ZipFile(wheel) as archive:
+        assert archive.read(catalog_path) == (ROOT / catalog_path).read_bytes()
     run_command(Command(["uv", "pip", "install", "--no-deps", "--target", str(installed),
                          "--python", sys.executable, str(wheel)]),
                 cwd=tmp_path, timeout=120, check=True)
@@ -111,6 +115,18 @@ assert '<section class="ui-card">' in fragment and '<h3>Installed card</h3>' in 
 assert '<td>Example</td>' in fragment and '<summary>Notes</summary>' in fragment
 assert native in fragment and '&amp;lt;script' not in fragment
 assert 'markdown="1"' not in fragment and '<script>' not in fragment
+requests = []
+def get(url):
+    requests.append(url)
+    return json.dumps({"query": {"pages": {"41": {
+        "title": "Installed wheel fixture", "extract": "Fixture body.",
+    }}}})
+browser = makimono.browser_tools(get)
+assert not requests
+assert "title" in browser["tools"]["fetch_wikipedia_article"]["inputSchema"]["required"]
+text, article = browser["run"]("fetch_wikipedia_article", {"title": "Installed wheel fixture"})
+assert article["canonical_title"] == "Installed wheel fixture" and "Fixture body." in text
+assert len(requests) == 1 and requests[0].startswith("https://en.wikipedia.org/")
 """
     result = run_command(Command([sys.executable, "-I", "-S", "-c", code, str(installed),
                                   json.dumps(assert_markdown_provenance())]), cwd=tmp_path)
