@@ -11,11 +11,14 @@ from makimonolib.vendor_support import load_cli_args
 ROOT = Path(__file__).resolve().parents[1]
 BUILDER = ROOT / "tools/build/browser-modules"
 CLI = load_cli_args()
-RECORDINGS = [folder for _, folder, _ in runpy.run_path(str(BUILDER / "build.py"))["SAMPLED"].values()]   # 🎼 one folder a sampled voice
+_builder = runpy.run_path(str(BUILDER / "build.py"))
+RECORDINGS = [folder for _, folder, _ in _builder["SAMPLED"].values()]
+STAMPS = {folder: row[2] for folder, row in _builder["RECORDED"].items()}
+del _builder
 
 
 @pytest.mark.parametrize("name", ["exceljs", "plotly", "3dmol", "fflate", "temml", "flechette", "numpy-ts",
-                                  "transformers", "onnxruntime-web", "duckdb", "duckdb-eh", *RECORDINGS])
+                                  "transformers", "onnxruntime-web", "duckdb", "duckdb-eh", *RECORDINGS, *STAMPS])
 def test_adopted_receipt_contract(name, tmp_path):
     module = runpy.run_path(str(BUILDER / "build.py"))
     provider = module["ADOPTED"][name]
@@ -52,6 +55,7 @@ def test_adopted_receipt_contract(name, tmp_path):
     ("duckdb", "add-npm", "MIT"),
     ("duckdb-eh", "add-npm", "MIT"),
     *((folder, "add", "CC-BY-3.0") for folder in RECORDINGS),
+    *((folder, "add", licence) for folder, licence in STAMPS.items()),
 ])
 def test_prepare_adopted_uses_declared_paths_and_canonical_provider(name, command, license_id, tmp_path):
     from unittest.mock import patch
@@ -369,7 +373,8 @@ assert.equal(result.getCell('E1').isMerged, true);
     module = runpy.run_path(str(BUILDER / "build.py"))
     module["main"](["tone", str(output), "--adopt-tool", str(tool)])
     voices = json.loads((output / "tone-studio.build.json").read_text())["voices"]
-    assert voices["sine"]["instrument"] == "Synth" and len(voices) == 4 + len(RECORDINGS) >= 18
+    stamped = module["STAMPED"]
+    assert voices["sine"]["instrument"] == "Synth" and len(voices) == 4 + len(RECORDINGS) + len(stamped) >= 28
     octave = ["C4", "Cs4", "D4", "Ds4", "E4", "F4", "Fs4", "G4", "Gs4", "A4", "As4", "B4"]
     assert list(voices["guitar"]["options"]["urls"]) == [n.replace("s", "#") for n in octave]
     assert list(voices["piano"]["options"]["urls"].values()) == [n + ".mp3" for n in octave]
@@ -388,6 +393,24 @@ assert.equal(result.getCell('E1').isMerged, true);
         sources = (output / folder / "sample-source-info.txt").read_text()                 # where each was recorded
         assert "Iowa" in sources and "VSO2" in sources and "330410__donyaquick" in sources
         served[voice] = {**voices[voice], "options": {**options, "baseUrl": (output / folder).as_uri() + "/"}}
+    # 🥁 💿 The drum kit and the effects: each is a Sampler of recordings its folder holds (FLAC / WAV bytes, as pinned),
+    # and the folder's licence statement is delivered beside it. The kit's keys are the General MIDI drum keys.
+    assert STAMPS == {"sonic-pi": "CC0-1.0", "esc-10": "CC-BY-3.0"} and sorted(STAMPS) == sorted({row[1] for row in stamped.values()})
+    assert list(voices["drums"]["options"]["urls"])[:3] == ["C2", "D2", "F#2"] and voices["scratch"]["options"]["urls"] == {"C4": "vinyl_scratch.flac"}
+    for voice, (_, folder, notes) in stamped.items():
+        options = voices[voice]["options"]
+        assert (voices[voice]["instrument"], options["baseUrl"], options["urls"]) == ("Sampler", f"./{folder}/", notes)
+        receipt = json.loads((output / f"{folder}.build.json").read_text())
+        for name in notes.values():
+            data = (output / folder / name).read_bytes()
+            assert data[:4] == (b"fLaC" if name.endswith(".flac") else b"RIFF"), (voice, name)
+            assert hashlib.sha256(data).hexdigest() == receipt["files"][name]["sha256"]
+        served[voice] = {**voices[voice], "options": {**options, "baseUrl": (output / folder).as_uri() + "/"}}
+    assert "Creative Commons 0" in (output / "sonic-pi.LICENSE.txt").read_text() and "vinyl_scratch" in (output / "sonic-pi.LICENSE.txt").read_text()
+    credit = (output / "esc-10.LICENSE.txt").read_text()
+    assert "ESC-10 subset is licensed as a Creative Commons Attribution 3.0" in credit
+    assert "[5-231762-A.ogg]: clip derived from FX_Dog Barking.wav" in credit and "[1-34119-A.ogg]: clip derived from cockeril.wav" in credit
+    assert sorted(json.loads((output / "tone-studio.build.json").read_text())["voices"]) == sorted(voices)
     entry = output / "tone-voices.mjs"
     entry.write_text(entry_module({"tone": "./tone-studio.min.js"}, """
 import assert from 'node:assert/strict';
