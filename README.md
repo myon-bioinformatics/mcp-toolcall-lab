@@ -199,7 +199,7 @@ to the existing Python adapter. Unknown inputs never receive invented results.
   and the main pytest suite follow the newest Python 3.x (3.15 today), which
   is also recommended for this package. The [main CI result parity job](.github/workflows/ci.yml)
   checks a representative result on Python 3.12 by SHA-256 comparison against 3.15.
-- Core dependencies include FastMCP, MCP, and Pydantic; see [`pyproject.toml`](pyproject.toml).
+- The default Python library has no runtime dependencies. FastMCP, MCP, and Pydantic are installed only with the `mcp` extra (also selected by `test`); see [`pyproject.toml`](pyproject.toml).
 - `[tool.uv] override-dependencies` lifts upstream Gradio/Playwright caps for
   `pillow`, `safehttpx`, `tomlkit`, and `pyee`. Overrides replace upstream
   Requires-Dist for locking; remove each when upstream metadata permits the fixed
@@ -208,10 +208,14 @@ to the existing Python adapter. Unknown inputs never receive invented results.
 - Docker, browser tooling, Gradio, model weights, and external credentials are
   needed only for their respective optional lanes.
 
+For library use, install with `pip install -e .`; Markdown, browser tools and
+Pyodide source generation do not need the MCP SDK. To start the HTTP MCP server,
+explicitly select the extra:
+
 ```bash
 python -m venv .venv
 . .venv/bin/activate
-pip install -e '.[test]'
+pip install -e '.[mcp]'
 python -m makimono
 ```
 
@@ -237,8 +241,8 @@ The three mock tools run offline. The Wikipedia and pixiv Encyclopedia tools
 access their respective public sources when called. See
 [`catalog.py`](makimonolib/catalog.py) for the shared catalog.
 
-On another host, install the project from its checkout and start it with
-`python -m makimono`. The package includes the locked Markdown parser.
+On another host, install the project from its checkout with `pip install '.[mcp]'`
+and start it with `python -m makimono`. The package includes the locked Markdown parser.
 The Docker stacks use the same package via [docker/Dockerfile.mcp](docker/Dockerfile.mcp).
 Set `MCP_HOST=0.0.0.0` only when a trusted client must reach it across network
 namespaces. The lab server has no authentication by default.
@@ -423,7 +427,7 @@ uvx --from git+https://github.com/myon-bioinformatics/BrowserTestKit evidence-gi
 
 ```bash
 pip install -e '.[test]'
-uv run pytest -q
+python -m pytest -q
 # Reproduce the pinned CI dependency set with uv:
 uv run --locked --extra test pytest -q --junitxml=reports/pytest.xml
 ```
@@ -439,7 +443,7 @@ See [Python/JUnit evidence](docs/python-junit-ci.md) and
 ```bash
 pip install -e '.[test,browser-test]'
 playwright install chromium
-uv run pytest -q tests/test_browser_fetch_protocol.py
+uv run --locked --extra test --extra browser-test pytest -q tests/test_browser_fetch_protocol.py
 ```
 
 That browser test proves same-origin HTTP/MCP access, not a chat UI. Both Docker
@@ -454,14 +458,14 @@ docker compose -f docker/librechat-smoke/docker-compose.yml up --build -d
 LIBRECHAT_BASE_URL=http://127.0.0.1:3080 \
   MAKIMONO_LOG=$PWD/test-results/mcp-toolcalls.jsonl \
   OPENAI_MOCK_LOG=$PWD/test-results/openai-mock.jsonl \
-  uv run pytest tests/real_chat_ui/test_librechat_docker.py -v
+  uv run --locked --extra test --extra browser-test pytest tests/real_chat_ui/test_librechat_docker.py -v
 
 # Open WebUI
 docker compose -f docker/openwebui-smoke/docker-compose.yml up --build -d
 OPEN_WEBUI_BASE_URL=http://127.0.0.1:3000 \
   MAKIMONO_LOG=$PWD/test-results/mcp-toolcalls.jsonl \
   OPENAI_MOCK_LOG=$PWD/test-results/openai-mock.jsonl \
-  uv run pytest tests/real_chat_ui/test_openwebui_docker.py -v
+  uv run --locked --extra test --extra browser-test pytest tests/real_chat_ui/test_openwebui_docker.py -v
 ```
 
 These tests are skipped when their UI URL is unset. Docker services use service
@@ -559,4 +563,4 @@ and the boundary with the full pytest suite.
 
 ### Public Python API
 
-Use `import makimono` from the checkout or installed wheel. The public entry is `makimono.py`; implementations and resources live in `makimonolib/`. Import public functions directly, for example `from makimono import call_node, entry_module, prepare_model_file`. Importing the public module does not initialize MCP, launch a process, or access the network. CLI implementation modules use `python -m makimonolib.<module>`; `python -m makimono` starts the MCP server explicitly.
+Use `import makimono` from the checkout or installed wheel. The public entry is `makimono.py`; implementations and resources live in `makimonolib/`. Import public functions directly, for example `from makimono import call_node, entry_module, prepare_model_file`. Importing the public module does not initialize MCP, launch a process, or access the network. CLI implementation modules use `python -m makimonolib.<module>`; `python -m makimono` starts the MCP server explicitly after installing `.[mcp]`.

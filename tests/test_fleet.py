@@ -167,12 +167,11 @@ def test_archive_group_keeps_runner_and_existing_plugins() -> None:
     names = {re.split(r"[<>=!~;\[]", requirement, maxsplit=1)[0] for requirement in group}
     assert names == {"pytest", "pytest-asyncio", "anyio", "platformdirs"}
     assert "ci-stdlib" not in project["tool"]["uv"].get("default-groups", ["dev"])
-    # The complete test extra/server dependencies remain independently available.
-    assert {"fastmcp", "mcp", "pydantic"} <= {
-        re.split(r"[<>=!~;\[]", requirement, maxsplit=1)[0]
-        for requirement in project["project"]["dependencies"]
-    }
-    assert "test" in project["project"]["optional-dependencies"]
+    # The archive never installs the server; the full test extra explicitly opts in.
+    assert project["project"]["dependencies"] == []
+    extras = project["project"]["optional-dependencies"]
+    assert extras["mcp"] == ["fastmcp>=4.1.3", "mcp>=2.3.0", "pydantic>=2.14.1"]
+    assert "makimono[mcp]" in extras["test"]
 
 
 def test_existing_pytest_plugins_are_available() -> None:
@@ -221,13 +220,13 @@ def test_screenshot_group_is_optional_and_reuses_locked_browser():
     assert isinstance(defaults, list)
     assert all(isinstance(group, str) for group in defaults)
     assert 'ci-wiki-screenshot' not in defaults
-    assert project['project']['dependencies'] == [
-        'fastmcp>=4.1.3', 'mcp>=2.3.0', 'pydantic>=2.14.1',
-    ]
-    assert 'test' in project['project']['optional-dependencies']
     lock = tomllib.loads((ROOT / 'uv.lock').read_text(encoding="utf-8"))
     package = next(p for p in lock['package'] if p['name'] == 'makimono')
     assert package['dev-dependencies']['ci-wiki-screenshot'] == [{'name': 'playwright'}]
+    assert not package.get('dependencies')
+    mcp_names = {item['name'] for item in package['optional-dependencies']['mcp']}
+    assert mcp_names == {'fastmcp', 'mcp', 'pydantic'}
+    assert mcp_names <= {item['name'] for item in package['optional-dependencies']['test']}
 
 
 def test_all_screenshot_commands_use_the_same_exact_group():

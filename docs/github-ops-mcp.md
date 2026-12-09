@@ -24,7 +24,7 @@ is new surface, not a duplicate.
 ## Run it
 
 ```bash
-pip install -e '.[test]'   # or: pip install "fastmcp>=4.1.1"
+pip install -e '.[mcp]'
 export GITHUB_TOKEN=ghp_...   # or GH_TOKEN; omit for unauthenticated (low rate limit) reads
 python -m makimonolib.github_ops_server
 ```
@@ -104,7 +104,7 @@ the reviewed parent commit, source blob, and SHA-256.
 ## Tests
 
 ```bash
-uv run pytest -q tests/test_server.py tests/test_fleet.py
+uv run --locked --extra test pytest -q tests/test_server.py tests/test_fleet.py
 ```
 
 No network: every REST-backed tool test replaces GHI's `request` with fixed

@@ -85,7 +85,7 @@ def cmd_public_resolver_smoke() -> int:
 def cmd_check_runtime_requirements() -> int:
     with tempfile.NamedTemporaryFile(prefix="runtime-requirements-", suffix=".txt") as tmp:
         _cli_args.run_command(_cli_args.Command([
-            "uv", "export", "--locked", "--no-dev", "--no-emit-project",
+            "uv", "export", "--locked", "--no-dev", "--extra", "mcp", "--no-emit-project",
             "--no-header", "--no-annotate", "--format", "requirements-txt", "-o", tmp.name,
         ]), check=True, capture=False, cwd=ROOT)
         _cli_args.run_command(_cli_args.Command(["diff", "-u", "docker/runtime-requirements.txt", tmp.name]), check=True, capture=False, cwd=ROOT)
