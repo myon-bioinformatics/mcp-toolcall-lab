@@ -318,6 +318,66 @@ ADOPTED.update({folder: {
     "output": folder, "folder": True,
 } for _, folder, notes in SAMPLED.values()})
 
+# 🥁 💿 The drum kit and the one-shot effects: recordings two GitHub repositories ship under a stated licence (pinned
+# commit and Git blobs; the statement travels with its folder). What that statement does not cover is left out:
+# ESC-50's classes outside ESC-10 are CC BY-NC, and Sonic Pi's misc_cineboom has no source page left.
+#   sonic-pi   sonic-pi-net/sonic-pi etc/samples: Freesound recordings placed in the public domain (CC0 1.0); its
+#              README.md says so and links every original
+#   esc-10     karolpiczak/ESC-50, the ESC-10 subset (CC BY 3.0); its LICENSE credits each clip: 🐕 FX_Dog Barking.wav
+#              by davidmenke and 🐓 cockeril.wav by Charliefarley, both CC0 originals from Freesound
+# folder → (repository, commit, licence, its statement there and that file's Git blob, the recordings' directory,
+# {file: Git blob}); voice → (icon, folder, {note: file}). The kit plays each drum on its General MIDI key; an effect
+# plays its recording on C4, and Tone's Sampler re-pitches it for every other key.
+RECORDED = {
+    "sonic-pi": ("sonic-pi-net/sonic-pi", "5aeee7a2da0252f93f032c8ffddef9b9847c5a7e", "CC0-1.0",
+                 "etc/samples/README.md", "137f0ff113ec09fd487182beaad8f82076a32742", "etc/samples", {
+                     "drum_bass_hard.flac": "9ed00e338657e157e103868da0fb59c5cac30f8f",
+                     "drum_snare_hard.flac": "d02f1332dcd82afd43fecde00f7ae87c6c496428",
+                     "drum_cymbal_closed.flac": "8c886e135ec37e3b293112a144b556ef1b545d37",
+                     "drum_cymbal_open.flac": "bcfee94874de2bb239debab5fcad5e47e40fffc6",
+                     "drum_cymbal_hard.flac": "4650289911e4f977d1ec8da68265ad7a148c11f0",
+                     "drum_tom_lo_hard.flac": "43f0ca6b483a1b7e58d0fdec5c705d535c08afc6",
+                     "drum_tom_mid_hard.flac": "bc40cee8e967ad1cf503b4a9ca14d854af79d083",
+                     "drum_tom_hi_hard.flac": "c52cd33688b9aae8b1218261843a275813530d2c",
+                     "drum_cowbell.flac": "43e5f38ff7dbea88bfae5d583fce61b137bf8255",
+                     "vinyl_scratch.flac": "e20b016e0338bda89ef0d534dd4597be5a0ceb9d",
+                     "vinyl_backspin.flac": "4a9dc420949e129780ae5e0037e562decc22198d",
+                     "misc_crow.flac": "d69fddb8954f606398318b8fa68f388b781d8aa0",
+                     "perc_bell.flac": "da196669103f40a759a3259d29f9f77210f44377",
+                     "perc_door.flac": "7933f2b72dd7a160e99a9dff871d49ed63840ccd",
+                     "perc_swoosh.flac": "a00d499aa7510e4fb723483f159bbfc6768f0cd1",
+                     "perc_snap.flac": "42a8478896928accd5b6fc5cf2ba563739b4f987"}),
+    "esc-10": ("karolpiczak/ESC-50", "33c8ce9eb2cf0b1c2f8bcf322eb349b6be34dbb6", "CC-BY-3.0",
+               "LICENSE", "7b7f93640c5d9c62c67bdd68a509991b4db61fbd", "audio", {
+                   "5-231762-A-0.wav": "95e1b0e93e1612381a4e1ff9e272ab2c555f0ed4",
+                   "1-34119-A-1.wav": "43de1c092e659313a0e5354b1553a7138feb97f5"}),
+}
+STAMPED = {
+    "drums": ("🥁", "sonic-pi", {
+        "C2": "drum_bass_hard.flac", "D2": "drum_snare_hard.flac", "F#2": "drum_cymbal_closed.flac",
+        "A2": "drum_tom_lo_hard.flac", "A#2": "drum_cymbal_open.flac", "B2": "drum_tom_mid_hard.flac",
+        "C#3": "drum_cymbal_hard.flac", "D3": "drum_tom_hi_hard.flac", "G#3": "drum_cowbell.flac"}),
+    "scratch": ("💿", "sonic-pi", {"C4": "vinyl_scratch.flac"}),
+    "backspin": ("⏪", "sonic-pi", {"C4": "vinyl_backspin.flac"}),
+    "dog": ("🐕", "esc-10", {"C4": "5-231762-A-0.wav"}),
+    "rooster": ("🐓", "esc-10", {"C4": "1-34119-A-1.wav"}),
+    "crow": ("🐦", "sonic-pi", {"C4": "misc_crow.flac"}),
+    "bell": ("🔔", "sonic-pi", {"C4": "perc_bell.flac"}),
+    "door": ("🚪", "sonic-pi", {"C4": "perc_door.flac"}),
+    "swoosh": ("💨", "sonic-pi", {"C4": "perc_swoosh.flac"}),
+    "snap": ("🫰", "sonic-pi", {"C4": "perc_snap.flac"}),
+}
+ADOPTED.update({folder: {
+    "origin": {"source": None, "repository": repository, "license": licence, "ref": ref,
+               **({} if licence == "CC0-1.0" else {"license_reviewed": True})},   # CC0 needs no review flag (js_adopt)
+    "files": {**{f"{folder}-{Path(name).stem.lower().replace('_', '-')}": (f"{directory}/{name}", f"assets/{folder}/{name}")
+                 for name in blobs},
+              f"{folder}-license": (statement, f"assets/{folder}/{Path(statement).name}")},
+    "git_blobs": {**{f"{folder}-{Path(name).stem.lower().replace('_', '-')}": blob for name, blob in blobs.items()},
+                  f"{folder}-license": statement_blob},
+    "output": folder, "folder": True,
+} for folder, (repository, ref, licence, statement, statement_blob, directory, blobs) in RECORDED.items()})
+
 # 🎛 The registered voices: name → icon, the Tone instrument this module exports and its options. A player builds
 # ``new module[instrument]({...options, volume})`` and awaits ``loaded()``; the receipt lists them, so a page can offer
 # them before Tone loads. A sampled voice is a Sampler of its adopted recordings: its ``baseUrl`` is resolved against
@@ -330,6 +390,8 @@ VOICES = {
     **{voice: {"icon": icon, "instrument": "Sampler", "options": {
         "urls": {note.replace("s", "#"): f"{note}.mp3" for note in notes},   # Cs4.mp3 plays C#4 (= D♭4)
         "baseUrl": f"./{folder}/", "release": 1}} for voice, (icon, folder, notes) in SAMPLED.items()},
+    **{voice: {"icon": icon, "instrument": "Sampler", "options": {"urls": notes, "baseUrl": f"./{folder}/", "release": 1}}
+       for voice, (icon, folder, notes) in STAMPED.items()},
 }
 TONE_ENTRY = """import {Context} from 'tone/build/esm/core/context/Context.js';
 import {getContext, setContext, start as startTone} from 'tone/build/esm/core/Global.js';
@@ -600,11 +662,12 @@ def main(argv=None):
         result = {"tone": build_tone, "shiki": build_shiki}[args.tool](args.out)
         if args.adopt_tool is not None:    # 🎼 tone … and every sampled voice's recordings beside the module
             with tempfile.TemporaryDirectory(prefix="makimono-adopt-") as directory:
-                for _, folder, _ in SAMPLED.values():
+                result["recordings"] = list(dict.fromkeys(      # each folder a voice's baseUrl names, once
+                    voice["options"]["baseUrl"][2:-1] for voice in VOICES.values() if "baseUrl" in voice["options"]))
+                for folder in result["recordings"]:
                     if args.adopt_root is None:
                         prepare_adopted(folder, directory, args.adopt_tool)
                     build_adopted(folder, args.out, args.adopt_root or directory, args.adopt_tool)
-            result["recordings"] = [folder for _, folder, _ in SAMPLED.values()]
     print(json.dumps(result, separators=(",", ":")))
 
 

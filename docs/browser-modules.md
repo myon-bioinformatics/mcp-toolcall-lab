@@ -235,6 +235,21 @@ saxophone ("Karoryfer", library not named), cello and guitar-nylon (Freesound
 packs, CC BY 4.0 seen on one sound each, not on every file) and clarinet (no
 source listed).
 
+🥁 💿 The drum kit and the one-shot effects (`STAMPED` / `RECORDED` in
+`build.py`) are Samplers too, of recordings two GitHub repositories ship under
+a stated licence, at a fixed commit with every Git blob pinned; the statement
+travels with its folder (`<folder>.LICENSE.txt`):
+
+| voice | folder, source | its licence |
+| --- | --- | --- |
+| 🥁 drums (C2 kick, D2 snare, F♯2 closed hat, A♯2 open hat, C♯3 crash, A2 / B2 / D3 toms, G♯3 cowbell: the General MIDI keys), 💿 scratch, ⏪ backspin, 🐦 crow, 🔔 bell, 🚪 door, 💨 swoosh, 🫰 snap | `sonic-pi`: [sonic-pi-net/sonic-pi](https://github.com/sonic-pi-net/sonic-pi) `etc/samples` (`5aeee7a`), Freesound recordings its README links one by one | CC0 1.0 |
+| 🐕 dog (`FX_Dog Barking.wav` by davidmenke), 🐓 rooster (`cockeril.wav` by Charliefarley) | `esc-10`: [karolpiczak/ESC-50](https://github.com/karolpiczak/ESC-50) (`33c8ce9`), the ESC-10 subset; both originals are CC0 on Freesound | CC BY 3.0 (reviewed) |
+
+An effect plays its recording on C4 and the Sampler re-pitches it for every
+other key, so a page stamps it like any note. Left out: ESC-50's classes
+outside ESC-10 (cat, cow, frog … are CC BY-NC) and Sonic Pi's `misc_cineboom`
+(its source page is gone).
+
 `build.py tone OUT --adopt-tool ADOPT` delivers the module and every voice's
 folder beside it (each voice's `baseUrl`, `./<folder>/`, is resolved against
 the module); `build.py <folder> OUT --adopt-tool ADOPT` builds one. Without
