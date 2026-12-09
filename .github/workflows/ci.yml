@@ -129,11 +129,25 @@ jobs:
             vendor/cli_args.py
           sparse-checkout-cone-mode: false
           persist-credentials: false
+      - name: Check out verified BrowserTestKit browser helpers
+        if: matrix.python-version == '3.15'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: myon-bioinformatics/BrowserTestKit
+          ref: 1af2a9bb099f07c71e02d6865feb8d7a40283198 # BTK #287, integrated CI 48221032453
+          path: .browsertestkit
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            btk.py
+            btklib/__init__.py
+            btklib/element_overlay.py
+          persist-credentials: false
       - name: Install Chromium for existing optional browser tests
         if: matrix.python-version == '3.15'
         run: uv run --locked --extra test --extra browser-test python -m playwright install --with-deps chromium
       - name: Test
         env:
+          PYTHONPATH: ${{ matrix.python-version == '3.15' && format('{0}/.browsertestkit', github.workspace) || '' }}
           MAKIMONO_JS_ADOPT: ${{ matrix.python-version == '3.15' && format('{0}/.js-adopt-provider/tools/js_adopt.py', github.workspace) || '' }}
         run: uv run --locked --extra test ${{ matrix.python-version == '3.15' && '--extra browser-test' || '' }} pytest -q --junitxml=reports/pytest.xml
       - name: Preserve generated browser modules and receipts

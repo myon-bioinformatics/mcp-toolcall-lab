@@ -12,3 +12,4 @@ vendor/cli_args-LICENSE -text
 formal/lean-toolchain -text
 fixtures/pokeapi/ditto.json -text
 fixtures/pokeapi/pokeapi.spec.json -text
+AGENTS.md -text
