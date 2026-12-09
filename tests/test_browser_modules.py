@@ -311,14 +311,15 @@ def test_real_browser_modules(tmp_path):
                                timeout=180, check=True, max_output_bytes=4_000_000).stdout
     run("npm", "ci", "--prefix", BUILDER, "--ignore-scripts")
     adopt = tmp_path / "adopt"
-    prepare = runpy.run_path(str(BUILDER / "build.py"))["prepare_adopted"]
+    module = runpy.run_path(str(BUILDER / "build.py"))
     for name in ("exceljs", "plotly"):
-        prepare(name, adopt, tool)
-    # Rebuild twice from the same installed/verified inputs, without downloading again.
+        module["prepare_adopted"](name, adopt, tool)
+    # Build Tone with its recordings on the first pass; the second checks reproducibility without acquiring them again.
     output = ROOT / "test-results/browser-modules"
     repeat = tmp_path / "repeat"
-    for out in (output, repeat):
-        for name in ("tone", "shiki", "exceljs", "plotly"):
+    module["main"](["tone", str(output), "--adopt-tool", str(tool)])
+    for out, names in ((output, ("shiki", "exceljs", "plotly")), (repeat, ("tone", "shiki", "exceljs", "plotly"))):
+        for name in names:
             extra = ("--adopt-root", adopt, "--adopt-tool", tool) if name in ("exceljs", "plotly") else ()
             run(sys.executable, "-S", BUILDER / "build.py", name, out, *extra)
     for name in ("tone-studio.min.js", "tone-studio.LICENSE.txt", "tone-studio.build.json",
@@ -371,8 +372,6 @@ assert.equal(result.getCell('E1').isMerged, true);
     # 🎛 The registered voices: the emitted module carries the receipt's list, and each names a constructor it exports.
     # 🎼 A sampled voice is a Sampler of its adopted recordings: `tone OUT --adopt-tool` delivers every folder beside
     # the module, and each voice's urls are exactly the .mp3 files there (🎸 one whole octave, black keys too).
-    module = runpy.run_path(str(BUILDER / "build.py"))
-    module["main"](["tone", str(output), "--adopt-tool", str(tool)])
     voices = json.loads((output / "tone-studio.build.json").read_text())["voices"]
     stamped = module["STAMPED"]
     assert voices["sine"]["instrument"] == "Synth" and len(voices) == 4 + len(RECORDINGS) + len(stamped) >= 28
