@@ -467,11 +467,12 @@ def _bundle(entry, out, *, cwd, exports, absent=None):
 
 
 def _measure(*paths):
-    node, *gzip_bytes = json.loads(_node(
-        "-p", "JSON.stringify([process.versions.node,...process.argv.slice(1).map(f=>require('zlib')"
-        ".gzipSync(require('fs').readFileSync(f)).length)])", *paths))
-    return node, [{"bytes": len(data), "gzip_bytes": size, "sha256": hashlib.sha256(data).hexdigest()}
-                  for data, size in zip((p.read_bytes() for p in paths), gzip_bytes, strict=True)]
+    node, *metrics = json.loads(_node(
+        "-p", "JSON.stringify([process.versions.node,...process.argv.slice(1).map(f=>{"
+        "const data=require('fs').readFileSync(f);return {bytes:data.length,"
+        "gzip_bytes:require('zlib').gzipSync(data).length,"
+        "sha256:require('crypto').createHash('sha256').update(data).digest('hex')}})])", *paths))
+    return node, metrics
 
 
 def _write_report(path, report):
