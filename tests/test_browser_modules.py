@@ -80,6 +80,7 @@ def test_prepare_adopted_uses_declared_paths_and_canonical_provider(name, comman
         assert call.args[0].argv == (
             sys.executable, "-S", str(tool.resolve()), "--root", str(root.resolve()),
             command, *identity, source, "--name", key, *rename,
+            *(("--npm-cache-provider", str(ROOT / "makimonolib/_cacherecycle.py")) if command == "add-npm" else ()),
             "--dest", target.parent.as_posix(), "--license", license_id,
             *(("--allow-license",) if origin.get("license_reviewed") else ()))   # 🎸 CC-BY 3.0: reviewed, so allowed
         assert call.kwargs == {"cwd": root.resolve(), "timeout": 180, "check": True, "max_output_bytes": 4_000_000}
@@ -908,11 +909,33 @@ def test_browser_engines(tmp_path):
                     timeout=180, check=True, max_output_bytes=4_000_000)
     builder = runpy.run_path(str(BUILDER / "build.py"))
     output, adopt = tmp_path / "site", tmp_path / "adopt"     # 64 MB of .wasm: only the receipt is kept as evidence
+    from time import perf_counter
+
     names = ("duckdb", "duckdb-eh", "flechette", "transformers", "onnxruntime-web")
-    built = {}
+    built, adoption_seconds = {}, {}
     for name in names:
+        started = perf_counter()
         builder["prepare_adopted"](name, adopt, tool)
+        adoption_seconds[name] = perf_counter() - started
         built[name] = builder["build_adopted"](name, output, adopt, tool)
+    # The temporary adoption root shares CCCC across recipes, not just across files.
+    # Bind each actual cache file to the exact upstream integrity from the verified lock.
+    rows = json.loads((adopt / "js.lock.json").read_text(encoding="utf-8"))["files"]
+    identities = {r["tarball_integrity"] for r in rows if r.get("source") == "npm"}
+    assert len(identities) == 4  # DuckDB module and engine share one tarball.
+    keys = {hashlib.sha256(identity.encode("utf-8")).hexdigest() + ".ccz" for identity in identities}
+    cache_files = {path.name: path.stat().st_size for path in (adopt / ".js-adopt-cache").glob("*.ccz")}
+    assert set(cache_files) == keys
+    duckdb_rows = [r for r in rows if r.get("package") == "@duckdb/duckdb-wasm"]
+    assert len(duckdb_rows) == 3 and len({r["tarball_integrity"] for r in duckdb_rows}) == 1
+    duckdb_key = hashlib.sha256(duckdb_rows[0]["tarball_integrity"].encode("utf-8")).hexdigest() + ".ccz"
+    # Same recipe again: no new cache file, unchanged adopted bytes and receipt.
+    started = perf_counter()
+    builder["prepare_adopted"]("duckdb", adopt, tool)
+    warm_seconds = perf_counter() - started
+    assert {path.name: path.stat().st_size for path in (adopt / ".js-adopt-cache").glob("*.ccz")} == cache_files
+    after = json.loads((adopt / "js.lock.json").read_text(encoding="utf-8"))["files"]
+    assert sorted(after, key=lambda r: r["name"]) == sorted(rows, key=lambda r: r["name"])
     builder["build_adopted"]("duckdb", tmp_path / "repeat", adopt, tool)     # the stubbed bundle is reproducible
     assert (output / "duckdb.mjs").read_bytes() == (tmp_path / "repeat/duckdb.mjs").read_bytes()
     for name in ("duckdb", "duckdb-eh", "onnxruntime-web"):                  # the license adopted from the release commit
@@ -925,6 +948,9 @@ def test_browser_engines(tmp_path):
         "schema": "makimono-engines-browser/1", "cases": cases,
         "files": {name: built[name]["files"] for name in ("duckdb-eh", "onnxruntime-web")},
         "duckdb_sha256": built["duckdb"]["bundle"]["sha256"],
+        "npm_cache": {"entries": len(cache_files), "stored_bytes": sum(cache_files.values()),
+                      "duckdb_stored_bytes": cache_files[duckdb_key], "duckdb_members": len(duckdb_rows),
+                      "adoption_seconds": adoption_seconds, "duckdb_repeat_seconds": warm_seconds},
     }, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
 
 
