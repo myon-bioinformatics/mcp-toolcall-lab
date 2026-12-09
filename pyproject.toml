@@ -68,6 +68,7 @@ packages = ["makimonolib"]
 
 [tool.hatch.build.targets.wheel.force-include]
 "makimono.py" = "makimono.py"
+"deploy/wikipedia-mcp/catalog.generated.json" = "deploy/wikipedia-mcp/catalog.generated.json"
 "vendor/cli_args.py" = "makimonolib/cli_args.py"
 "vendor/markdown.py" = "makimonolib/vendor/markdown.py"
 "vendor/markdown-LICENSE" = "makimonolib/vendor/markdown-LICENSE"
