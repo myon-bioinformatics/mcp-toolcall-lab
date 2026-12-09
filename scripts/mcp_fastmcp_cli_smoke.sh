@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Speak to the mock through FastMCP's own bundled CLI (`fastmcp list` / `fastmcp
 # call`) instead of curl, a browser, or hand-written client code. `fastmcp` is
-# already a pinned dependency of this project (see pyproject.toml), so this
-# needs no extra install at all — it's arguably the most "native" way to
+# supplied by the project's mcp extra (see pyproject.toml), so this
+# needs no separate CLI install — it's arguably the most "native" way to
 # smoke-test this server, the same way `python -m playwright screenshot`
 # reaches for Playwright's own CLI instead of a custom script.
 #
@@ -15,7 +15,7 @@
 #   scripts/mcp_fastmcp_cli_smoke.sh                 # defaults to http://127.0.0.1:8000/mcp
 #   scripts/mcp_fastmcp_cli_smoke.sh http://host:port/mcp
 #
-# Requires: fastmcp (already installed via `pip install -e .`).
+# Requires: fastmcp (installed via `pip install -e '.[mcp]'`).
 set -euo pipefail
 
 URL="${1:-http://127.0.0.1:8000/mcp}"

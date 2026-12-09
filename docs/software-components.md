@@ -57,11 +57,11 @@ A latest version does not imply upstream metadata supports every override; the
 [optional Galleria checks](../README.md#optional-local-galleria) distinguish lock
 consistency and exercised compatibility from `uv pip check` metadata warnings.
 
-The MCP Docker images now install the same root dependency closure as the uv
+The MCP Docker images install the same `mcp` extra dependency closure as the uv
 lock, not an independent floating `fastmcp>=...` resolution. Regenerate it with:
 
 ```sh
-uv export --locked --no-dev --no-emit-project --no-header --no-annotate \
+uv export --locked --no-dev --extra mcp --no-emit-project --no-header --no-annotate \
   --format requirements-txt -o docker/runtime-requirements.txt
 ```
 

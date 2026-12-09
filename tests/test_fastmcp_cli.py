@@ -1,8 +1,8 @@
 """Speak to the mock with FastMCP's own bundled CLI (`fastmcp list` / `fastmcp call`).
 
-``fastmcp`` is already a dependency of this project (see pyproject.toml),
+``fastmcp`` is supplied by the project's ``mcp`` extra (also selected by ``test``),
 so unlike curl (an extra tool assumed to be on the box) or Playwright (an extra
-pip install), this CLI needs nothing beyond what ``pip install -e .`` already
+pip install), this CLI needs nothing beyond what ``pip install -e '.[mcp]'``
 puts on PATH — the most "native" way to smoke-test this server, the same way
 ``python -m playwright screenshot`` reaches for Playwright's own CLI instead of
 a hand-written client. ``scripts/mcp_fastmcp_cli_smoke.sh`` demonstrates it as a

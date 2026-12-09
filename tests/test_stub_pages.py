@@ -77,13 +77,16 @@ def test_installed_layout_preserves_markdown_and_browser_tools(tmp_path) -> None
     catalog_path = "deploy/wikipedia-mcp/catalog.generated.json"
     with ZipFile(wheel) as archive:
         assert archive.read(catalog_path) == (ROOT / catalog_path).read_bytes()
-    run_command(Command(["uv", "pip", "install", "--no-deps", "--target", str(installed),
+    run_command(Command(["uv", "pip", "install", "--offline", "--target", str(installed),
                          "--python", sys.executable, str(wheel)]),
                 cwd=tmp_path, timeout=120, check=True)
     code = """
 import json, sys
+from importlib.metadata import distributions
 from pathlib import Path
 sys.path.insert(0, sys.argv[1])
+distribution, = distributions(path=[sys.argv[1]])
+assert distribution.metadata["Name"] == "makimono"
 from makimonolib import markdown_lib
 from makimonolib.vendor_support import REPO_ROOT, load_cli_args
 import makimono
@@ -127,9 +130,35 @@ assert "title" in browser["tools"]["fetch_wikipedia_article"]["inputSchema"]["re
 text, article = browser["run"]("fetch_wikipedia_article", {"title": "Installed wheel fixture"})
 assert article["canonical_title"] == "Installed wheel fixture" and "Fixture body." in text
 assert len(requests) == 1 and requests[0].startswith("https://en.wikipedia.org/")
+assert "export function pythonRoom" in makimono.python_room_source()
+assert makimono.invoke_json("math", "dist", '{"args":[[0,0],[3,4]]}') == "5.0"
+frontends, = (ep for ep in distribution.entry_points if ep.name == "makimono-frontends")
+assert frontends.load()(["--help"]) == 0
+assert not any(name.split(".", 1)[0] in {"fastmcp", "mcp", "pydantic"}
+               for name in sys.modules)
+assert "makimonolib.server" not in sys.modules
 """
     result = run_command(Command([sys.executable, "-I", "-S", "-c", code, str(installed),
                                   json.dumps(assert_markdown_provenance())]), cwd=tmp_path)
+    assert result.returncode == 0, result.stderr
+
+    # The existing full test extra supplies the SDK. Exercise the installed
+    # wheel, not the checkout, with those opt-in dependencies available.
+    sdk_code = """
+import sys
+from pathlib import Path
+sys.path.insert(0, sys.argv[1])
+import makimono
+assert "fastmcp" not in sys.modules
+from makimono import create_mcp
+from fastmcp import FastMCP
+from makimonolib import server
+assert Path(server.__file__).resolve().is_relative_to(Path(sys.argv[1]).resolve())
+assert create_mcp is server.create_mcp
+assert isinstance(create_mcp(), FastMCP)
+"""
+    result = run_command(Command([sys.executable, "-I", "-c", sdk_code, str(installed)]),
+                         cwd=tmp_path)
     assert result.returncode == 0, result.stderr
 
 
