@@ -260,6 +260,41 @@ export class Recorder {
     }
 
 
+def test_bundle_measurement_reads_each_input_once(tmp_path, monkeypatch):
+    node = shutil.which(os.environ.get("NODE", "node"))
+    if not node:
+        pytest.skip("Node unavailable for optional ESM execution contract")
+    paths = [tmp_path / "empty.mjs", tmp_path / "日本語 binary.mjs"]
+    samples = [b"", bytes(range(256)) * 64]
+    for path, raw in zip(paths, samples, strict=True):
+        path.write_bytes(raw)
+    module = runpy.run_path(str(BUILDER / "build.py"))
+    measure, original_node = module["_measure"], module["_node"]
+    expected = json.loads(original_node("-p",
+        "JSON.stringify(process.argv.slice(1).map(f=>require('zlib').gzipSync(require('fs').readFileSync(f)).length))", *paths))
+
+    def observed(flag, expression, *args):
+        # Count reads of each requested path inside the actual Node process.
+        wrapped = ("(()=>{const fs=require('fs'),read=fs.readFileSync,counts=new Map();"
+                   "fs.readFileSync=(f,...a)=>{counts.set(f,(counts.get(f)||0)+1);return read.call(fs,f,...a)};"
+                   "const result=(" + expression + ");"
+                   "if(process.argv.slice(1).some(f=>counts.get(f)!==1))throw Error('duplicate/missing read');"
+                   "return result})()")
+        return original_node(flag, wrapped, *args)
+
+    original = Path.open
+    def opened(path, *args, **kwargs):
+        assert path not in paths, "Python reopened a measured bundle"
+        return original(path, *args, **kwargs)
+
+    monkeypatch.setitem(measure.__globals__, "_node", observed)
+    monkeypatch.setattr(Path, "open", opened)
+    version, rows = measure(*paths)
+    assert version == original_node("-p", "process.versions.node").strip()
+    assert rows == [{"bytes": len(raw), "gzip_bytes": size, "sha256": hashlib.sha256(raw).hexdigest()}
+                    for raw, size in zip(samples, expected, strict=True)]
+
+
 def test_real_browser_modules(tmp_path):
     """Exercise built ExcelJS in Node and Plotly/ExcelJS in a real browser."""
     tool = os.environ.get("MAKIMONO_JS_ADOPT")
