@@ -98,11 +98,25 @@ jobs:
           # Pull requests restore the cache and never write it; only main saves it.
           save-cache: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
           prune-cache: true
+      - name: Check out verified BrowserTestKit browser helpers
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: myon-bioinformatics/BrowserTestKit
+          ref: 1af2a9bb099f07c71e02d6865feb8d7a40283198 # BTK #287, integrated CI 48221032453
+          path: .browsertestkit
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            btk.py
+            btklib/__init__.py
+            btklib/element_overlay.py
+          persist-credentials: false
       - name: Install the locked real browser
         uses: myon-bioinformatics/myon-bioinformatics/.github/actions/setup-chromium@main
         with:
           cli: uv run --locked --extra test --extra browser-test playwright
       - name: Exercise browser fetch and repeated stub flows
+        env:
+          PYTHONPATH: ${{ github.workspace }}/.browsertestkit
         run: uv run --locked --extra test --extra browser-test pytest -q tests/test_browser_fetch_protocol.py tests/test_stub_demo_browser.py --junitxml=test-results/browser-protocol.xml
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()

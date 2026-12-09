@@ -427,6 +427,35 @@ def test_python_junit_workflow_keeps_failed_producer_visible():
     assert "pages:" not in collector
 
 
+def test_stub_browser_uses_same_verified_provider_in_both_lanes():
+    pins = set()
+    for workflow, job, name in (
+        ("ci.yml", "test", "Test"),
+        ("component-runtime.yml", "browser-protocol", "Exercise browser fetch and repeated stub flows"),
+    ):
+        steps = yaml.safe_load((ROOT / ".github/workflows" / workflow).read_text(encoding="utf-8"))["jobs"][job]["steps"]
+        checkout, = [step for step in steps
+                     if step.get("with", {}).get("repository") == "myon-bioinformatics/BrowserTestKit"]
+        run, = [step for step in steps if step.get("name") == name]
+        assert steps.index(checkout) < steps.index(run)
+        config = checkout["with"]
+        assert re.fullmatch(r"[0-9a-f]{40}", config["ref"])
+        pins.add(config["ref"])
+        assert config["path"] == ".browsertestkit"
+        assert config["persist-credentials"] is False
+        assert set(config["sparse-checkout"].split()) == {
+            "btk.py", "btklib/__init__.py", "btklib/element_overlay.py"}
+        assert ".browsertestkit" in run["env"]["PYTHONPATH"]
+        if workflow == "ci.yml":
+            assert checkout["if"] == "matrix.python-version == '3.15'"
+    assert len(pins) == 1
+    source = (ROOT / "tests/test_stub_demo_browser.py").read_text(encoding="utf-8")
+    assert "from btk import serve_static" in source
+    assert "from btklib.element_overlay import contrast_ratio" in source
+    for old in ("def _free_port(", "def running_static_site(", "ThreadingHTTPServer", "def luminance("):
+        assert old not in source
+
+
 def test_public_resolver_smoke_reuses_supported_python_lanes():
     workflow = (Path(__file__).parents[1] / ".github/workflows/ci.yml").read_text(encoding="utf-8")
     jobs = yaml.safe_load(workflow)["jobs"]

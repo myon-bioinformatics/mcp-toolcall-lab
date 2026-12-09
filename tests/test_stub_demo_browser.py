@@ -14,8 +14,9 @@ hardcoded "#chat-input" would.
 
 from __future__ import annotations
 
-import functools, http.server, os, socket, threading
-from collections.abc import Iterator; from contextlib import contextmanager; from pathlib import Path
+import os
+import re
+from pathlib import Path
 
 import pytest
 
@@ -23,28 +24,10 @@ from makimonolib.stub_front import OWUI_INPUT, OWUI_SEND, write_stub_demo_page
 
 sync_playwright = pytest.importorskip("playwright.sync_api").sync_playwright
 
+from btk import serve_static
+from btklib.element_overlay import contrast_ratio
+
 pytestmark = pytest.mark.integration
-
-
-def _free_port() -> int:
-    with socket.socket() as sock:
-        sock.bind(("127.0.0.1", 0))
-        return int(sock.getsockname()[1])
-
-
-@contextmanager
-def running_static_site(directory: Path) -> Iterator[str]:
-    port = _free_port()
-    handler = functools.partial(http.server.SimpleHTTPRequestHandler, directory=str(directory))
-    httpd = http.server.ThreadingHTTPServer(("127.0.0.1", port), handler)
-    thread = threading.Thread(target=httpd.serve_forever, daemon=True)
-    thread.start()
-    try:
-        yield f"http://127.0.0.1:{port}/"
-    finally:
-        httpd.shutdown()
-        httpd.server_close()
-        thread.join(timeout=5)
 
 
 @pytest.fixture(scope="module")
@@ -60,11 +43,11 @@ def browser():
 def demo_page(tmp_path_factory: pytest.TempPathFactory, browser):
     out_dir = tmp_path_factory.mktemp("stub-pages-site")
     write_stub_demo_page(out_dir)
-    with running_static_site(out_dir) as url:
+    with serve_static(out_dir) as origin:
         page = browser.new_page()
         errors: list[str] = []
         page.on("pageerror", lambda exc: errors.append(str(exc)))
-        page.goto(url, wait_until="load")
+        page.goto(origin + "/", wait_until="load")
         try:
             yield page, errors
         finally:
@@ -125,19 +108,16 @@ def _assert_readable_colors(locator) -> None:
       const style = getComputedStyle(element);
       return {foreground: style.color, background: style.backgroundColor};
     }""")
-    import re
-
-    def luminance(color):
-        channels = [float(value) for value in re.findall(r"[\d.]+", color)]
+    def opaque_rgb(color):
+        assert re.fullmatch(r"rgba?\([\d., ]+\)", color), color
+        channels = tuple(float(value) for value in re.findall(r"[\d.]+", color))
         assert len(channels) in (3, 4), color
         assert len(channels) == 3 or channels[3] == 1, colors
-        linear = [value / 255 / 12.92 if value / 255 <= 0.04045
-                  else ((value / 255 + 0.055) / 1.055) ** 2.4 for value in channels[:3]]
-        return sum(value * weight for value, weight in zip(linear, (0.2126, 0.7152, 0.0722)))
+        assert all(0 <= value <= 255 for value in channels[:3]), color
+        return channels[:3]
 
-    values = sorted(luminance(color) for color in colors.values())
-    ratio = (values[1] + 0.05) / (values[0] + 0.05)
-    assert ratio >= 4.5, (colors, ratio)
+    ratio = contrast_ratio(opaque_rgb(colors["foreground"]), opaque_rgb(colors["background"]))
+    assert ratio >= 4.5, f"contrast below 4.5: {colors}, {ratio}"
 
 
 def test_published_pages_and_shared_diagnostics_keep_readable_colors(tmp_path, browser):
@@ -147,16 +127,31 @@ def test_published_pages_and_shared_diagnostics_keep_readable_colors(tmp_path, b
     write_pages(tmp_path)
     diagnostics.write_pages(tmp_path, probe=False)
     source = (Path(__file__).resolve().parents[1] / "fixtures/pokeapi/ditto.json").read_text()
-    with running_static_site(tmp_path) as url:
+    with serve_static(tmp_path) as origin:
         page = browser.new_page()
         errors = []
         page.on("pageerror", lambda exc: errors.append(str(exc)))
         try:
-            page.goto(url + "#pixiv", wait_until="load")
+            page.goto(origin + "/#pixiv", wait_until="load")
             command = page.locator("#pixiv pre.ui-output").last
             command.wait_for(state="visible")
             assert command.is_visible()
             _assert_readable_colors(command)
+            # A real paint mutation must be rejected without reloading the page.
+            original_style = command.evaluate("""element => {
+                const prior = element.getAttribute('style');
+                element.style.setProperty('color', getComputedStyle(element).backgroundColor, 'important');
+                return prior;
+            }""")
+            try:
+                with pytest.raises(AssertionError, match="contrast below 4.5"):
+                    _assert_readable_colors(command)
+            finally:
+                command.evaluate("""(element, prior) => {
+                    if (prior === null) element.removeAttribute('style');
+                    else element.setAttribute('style', prior);
+                }""", original_style)
+            assert command.get_attribute("style") == original_style
 
             # Preserve main's shared source panel and repeatable hash navigation.
             page.get_by_test_id("pages-nav-pokemon").click()

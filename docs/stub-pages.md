@@ -251,7 +251,16 @@ is **labelled, never faked**. `tests/test_stub_demo_browser.py` drives
 `write_stub_demo_page()` with headless Chromium (same
 `pytest.importorskip("playwright.sync_api")` + `browser-test` extra
 pattern as `tests/test_browser_fetch_protocol.py`; skips in default
-`pytest -q`).
+`pytest -q`). With the optional browser extra installed, use the same immutable
+BrowserTestKit source as CI for the static server and contrast calculation:
+
+```bash
+git clone --filter=blob:none https://github.com/myon-bioinformatics/BrowserTestKit .browsertestkit
+git -C .browsertestkit checkout --detach 1af2a9bb099f07c71e02d6865feb8d7a40283198
+PYTHONPATH=.browsertestkit uv run --locked --extra test --extra browser-test pytest -q tests/test_stub_demo_browser.py
+```
+
+Missing BrowserTestKit in a browser-enabled run is an error, not an extra skip.
 
 ## Role split
 
