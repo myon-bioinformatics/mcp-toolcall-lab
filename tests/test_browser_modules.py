@@ -982,6 +982,7 @@ def check_duckdb_engine(output, built):
               (2024, "u", "広島", "C", 0, 1, False), (2024, "u", "広島", "C", 1, 0, True),
               (2024, "h", "ソフトバンク", "P", 0, 0, True),
               (2024, "h", "ソフトバンク", "P", None, 1, False),
+              (2024, "f", "日本ハム", "P", 1, 0, True),
               (2025, "d", "中日", "C", 0, 2, False)]
     # Fixed test literals only: not a production SQL encoder or a query builder.
     values = ", ".join("(" + ", ".join(
@@ -997,6 +998,13 @@ def check_duckdb_engine(output, built):
     d = next(row for row in season_expected if row["season"] == 2024 and row["team"] == "d")
     assert (d["W"], d["L"], d["T"], d["RF"], d["RA"]) == (4, 2, 1, 18, 18)
     assert d["wpct"] == 2 / 3
+    # Known score-band values: equal weight per opposing team, not per game.
+    columns = ("rf_def_floor", "rf_def_mid", "rf_def_ceiling", "rf_def_k67", "rf_def_total",
+               "rf_def_floor_minus_ceiling", "rf_def_floor_minus_k67")
+    assert tuple(d[c] for c in columns) == pytest.approx((2/3, 5/7, 0, 1/21, 29/21, 2/3, 13/21))
+    for row in season_expected:
+        if row["league"] == "P" or row["season"] == 2025:
+            assert all(row[c] is None for c in columns)
     source = entry_module({"./duckdb.mjs": ("open", "queryIPC"), "./flechette.mjs": ("tableFromIPC",)}, """
 const started = performance.now();
 const database = await open();                       // the engine folder beside the module
