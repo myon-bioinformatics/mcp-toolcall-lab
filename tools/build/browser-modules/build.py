@@ -537,7 +537,7 @@ def file_origin(provider, key):
 
 
 def prepare_adopted(name, root, adopt_tool):
-    """Stage declared upstream files using the existing js_adopt provider."""
+    """Stage declared upstream files with js_adopt and its CCCC npm tarball cache."""
     provider = ADOPTED[name]
     root, adopt_tool = Path(root).resolve(), Path(adopt_tool).resolve()
     root.mkdir(parents=True, exist_ok=True)
@@ -546,7 +546,7 @@ def prepare_adopted(name, root, adopt_tool):
         target = Path(destination)
         if origin["source"] == "npm":
             command = ("add-npm", origin["package"], origin["version"])
-            rename = ("--as", target.name)
+            rename = ("--as", target.name, "--npm-cache-provider", str(ROOT / "makimonolib/_cacherecycle.py"))
         elif origin["source"] is None:
             command = ("add", origin["repository"], origin["ref"])
             if target.name != Path(path).name:

@@ -534,6 +534,15 @@ Two recipes, like Tone and its guitar: `duckdb` is the main-thread module,
 `duckdb-eh` the engine folder (a Worker script and a 36 MB `.wasm`,
 @duckdb/duckdb-wasm 1.33.1-dev57.0, DuckDB v1.5.4, MIT). Build both into the
 same folder; `duckdb` also needs `npm ci` for esbuild.
+The parent `js_adopt` tool (parent #586) receives MAKIMONO's locked CCCC
+source for npm adoption. Within one adoption workspace, the three DuckDB
+npm members share one integrity-keyed temporary `.ccz` tarball, while licenses
+are still adopted separately. The remote integrity check stays independent.
+The browser engine lane reuses a single workspace and records cache entry
+counts, stored bytes and adoption timings in `engines/browser.json`.
+Separate CLI calls with separate temporary workspaces do not share this cache;
+no persistent cache or Worker state is introduced. The cache does not reduce
+Wasm compilation time or prove lower peak memory use.
 
 ```sh
 python -S tools/build/browser-modules/build.py duckdb /tmp/assets --adopt-tool "$ADOPT"
