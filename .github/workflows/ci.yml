@@ -84,9 +84,9 @@ jobs:
         # Two rows cover Python 3.12.15 (minimum) and Python 3.15 (latest).
         include:
           - python-version: "3.12.15"
-            node-version: "26.13.1"
+            node-version: "26.15.0"
           - python-version: "3.15"
-            node-version: "26.13.1"
+            node-version: "26.15.0"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -196,7 +196,7 @@ jobs:
       commit-sha: ${{ github.event.pull_request.head.sha || github.sha }}
       artifact-pattern: junit-python-*-node-*
       log-only: ${{ github.event_name == 'schedule' }}
-      expected-reports: ${{ github.event_name == 'schedule' && '[]' || '["junit-python-3.12.15-node-26.13.1/pytest.xml", "junit-python-3.15-node-26.13.1/pytest.xml"]' }}
+      expected-reports: ${{ github.event_name == 'schedule' && '[]' || '["junit-python-3.12.15-node-26.15.0/pytest.xml", "junit-python-3.15-node-26.15.0/pytest.xml"]' }}
       output-artifact: python-failure-identity
 
   follow-main:
@@ -205,6 +205,6 @@ jobs:
     permissions:
       contents: write
     with:
-      node-version: "26"
+      node-version: "26.15.0"
       after: uv run --locked --extra test python scripts/build_terminal_css.py
       check: uv run --locked --extra test pytest -q

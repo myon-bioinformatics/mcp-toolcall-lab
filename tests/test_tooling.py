@@ -421,7 +421,7 @@ def test_python_junit_workflow_keeps_failed_producer_visible():
     assert "commit-sha: ${{ github.event.pull_request.head.sha || github.sha }}" in collector
     inputs = yaml.safe_load(workflow)["jobs"]["failure-identity"]["with"]
     assert inputs["log-only"] == "${{ github.event_name == 'schedule' }}"
-    assert inputs["expected-reports"] == "${{ github.event_name == 'schedule' && '[]' || '[\"junit-python-3.12.15-node-26.13.1/pytest.xml\", \"junit-python-3.15-node-26.13.1/pytest.xml\"]' }}"
+    assert inputs["expected-reports"] == "${{ github.event_name == 'schedule' && '[]' || '[\"junit-python-3.12.15-node-26.15.0/pytest.xml\", \"junit-python-3.15-node-26.15.0/pytest.xml\"]' }}"
     assert "artifact-pattern: junit-python-*-node-*" in collector
     assert "actions: read" in collector
     assert "pages:" not in collector
@@ -472,7 +472,7 @@ def test_jsonl_archive_portability_uses_locked_uv():
     )
     assert "os: [ubuntu-latest, windows-latest, macos-latest]" in workflow
     assert "python: ['3.12.15', '3.13.17', '3.14.9']" in workflow
-    assert "node-version: '26.13.1'" in workflow
+    assert "node-version: '26.15.0'" in workflow
     assert "astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951" in workflow
     assert "python-version: ${{ matrix.python }}" in workflow
     assert "run: uv run --locked --only-group ci-stdlib --exact pytest -q tests/test_jsonl_log_archive.py" in workflow
