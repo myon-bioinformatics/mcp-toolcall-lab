@@ -3,7 +3,6 @@ name: CI
 on:
   schedule:
     - cron: "29 21 * * *"  # Existing follow-main schedule
-    - cron: "29 0-20,22-23 * * *"  # 📜 hourly: follow main only when the parent's AGENTS.md template moved
   pull_request:
   push:
     branches: [main]
@@ -14,7 +13,7 @@ concurrency:
 jobs:
   python-result-parity:
     name: Python result parity
-    if: ${{ (github.event_name == 'pull_request' || github.event_name == 'push') && github.event.schedule != '29 0-20,22-23 * * *' }}
+    if: github.event_name == 'pull_request' || github.event_name == 'push'
     permissions:
       contents: read
     runs-on: ubuntu-26.04
@@ -32,7 +31,7 @@ jobs:
 
   changes:
     name: Change detection
-    if: ${{ (github.event_name != 'schedule') && github.event.schedule != '29 0-20,22-23 * * *' }}
+    if: github.event_name != 'schedule'
     uses: myon-bioinformatics/myon-bioinformatics/.github/workflows/reusable-change-detection.yml@main
     with:
       force_heavy_paths: |-
@@ -45,7 +44,7 @@ jobs:
     permissions:
       contents: read
     needs: changes
-    if: ${{ (needs.changes.outputs.product_changed == 'true') && github.event.schedule != '29 0-20,22-23 * * *' }}
+    if: needs.changes.outputs.product_changed == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -76,7 +75,7 @@ jobs:
     permissions:
       contents: read
     needs: [changes, vendor-locked]
-    if: ${{ (needs.changes.outputs.product_changed == 'true') && github.event.schedule != '29 0-20,22-23 * * *' }}
+    if: needs.changes.outputs.product_changed == 'true'
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -178,7 +177,7 @@ jobs:
 
   actionlint:
     needs: changes
-    if: ${{ (!cancelled() && (github.event_name == 'schedule' || needs.changes.result != 'success' || needs.changes.outputs.workflow_changed != 'false')) && github.event.schedule != '29 0-20,22-23 * * *' }}
+    if: ${{ !cancelled() && (github.event_name == 'schedule' || needs.changes.result != 'success' || needs.changes.outputs.workflow_changed != 'false') }}
     permissions:
       contents: read
     uses: myon-bioinformatics/myon-bioinformatics/.github/workflows/reusable-actionlint.yml@main
@@ -187,7 +186,7 @@ jobs:
 
   failure-identity:
     needs: [changes, vendor-locked, test, python-result-parity, actionlint, follow-main]
-    if: ${{ (!cancelled() && ((github.event_name != 'schedule' && needs.changes.outputs.product_changed == 'true') || contains(needs.*.result, 'failure'))) && (github.event.schedule != '29 0-20,22-23 * * *' || needs.follow-main.outputs.result-commit-sha != '') }}
+    if: ${{ !cancelled() && ((github.event_name != 'schedule' && needs.changes.outputs.product_changed == 'true') || contains(needs.*.result, 'failure')) }}
     permissions:
       contents: read
       actions: read
@@ -206,7 +205,6 @@ jobs:
     permissions:
       contents: write
     with:
-      agents-check-cron: "29 0-20,22-23 * * *"
       node-version: "26.15.0"
       after: uv run --locked --extra test python scripts/build_terminal_css.py
       check: uv run --locked --extra test pytest -q
