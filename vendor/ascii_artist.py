@@ -3,7 +3,7 @@
 """ASCII art generation, conversion, layout and text-based diagrams in one standard-library file."""
 
 import argparse, csv, html, json, math, re, sys, unicodedata
-from collections import deque
+from graphlib import CycleError, TopologicalSorter
 from dataclasses import dataclass
 from typing import Any, Callable, Iterable, Literal, Mapping
 from urllib.parse import urlsplit
@@ -45,7 +45,6 @@ __all__ = [
     "from_dot",
     "to_markdown_outline",
     "from_markdown_outline",
-    "inventory",
     "validate_flow",
     "flow_html",
     "flow_mermaid",
@@ -98,7 +97,6 @@ SUPPORTED = {
         "lossless Diagram <-> dict / JSON serialization",
         "edge-list and adjacency adapters",
         "Mermaid / DOT / Markdown-outline subset conversion",
-        "Diagram inventory and topology statistics",
         "JSON tree preview of literal types, commas and indexed arrays with optional caller-owned validation",
         "PySaiyanWeBoo HTML contract v1 document emission for Diagram or text art",
     ],
@@ -193,58 +191,39 @@ def _normalize_edge(value: tuple[str, str] | Edge) -> Edge:
     return edge
 
 
-def _validate_dag(value: Diagram) -> None:
+def _diagram_sorter(value: Diagram) -> TopologicalSorter:
+    """Validate diagram endpoints and prepare the stdlib DAG sorter."""
     node_ids = [node.id for node in value.nodes]
     if len(node_ids) != len(set(node_ids)):
         raise ValueError("node ids must be unique")
-    known = set(node_ids)
+    predecessors = {node_id: [] for node_id in node_ids}
     for edge in value.edges:
-        if edge.source not in known or edge.target not in known:
+        if edge.source not in predecessors or edge.target not in predecessors:
             raise ValueError("every edge endpoint must reference a known node")
         if edge.source == edge.target:
             raise ValueError("self edges are not supported")
+        predecessors[edge.target].append(edge.source)
+    sorter = TopologicalSorter(predecessors)
+    try:
+        sorter.prepare()
+    except CycleError as exc:
+        raise ValueError("diagram must be acyclic") from exc
+    return sorter
 
-    indegree = {node_id: 0 for node_id in node_ids}
-    outgoing = {node_id: [] for node_id in node_ids}
-    for edge in value.edges:
-        indegree[edge.target] += 1
-        outgoing[edge.source].append(edge.target)
 
-    ready = deque(node_id for node_id in node_ids if indegree[node_id] == 0)
-    visited = 0
-    while ready:
-        current = ready.popleft()
-        visited += 1
-        for target in outgoing[current]:
-            indegree[target] -= 1
-            if indegree[target] == 0:
-                ready.append(target)
-    if visited != len(node_ids):
-        raise ValueError("diagram must be acyclic")
+def _validate_dag(value: Diagram) -> None:
+    _diagram_sorter(value)
 
 
 def _topological_layers(value: Diagram) -> list[list[str]]:
-    _validate_dag(value)
-    node_ids = [node.id for node in value.nodes]
-    indegree = {node_id: 0 for node_id in node_ids}
-    outgoing = {node_id: [] for node_id in node_ids}
-    for edge in value.edges:
-        indegree[edge.target] += 1
-        outgoing[edge.source].append(edge.target)
-
-    rank = {node_id: index for index, node_id in enumerate(node_ids)}
-    layer = [node_id for node_id in node_ids if indegree[node_id] == 0]
-    layers: list[list[str]] = []
-    while layer:
+    """Only the ordered frontiers needed by the renderer."""
+    sorter = _diagram_sorter(value)
+    rank = {node.id: index for index, node in enumerate(value.nodes)}
+    layers = []
+    while sorter.is_active():
+        layer = sorted(sorter.get_ready(), key=rank.__getitem__)
         layers.append(layer)
-        following = []
-        for source in layer:
-            for target in outgoing[source]:
-                indegree[target] -= 1
-                if indegree[target] == 0:
-                    following.append(target)
-        # Edge traversal order can differ from input node order.
-        layer = sorted(following, key=rank.__getitem__)
+        sorter.done(*layer)
     return layers
 
 
@@ -580,27 +559,6 @@ def from_markdown_outline(text: str) -> Diagram:
             edges.append(Edge(stack[-1][1], node_id))
         stack.append((level, node_id))
     return diagram(nodes, edges)
-
-
-def inventory(value: Diagram) -> dict[str, Any]:
-    """Return deterministic structural statistics without mutating the Diagram."""
-
-    _validate_dag(value)
-    indegree = {node.id: 0 for node in value.nodes}
-    outdegree = {node.id: 0 for node in value.nodes}
-    for edge in value.edges:
-        indegree[edge.target] += 1
-        outdegree[edge.source] += 1
-    layers = _topological_layers(value)
-    return {
-        "nodes": len(value.nodes),
-        "edges": len(value.edges),
-        "roots": [node.id for node in value.nodes if indegree[node.id] == 0],
-        "leaves": [node.id for node in value.nodes if outdegree[node.id] == 0],
-        "layers": layers,
-        "max_depth": max((index + 1 for index, layer in enumerate(layers) if layer), default=0),
-        "is_dag": True,
-    }
 
 
 def _charset(name: str) -> dict[str, str]:
@@ -3020,8 +2978,6 @@ def _cli_convert(args: argparse.Namespace) -> str:
     value = _CLI_READERS[args.source_format](_cli_read(args.input))
     if args.target_format == "render":
         return render_diagram(value, charset=args.charset, layout=args.layout or "adjacency")
-    if args.target_format == "inventory":
-        return json.dumps(inventory(value), ensure_ascii=False, indent=2)
     writers: dict[str, Callable[[Diagram], str]] = {
         "json": to_json,
         "mermaid": to_mermaid,
@@ -3121,7 +3077,7 @@ def _cli_parser() -> argparse.ArgumentParser:
                          help="UTF-8 diagram file; - or omitted reads stdin")
     convert.add_argument("--from", dest="source_format", choices=sorted(_CLI_READERS), required=True,help="input diagram format")
     convert.add_argument("--to", dest="target_format", required=True,
-                         choices=sorted([*_CLI_READERS, "render", "inventory"]),help="output format; render draws it, inventory prints structural statistics")
+                         choices=sorted([*_CLI_READERS, "render"]),help="output diagram format; render draws it")
     convert.add_argument("--charset", choices=("unicode", "ascii"), default="unicode",
                          help="charset for --to render (default: unicode)")
     convert.add_argument("--layout", choices=("adjacency", "layered"),
