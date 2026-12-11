@@ -17,7 +17,7 @@ STAMPS = {folder: row[2] for folder, row in _builder["RECORDED"].items()}
 del _builder
 
 
-@pytest.mark.parametrize("name", ["exceljs", "plotly", "3dmol", "fflate", "temml", "flechette", "numpy-ts",
+@pytest.mark.parametrize("name", ["exceljs", "plotly", "mermaid", "3dmol", "fflate", "temml", "flechette", "numpy-ts",
                                   "transformers", "onnxruntime-web", "duckdb", "duckdb-eh", *RECORDINGS, *STAMPS])
 def test_adopted_receipt_contract(name, tmp_path):
     module = runpy.run_path(str(BUILDER / "build.py"))
@@ -45,6 +45,7 @@ def test_adopted_receipt_contract(name, tmp_path):
 @pytest.mark.parametrize("name,command,license_id", [
     ("exceljs", "add-npm", "MIT"),
     ("plotly", "add", "MIT"),
+    ("mermaid", "add-npm", "MIT"),
     ("3dmol", "add-npm", "BSD-3-Clause"),
     ("fflate", "add-npm", "MIT"),
     ("temml", "add-npm", "MIT"),
@@ -84,6 +85,20 @@ def test_prepare_adopted_uses_declared_paths_and_canonical_provider(name, comman
             "--dest", target.parent.as_posix(), "--license", license_id,
             *(("--allow-license",) if origin.get("license_reviewed") else ()))   # 🎸 CC-BY 3.0: reviewed, so allowed
         assert call.kwargs == {"cwd": root.resolve(), "timeout": 180, "check": True, "max_output_bytes": 4_000_000}
+
+
+def test_mermaid_iife_conversion_is_exact_and_fails_closed(tmp_path):
+    module = runpy.run_path(str(BUILDER / "build.py"))
+    provider = module["ADOPTED"]["mermaid"]
+    entry = module["adopted_entry"]
+    raw = tmp_path / "upstream.js"
+    body = 'var __esbuild_esm_mermaid_nm = {};'
+    raw.write_text(body + "\n" + provider["iife_footer"] + "\n//# sourceMappingURL=mermaid.min.js.map\n")
+    assert entry(provider, raw) == body + "\n" + provider["entry"]
+    for invalid in (body, body + provider["iife_footer"] + "\nrunUnexpected();"):
+        raw.write_text(invalid)
+        with pytest.raises(ValueError, match="footer changed"):
+            entry(provider, raw)
 
 
 def test_python_entry_module_without_node(tmp_path):
@@ -312,25 +327,26 @@ def test_real_browser_modules(tmp_path):
     run("npm", "ci", "--prefix", BUILDER, "--ignore-scripts")
     adopt = tmp_path / "adopt"
     module = runpy.run_path(str(BUILDER / "build.py"))
-    for name in ("exceljs", "plotly"):
+    for name in ("exceljs", "plotly", "mermaid"):
         module["prepare_adopted"](name, adopt, tool)
     # Build Tone with its recordings on the first pass; the second checks reproducibility without acquiring them again.
     output = ROOT / "test-results/browser-modules"
     repeat = tmp_path / "repeat"
     module["main"](["tone", str(output), "--adopt-tool", str(tool)])
-    for out, names in ((output, ("shiki", "exceljs", "plotly")), (repeat, ("tone", "shiki", "exceljs", "plotly"))):
+    for out, names in ((output, ("shiki", "exceljs", "plotly", "mermaid")), (repeat, ("tone", "shiki", "exceljs", "plotly", "mermaid"))):
         for name in names:
-            extra = ("--adopt-root", adopt, "--adopt-tool", tool) if name in ("exceljs", "plotly") else ()
+            extra = ("--adopt-root", adopt, "--adopt-tool", tool) if name in ("exceljs", "plotly", "mermaid") else ()
             run(sys.executable, "-S", BUILDER / "build.py", name, out, *extra)
     for name in ("tone-studio.min.js", "tone-studio.LICENSE.txt", "tone-studio.build.json",
                  "shiki.mjs", "shiki.LICENSE.txt", "shiki.build.json",
                  "exceljs.mjs", "exceljs.LICENSE.txt", "exceljs.build.json",
-                 "plotly.min.mjs", "plotly.LICENSE.txt", "plotly.build.json"):
+                 "plotly.min.mjs", "plotly.LICENSE.txt", "plotly.build.json",
+                 "mermaid.min.mjs", "mermaid.LICENSE.txt", "mermaid.build.json"):
         assert (output / name).read_bytes() == (repeat / name).read_bytes(), name
     for stem, filename, field in [
         ("tone-studio", "tone-studio.min.js", "subset"), ("shiki", "shiki.mjs", "bundle"),
         ("exceljs", "exceljs.mjs", "bundle"),
-        ("plotly", "plotly.min.mjs", "bundle"),
+        ("plotly", "plotly.min.mjs", "bundle"), ("mermaid", "mermaid.min.mjs", "bundle"),
     ]:
         receipt = json.loads((output / (stem + ".build.json")).read_text())
         data = (output / filename).read_bytes()
@@ -426,6 +442,52 @@ assert.equal(typeof tone.loaded, 'function');
     # is enabled for this one CI lane; no browser runtime is imported by Python.
     check_plotly_browser(output)
     check_shiki(output)
+    check_mermaid_browser(output)
+
+
+def check_mermaid_browser(output):
+    """Render the actual upstream provider in Chromium, not a mock DOM."""
+    source = entry_module({"./mermaid.min.mjs": {"default": "Mermaid"}}, """
+if (Object.hasOwn(globalThis, 'mermaid') || Object.hasOwn(globalThis, '__esbuild_esm_mermaid_nm'))
+    throw Error('Mermaid leaked a global export');
+const root = document.getElementById('chart');
+const diagram = input.diagram;
+const observations = [];
+for (const theme of ['default', 'dark']) {
+    Mermaid.initialize({startOnLoad: false, securityLevel: 'strict', htmlLabels: false,
+                        suppressErrorRendering: true, theme, maxTextSize: 65536, maxEdges: 256});
+    const result = await Mermaid.render('cache-' + theme, diagram);
+    // This input is a trusted static fixture. Untrusted Markdown must use a
+    // separate isolated rendering document and image output, not innerHTML.
+    root.innerHTML = result.svg;
+    const svg = root.querySelector('svg');
+    if (!svg || svg.querySelector('script,foreignObject') ||
+        !['検査方式', '保存済み', '未保存', '直接探索'].every(label => svg.textContent.includes(label)))
+        throw Error('missing SVG or label');
+    const bounds = svg.getBoundingClientRect();
+    observations.push({theme, width: bounds.width, height: bounds.height});
+}
+let invalid = false;
+try { await Mermaid.parse('flowchart TD\\nA[unfinished'); } catch { invalid = true; }
+window.receipt = {observations, invalid, document_width: document.documentElement.scrollWidth,
+                  globals: Object.hasOwn(globalThis, 'mermaid')};
+""", data={"diagram": "flowchart TD\nA[検査方式] -->|保存済み| B[復元]\nA -.->|未保存| C[直接探索]"})
+    evidence = observe_module(output, "mermaid.min.mjs", source,
+                              '<main id="chart"></main>', "#chart{min-width:0;width:100%}#chart svg{max-width:100%;height:auto}")
+    for observed in evidence:
+        assert observed["invalid"] and not observed["globals"]
+        assert observed["document_width"] <= observed["width"]
+        assert [row["theme"] for row in observed["observations"]] == ["default", "dark"]
+        assert all(0 < row["width"] <= observed["width"] and row["height"] > 0
+                   for row in observed["observations"])
+    receipt = json.loads((output / "mermaid.build.json").read_text())
+    notices = receipt["sources"]["mermaid-notices"]
+    assert notices["tarball_integrity"] == receipt["sources"]["mermaid"]["tarball_integrity"]
+    assert "MIT" in (output / "mermaid.LICENSE.txt").read_text()
+    (output / "mermaid.browser.json").write_text(json.dumps({
+        "schema": "makimono-mermaid-browser/1",
+        "bundle_sha256": receipt["bundle"]["sha256"], "cases": evidence,
+    }, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
 
 
 def check_plotly_browser(output):
