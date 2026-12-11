@@ -2,7 +2,7 @@
 
 deploy/chat-stub/main.ts is a browser-facing reference, not a production chat
 server. It loads the existing offline fixtures in
-fixtures/prompt_experiments/ and exposes three small surfaces:
+`fixtures/prompt_experiments/cases.jsonl` and exposes three small surfaces:
 
 - GET / — a minimal form that chooses a fixture by prompt text.
 - POST /api/chat — returns the official OpenAI tools / tool_calls /

@@ -11,7 +11,9 @@ import json
 from pathlib import Path; from typing import Any
 
 ROOT = Path(__file__).resolve().parents[1]
-FIXTURES = ROOT / "fixtures" / "prompt_experiments"
+from makimonolib.fixture_selection import fixture_records
+
+FIXTURES = ROOT / "fixtures" / "prompt_experiments" / "cases.jsonl"
 EXPECTED_METHODS = [
     "initialize",
     "notifications/initialized",
@@ -21,14 +23,15 @@ EXPECTED_METHODS = [
 
 
 def fixture(name: str) -> dict[str, Any]:
-    return json.loads((FIXTURES / f"{name}.json").read_text(encoding="utf-8"))
+    case, = fixture_records(FIXTURES, patterns=(name,))
+    return case
 
 
 def test_deno_and_python_use_the_same_fixture_ids() -> None:
     source = (ROOT / "deploy" / "chat-stub" / "main.ts").read_text(encoding="utf-8")
     assert '"available_tool_success"' in source
     assert '"fictional_tool_reject"' in source
-    assert {path.stem for path in FIXTURES.glob("*.json")} == {
+    assert {row["id"] for row in fixture_records(FIXTURES)} == {
         "available_tool_success",
         "fictional_tool_reject",
     }
@@ -78,9 +81,8 @@ def test_rejection_fixture_never_invents_an_openai_tool_call() -> None:
 
 
 def test_fixture_contains_no_custom_event_protocol() -> None:
-    for path in FIXTURES.glob("*.json"):
-        raw = path.read_text(encoding="utf-8")
-        case = json.loads(raw)
+    for case in fixture_records(FIXTURES):
+        raw = json.dumps(case, ensure_ascii=False)
         assert '"event":' not in raw
         assert all(hop["http"]["request"]["method"] in EXPECTED_METHODS for hop in case["mcp"])
         assert case["mcp"][0]["http"]["request"]["method"] == "initialize"

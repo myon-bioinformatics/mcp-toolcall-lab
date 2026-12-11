@@ -45,8 +45,8 @@ from makimonolib.mock.common import (
     read_jsonl,
 )
 from makimonolib.prompt_experiment import (
-    AUDIT_KEYS, DEFAULT_FIXTURE_DIR, MCP_INITIALIZE, MCP_INITIALIZED, MCP_TOOLS_CALL, MCP_TOOLS_LIST, VERDICT_FAIL, VERDICT_PASS, hop_method,
-    hop_request, hop_response, hop_was_sent, iter_cases, iter_mcp_hops, load_case, main as main_prompt_experiment, mcp_call_hops, replay_case,
+    AUDIT_KEYS, DEFAULT_FIXTURE_PATH, MCP_INITIALIZE, MCP_INITIALIZED, MCP_TOOLS_CALL, MCP_TOOLS_LIST, VERDICT_FAIL, VERDICT_PASS, hop_method,
+    hop_request, hop_response, hop_was_sent, iter_cases, iter_mcp_hops, resolve_case, main as main_prompt_experiment, mcp_call_hops, replay_case,
     replay_fixtures, request_header, response_header, tool_result_messages, write_audit,
 )
 from makimonolib.record import (
@@ -1906,7 +1906,8 @@ def _hops_by_method(case: dict) -> dict[str, dict]:
 
 
 def test_shipped_fixtures_are_the_two_agreed_cases() -> None:
-    ids = {path.stem for path in DEFAULT_FIXTURE_DIR.glob("*.json")}
+    ids = {row["id"] for row in iter_cases()}
+    assert not list(DEFAULT_FIXTURE_PATH.parent.glob("*.json"))
     assert ids == {"available_tool_success", "fictional_tool_reject"}
 
 
@@ -2146,7 +2147,7 @@ def test_audit_jsonl_is_comparison_fields_only(tmp_path: Path) -> None:
 
 def test_cli_replay_writes_audit_and_exits_zero(tmp_path: Path, capsys) -> None:
     out = tmp_path / "audit.jsonl"
-    assert main_prompt_experiment(["replay", "--fixtures", str(DEFAULT_FIXTURE_DIR), "--out", str(out)]) == 0
+    assert main_prompt_experiment(["replay", "--fixtures", str(DEFAULT_FIXTURE_PATH), "--out", str(out)]) == 0
     printed = json.loads(capsys.readouterr().out)
     assert len(printed) == 2
     assert all(row["matched_expected"] for row in printed)
@@ -2164,12 +2165,13 @@ def test_replay_does_not_open_a_socket(monkeypatch) -> None:
     assert {row["id"] for row in audits} == {"available_tool_success", "fictional_tool_reject"}
 
 
-def test_load_case_resolves_system_prompt_path() -> None:
-    path = DEFAULT_FIXTURE_DIR / "available_tool_success.json"
-    raw = json.loads(path.read_text(encoding="utf-8"))
+def test_resolve_case_resolves_system_prompt_path() -> None:
+    from makimonolib.fixture_selection import fixture_records
+
+    raw, = fixture_records(DEFAULT_FIXTURE_PATH, patterns=("available_tool_success",))
     assert raw["openai"]["request"]["messages"][0]["content"] == raw["system_prompt"]
     assert raw["openai"]["followup"]["request"]["messages"][0]["content"] == raw["system_prompt"]
-    loaded = load_case(path)
+    loaded = resolve_case(raw)
     prompt = PROMPT.read_text(encoding="utf-8").strip()
     assert loaded["openai"]["request"]["messages"][0]["content"] == prompt
     assert loaded["openai"]["followup"]["request"]["messages"][0]["content"] == prompt

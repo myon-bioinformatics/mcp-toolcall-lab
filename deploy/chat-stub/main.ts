@@ -4,7 +4,7 @@
  * The browser UI is deliberately a stub: it selects one of the checked-in
  * OpenAI/MCP fixtures and replays the official wire. No model, API key, or
  * external network call is made. The Python contract tests consume the same
- * JSON fixtures.
+ * JSONL fixture ledger.
  */
 
 type JsonObject = Record<string, any>;
@@ -18,12 +18,23 @@ type Fixture = JsonObject & {
 const FIXTURE_IDS = ["available_tool_success", "fictional_tool_reject"] as const;
 type FixtureId = (typeof FIXTURE_IDS)[number];
 
-const fixtureUrl = (id: FixtureId): URL =>
-  new URL("../../fixtures/prompt_experiments/" + id + ".json", import.meta.url);
+const fixtureUrl = new URL("../../fixtures/prompt_experiments/cases.jsonl", import.meta.url);
 
 export async function loadFixture(id: FixtureId): Promise<Fixture> {
   if (!FIXTURE_IDS.includes(id)) throw new Error("unknown fixture: " + id);
-  return JSON.parse(await Deno.readTextFile(fixtureUrl(id))) as Fixture;
+  const raw = await Deno.readTextFile(fixtureUrl);
+  if (!raw.endsWith("\n")) throw new Error("unterminated fixture ledger");
+  const rows = new Map<string, Fixture>();
+  for (const line of raw.slice(0, -1).split("\n")) {
+    const row = JSON.parse(line) as Fixture;
+    if (!row || typeof row.id !== "string" || !row.id.trim() || rows.has(row.id)) {
+      throw new Error("invalid or duplicate fixture ID");
+    }
+    rows.set(row.id, row);
+  }
+  const fixture = rows.get(id);
+  if (!fixture) throw new Error("missing fixture: " + id);
+  return fixture;
 }
 
 function json(body: unknown, status = 200, extra: Record<string, string> = {}): Response {

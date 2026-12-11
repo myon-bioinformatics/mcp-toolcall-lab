@@ -152,7 +152,7 @@ over schema-valid `noul` cases: mean squared error between the declared
 `noul` probability and the 0/1 ground truth. `0.0` is a perfect forecaster,
 `0.25` is what an uninformative "always 0.5" forecaster scores, `1.0` is a
 maximally confident, maximally wrong one. A schema-valid response can still
-be badly calibrated (see `noul_overconfident_wrong.json`, a 0.97-confident
+be badly calibrated (see the `noul_overconfident_wrong` record, a 0.97-confident
 call that was wrong) — schema validity and calibration are different axes.
 
 ## What's actually been verified
@@ -179,7 +179,8 @@ call that was wrong) — schema validity and calibration are different axes.
 python -m makimonolib.jev_shim replay --out test-results/jev-shim.jsonl
 ```
 
-Fixtures live in `fixtures/jev_shim/*.json`. Each has an `id`, `kind`,
+Fixtures live in `fixtures/jev_shim/cases.jsonl`, one complete object per line.
+Select by `id`, not filenames. Each has an `id`, `kind`,
 `state`, the kind-specific input (`proposition` / `criteria` / `options`), a
 `raw_completion` (the recorded string, in the real wire shape above), a
 `ground_truth`, and an `expected` block asserting a subset of the audit

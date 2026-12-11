@@ -17,13 +17,13 @@ from __future__ import annotations
 import argparse, json, sys
 from pathlib import Path; from typing import Any
 
-from makimonolib.fixture_selection import fixture_paths, selection_arguments, list_selection
+from makimonolib.fixture_selection import fixture_records, selection_arguments, list_selection
 
 from makimonolib.mcp_http import extract_sse_data
 from makimonolib.mock.common import append_jsonl
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
-DEFAULT_FIXTURE_DIR = REPO_ROOT / "fixtures" / "prompt_experiments"
+DEFAULT_FIXTURE_PATH = REPO_ROOT / "fixtures" / "prompt_experiments" / "cases.jsonl"
 
 VERDICT_PASS = "PASS"
 VERDICT_FAIL = "FAIL"
@@ -52,12 +52,9 @@ AUDIT_KEYS = (
 )
 
 
-def load_case(path: Path, *, repo_root: Path | None = None) -> dict[str, Any]:
-    """Load one fixture and resolve ``system_prompt`` into the request messages."""
+def resolve_case(case: dict[str, Any], *, repo_root: Path | None = None) -> dict[str, Any]:
+    """Resolve the selected JSONL record's system prompt for replay."""
     root = repo_root or REPO_ROOT
-    case = json.loads(path.read_text(encoding="utf-8"))
-    if not isinstance(case, dict):
-        raise ValueError(f"{path} is not a JSON object")
     rel = str(case.get("system_prompt") or "").strip()
     if rel:
         text = (root / rel).read_text(encoding="utf-8").strip()
@@ -84,12 +81,9 @@ def load_case(path: Path, *, repo_root: Path | None = None) -> dict[str, Any]:
     return case
 
 
-def iter_cases(directory: Path | None = None, *, patterns=('*',), exclude=()) -> list[dict[str, Any]]:
-    folder = directory or DEFAULT_FIXTURE_DIR
-    cases = [load_case(path) for path in fixture_paths(folder, patterns=patterns, exclude=exclude)]
-    if not cases:
-        raise FileNotFoundError(f"no prompt experiment fixtures in {folder}")
-    return cases
+def iter_cases(path: Path | None = None, *, patterns=('*',), exclude=()) -> list[dict[str, Any]]:
+    return [resolve_case(case) for case in fixture_records(
+        path or DEFAULT_FIXTURE_PATH, patterns=patterns, exclude=exclude)]
 
 
 def hop_http(hop: dict[str, Any]) -> dict[str, Any]:
@@ -378,12 +372,12 @@ def write_audit(path: Path, audits: list[dict[str, Any]]) -> Path:
 
 
 def replay_fixtures(
-    directory: Path | None = None,
+    path: Path | None = None,
     *,
     out: Path | None = None,
     patterns=('*',), exclude=(),
 ) -> list[dict[str, Any]]:
-    audits = [replay_case(case) for case in iter_cases(directory, patterns=patterns, exclude=exclude)]
+    audits = [replay_case(case) for case in iter_cases(path, patterns=patterns, exclude=exclude)]
     if out is not None:
         write_audit(out, audits)
     return audits
@@ -393,7 +387,7 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="python -m makimonolib.prompt_experiment")
     sub = parser.add_subparsers(dest="cmd")
     replay = sub.add_parser("replay", help="judge shipped fixtures offline and write audit JSONL")
-    replay.add_argument("--fixtures", default=str(DEFAULT_FIXTURE_DIR))
+    replay.add_argument("--fixtures", default=str(DEFAULT_FIXTURE_PATH))
     replay.add_argument("--out", default="")
     selection_arguments(replay)
     args = parser.parse_args(argv)
