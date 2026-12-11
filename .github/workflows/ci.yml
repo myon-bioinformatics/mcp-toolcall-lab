@@ -3,6 +3,7 @@ name: CI
 on:
   schedule:
     - cron: "29 21 * * *"  # Existing follow-main schedule
+    - cron: "29 0-20,22-23 * * *"  # 📜 hourly: follow main only when the parent's AGENTS.md template moved
   pull_request:
   push:
     branches: [main]
@@ -177,7 +178,7 @@ jobs:
 
   actionlint:
     needs: changes
-    if: ${{ !cancelled() && (github.event_name == 'schedule' || needs.changes.result != 'success' || needs.changes.outputs.workflow_changed != 'false') }}
+    if: ${{ !cancelled() && ((github.event_name == 'schedule' || needs.changes.result != 'success' || needs.changes.outputs.workflow_changed != 'false')) && github.event.schedule != '29 0-20,22-23 * * *' }}
     permissions:
       contents: read
     uses: myon-bioinformatics/myon-bioinformatics/.github/workflows/reusable-actionlint.yml@main
@@ -205,6 +206,7 @@ jobs:
     permissions:
       contents: write
     with:
+      agents-check-cron: "29 0-20,22-23 * * *"
       node-version: "26.15.0"
       after: uv run --locked --extra test python scripts/build_terminal_css.py
       check: uv run --locked --extra test pytest -q

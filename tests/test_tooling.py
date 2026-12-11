@@ -743,7 +743,7 @@ def test_actionlint_and_follow_main_use_canonical_ci():
     jobs = yaml.safe_load(text)["jobs"]
     assert jobs["changes"]["if"] == "github.event_name != 'schedule'"
     assert jobs["actionlint"]["needs"] == "changes"
-    assert jobs["actionlint"]["if"] == "${{ !cancelled() && (github.event_name == 'schedule' || needs.changes.result != 'success' || needs.changes.outputs.workflow_changed != 'false') }}"
+    assert jobs["actionlint"]["if"] == "${{ !cancelled() && ((github.event_name == 'schedule' || needs.changes.result != 'success' || needs.changes.outputs.workflow_changed != 'false')) && github.event.schedule != '29 0-20,22-23 * * *' }}"
     assert jobs["actionlint"]["uses"].endswith("/reusable-actionlint.yml@main")
     assert jobs["actionlint"]["permissions"] == {"contents": "read"}
     assert 'cron: "29 21 * * *"' in text
