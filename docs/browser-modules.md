@@ -589,3 +589,30 @@ representations, surfaces and rendering. Temml owns LaTeX parsing, Flechette the
 format, numpy-ts its numerics, Transformers.js and ONNX Runtime tokenization
 and inference, DuckDB its SQL engine, Shiki grammars and themes. MAKIMONO only connects the existing
 assets; no new renderer, compression algorithm, runtime or registry.
+
+## Mermaid: optional closed browser module
+
+The official Mermaid 12.4.1 browser distribution is optional and uses the same
+`js_adopt`/CCCC acquisition and existing esbuild snapshot as the other modules.
+No npm dependency is added to MAKIMONO's default package or the builder lock.
+The tarball integrity agrees in [nlohmann/json's pinned lock](https://github.com/nlohmann/json/blob/f34c246038fae9e95b944246c01d9e7c0444cfe3/docs/mkdocs/scripts/mermaid/package-lock.json)
+and [github/gh-aw's pinned lock](https://github.com/github/gh-aw/blob/99dfcb3b9f68e3094d7e85fff9ead6b6e6e1ba20/docs/package-lock.json).
+The [upstream IIFE build](https://github.com/mermaid-js/mermaid/blob/9667c1be1b0735890aa3d2663b4bc3a9cd5be613/.esbuild/util.ts)
+explicitly disables splitting; the exact global-export footer is replaced with
+an ESM default export. A changed footer fails the build. The source license and
+THIRD_PARTY_NOTICES are retained in the output license.
+
+```sh
+python -S tools/build/browser-modules/build.py mermaid /tmp/assets --adopt-tool /path/to/js_adopt.py
+```
+
+Output: `mermaid.min.mjs`, `mermaid.LICENSE.txt`, `mermaid.build.json`.
+The receipt records byte/gzip sizes and SHA-256. The actual API requires a DOM;
+this is not a Node-only render or a new graph engine. Import only when needed.
+The default export disables automatic document scanning and starts with strict
+security and SVG labels. Host code must keep untrusted Markdown in an isolated
+rendering document, disallow untrusted config overrides, preserve CSP, and
+embed the result as an inert image rather than inserting raw SVG into the host.
+The existing Chromium lane tests trusted static fixtures in two themes and at
+320/1280px, actual label content, invalid syntax and absence of global exports.
+No public page or extra workflow is added.

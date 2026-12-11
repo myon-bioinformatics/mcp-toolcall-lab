@@ -72,6 +72,26 @@ export function renderFigure(root, figure, options = {}) {
 }
 """,
     },
+    # Mermaid 12's official IIFE is closed (no chunks). Replace only the
+    # upstream global-export footer with an ESM entry, then use pinned esbuild.
+    # npm integrity agrees in nlohmann/json f34c246 and github/gh-aw 99dfcb3.
+    "mermaid": {
+        "origin": {"source": "npm", "package": "mermaid", "version": "12.4.1", "license": "MIT",
+                   "tarball_integrity": "sha512-8uCLCSeow+N6CrNzAB54lbNFipC1DOPXZeOTeSlfvJaNUohg0A9eebmJNxs4Ik/OyEDqmF2thvyCzkwkmNnTtg=="},
+        "files": {"mermaid": ("dist/mermaid.min.js", "assets/mermaid/mermaid.min.js"),
+                  "mermaid-notices": ("THIRD_PARTY_NOTICES", "assets/mermaid/THIRD_PARTY_NOTICES"),
+                  "mermaid-license": ("LICENSE", "assets/mermaid/LICENSE")},
+        "origins": {"mermaid-license": {"source": None, "repository": "mermaid-js/mermaid",
+                                      "ref": "9667c1be1b0735890aa3d2663b4bc3a9cd5be613", "license": "MIT"}},
+        "git_blobs": {"mermaid-license": "2e5daebd2ad0fb200080a27d98aec5f04902acdd"},
+        "notices": ("mermaid-notices",),
+        "output": "mermaid.min.mjs", "exports": ("default",),
+        "iife_footer": 'globalThis["mermaid"] = globalThis.__esbuild_esm_mermaid_nm["mermaid"].default;',
+        "entry": """const api = __esbuild_esm_mermaid_nm["mermaid"].default;
+api.initialize({startOnLoad: false, securityLevel: 'strict', htmlLabels: false});
+export default api;
+""",
+    },
     # ⚛️ Native ESM (official npm members), delivered unchanged; the tarball and Git blobs are pinned here.
     # The same builder acquires each file with js_adopt using the declared origin and destination.
     "3dmol": {
@@ -593,6 +613,20 @@ def verify_original_blobs(name, root, sources):
             raise ValueError(f"{name} original Git blob mismatch: {key}")
 
 
+def adopted_entry(provider, original):
+    """Use the declared entry; for a pinned closed IIFE, replace its exact global export.
+
+    Fail closed if the upstream build footer changes. Do not evaluate source,
+    replace arbitrary occurrences, or add a Mermaid parser.
+    """
+    if "iife_footer" not in provider:
+        return provider["entry"]
+    source, sep, tail = original.read_text(encoding="utf-8").rpartition(provider["iife_footer"])
+    if not sep or not re.fullmatch(r"\s*(?://[#@] sourceMappingURL=[^\r\n]+)?\s*", tail):
+        raise ValueError("upstream IIFE footer changed")
+    return source.rstrip() + "\n" + provider["entry"]
+
+
 def build_adopted(name, out, adopt_root, adopt_tool):
     """Convert a verified upstream browser distribution into one closed ESM (a native one as is, a folder one as its files)."""
     provider = ADOPTED[name]
@@ -605,7 +639,10 @@ def build_adopted(name, out, adopt_root, adopt_tool):
     out = Path(out).resolve()
     out.mkdir(parents=True, exist_ok=True)
     target = out / provider["output"]
-    (out / f"{name}.LICENSE.txt").write_bytes((adopt_root / sources[f"{name}-license"]["destination"]).read_bytes())
+    license_text = (adopt_root / sources[f"{name}-license"]["destination"]).read_bytes()
+    for key in provider.get("notices", ()):
+        license_text += b"\n\n" + (adopt_root / sources[key]["destination"]).read_bytes()
+    (out / f"{name}.LICENSE.txt").write_bytes(license_text)
     if provider.get("folder"):    # 🎸 files (not a module) in out/<output>/, each measured in the receipt
         folder = out / provider["output"]
         folder.mkdir(exist_ok=True)
@@ -626,7 +663,9 @@ def build_adopted(name, out, adopt_root, adopt_tool):
         return _write_report(out / f"{name}.build.json", {
             "schema": f"makimono-{name}-build/1", "native": True, "module": module,
             "sources": sources, "git_blobs": provider["git_blobs"]})
-    _bundle(provider["entry"], target, cwd=adopt_root, exports=provider["exports"], absent=provider.get("absent"))
+    original_path = adopt_root / sources[name]["destination"]
+    _bundle(adopted_entry(provider, original_path), target, cwd=adopt_root,
+            exports=provider["exports"], absent=provider.get("absent"))
     node, (bundle, original) = _measure(target, adopt_root / sources[name]["destination"])
     report = {
         "schema": f"makimono-{name}-build/1", "node": node,
