@@ -260,13 +260,20 @@ PYTHONPATH=. python -S -m makimonolib.prompt_experiment replay --out test-result
 PYTHONPATH=. python -S -m makimonolib.jev_shim replay --case 'noul*' --exclude '*malformed*'
 ```
 
-Repeated `--case` rules are ORed; `--exclude` applies afterward. Selection is
-case-sensitive and one directory deep, skipping symlinks. `--list` lists selected
-JSON basenames without parsing fixture contents or writing an audit, and cannot
+Repeated `--case` rules are ORed over record IDs; `--exclude` applies afterward.
+Fixtures are one JSONL ledger per independent replay family, supplied with
+`--fixtures PATH.jsonl`. Selection is case-sensitive; duplicate IDs, invalid
+records and symlink inputs are rejected. `--list` reads and validates the ledger
+but never resolves secondary sources, replays, or writes an audit; it cannot
 be combined with `--out`. Input/selection errors return 2; existing replay verdict
 codes remain 0/1. The prompt replay distinguishes raw argument-schema validity
 from server acceptance. Fixtures describe their recorded catalog, not necessarily
 the current seven-tool server. Comparison JSONL is not an HTTP/MCP wire log.
+
+For new collections of independently replayable records, prefer JSONL rather
+than one JSON file per case. Retain single-object configuration, protocol JSON,
+lockfiles and immutable historical evidence in their declared formats; do not
+rewrite their hashes or add a compatibility copy merely for migration.
 
 ### Store and reuse a known observation
 

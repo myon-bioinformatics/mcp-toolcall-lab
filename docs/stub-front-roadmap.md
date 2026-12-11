@@ -37,7 +37,7 @@ split. It is not a product clone and not a CommonMark engine.
   `pages-wiki.js` `POST`s `/mcp` (`initialize` → `tools/call`). Bake
   `MAKIMONO_PAGES_MCP_URL` into `data-mcp-url`. github.io `/wiki`
   stays 404
-- Offline prompt/model experiment fixtures (`fixtures/prompt_experiments/`):
+- Offline prompt/model experiment fixtures (`fixtures/prompt_experiments/cases.jsonl`):
   official Chat Completions `tools`/`tool_calls` + MCP Streamable HTTP
   JSON-RPC request/response hops; advertised-tool success and fictional-tool
   reject; audit JSONL for comparison only (not a wire log)

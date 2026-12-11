@@ -21,7 +21,7 @@ from makimonolib.jev_live_benchmark import run_backend_routing_benchmark, urllib
 from makimonolib.jev_openai_compat import OpenAICompatBackend, PROB_SOURCE_SELF_REPORTED, answer_schema
 from makimonolib.jev_router import calibration, confusion_matrix, decide_route, latency_summary
 from makimonolib.jev_shim import (
-    DEFAULT_FIXTURE_DIR as DEFAULT_FIXTURE_DIR_jev_shim, VERDICT_PASS, brier_score, calibration_summary, iter_cases, main,
+    DEFAULT_FIXTURE_PATH as DEFAULT_FIXTURE_PATH_jev_shim, VERDICT_PASS, brier_score, calibration_summary, iter_cases, main,
     parse_completion as parse_completion_jev_shim, replay_case, replay_fixtures, validate_choice_payload, validate_noul_payload,
     validate_payload as validate_payload_jev_backend, validate_score_payload,
 )
@@ -1160,9 +1160,11 @@ def test_main_no_subcommand_prints_help_and_exits_two() -> None:
     assert main([]) == 2
 
 
-def test_default_fixture_dir_is_under_fixtures_jev_shim() -> None:
-    assert DEFAULT_FIXTURE_DIR_jev_shim.name == "jev_shim"
-    assert DEFAULT_FIXTURE_DIR_jev_shim.parent.name == "fixtures"
+def test_default_fixture_ledger_is_under_fixtures_jev_shim() -> None:
+    assert DEFAULT_FIXTURE_PATH_jev_shim.name == "cases.jsonl"
+    assert DEFAULT_FIXTURE_PATH_jev_shim.parent.name == "jev_shim"
+    assert DEFAULT_FIXTURE_PATH_jev_shim.parent.parent.name == "fixtures"
+    assert not list(DEFAULT_FIXTURE_PATH_jev_shim.parent.glob('*.json'))
 
 
 # ═══ · jev typesafe ══════════════════════════════════════════════════════════════════════════════════════

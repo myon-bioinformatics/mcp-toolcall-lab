@@ -25,7 +25,7 @@ from makimonolib import jev_shim, prompt_experiment
 from makimonolib.adapters.engine_adapter import (
     DistilledAdapter, EngineSpec, distill_engine_adapter, execute_via_adapter, export_adapter_cache, extract_engine_spec, load_adapter_cache,
 )
-from makimonolib.fixture_selection import fixture_paths
+from makimonolib.fixture_selection import fixture_records
 
 
 # ═══ · engine adapter ════════════════════════════════════════════════════════════════════════════════════
@@ -454,33 +454,47 @@ def test_missing_file_still_raises_file_not_found(tmp_path: Path):
 
 
 # ═══ · fixture selection ═════════════════════════════════════════════════════════════════════════════════
-# Offline selection is shared by both replay CLIs and lists without reading.
+# Selection shares the strict JSONL reader; listing parses IDs but never replays.
 
-def test_filename_stem_ors_exclusions_and_symlinks(tmp_path):
-    for name in ('first.json', 'second.json', 'other.txt'):
-        (tmp_path / name).write_text('not JSON')
-    assert [p.name for p in fixture_paths(tmp_path, patterns=('first', '*.json', 'first*'), exclude=('second',))] == ['first.json']
+def test_id_ors_exclusions_and_symlinks(tmp_path):
+    path = tmp_path / 'cases.jsonl'
+    path.write_text('{"id":"second"}\n{"id":"first"}\n')
+    assert [r['id'] for r in fixture_records(path, patterns=('first', '*', 'first*'),
+                                              exclude=('second',))] == ['first']
     with pytest.raises(FileNotFoundError):
-        fixture_paths(tmp_path, patterns=('FIRST',))
-    (tmp_path / 'directory.json').mkdir()
+        fixture_records(path, patterns=('FIRST',))
+    assert [r['id'] for r in fixture_records(path)] == ['first', 'second']
+    link = tmp_path / 'link.jsonl'
     try:
-        (tmp_path / 'link.json').symlink_to(tmp_path / 'first.json')
+        link.symlink_to(path)
     except (OSError, NotImplementedError):
-        pass
-    assert [p.name for p in fixture_paths(tmp_path)] == ['first.json', 'second.json']
+        return
+    with pytest.raises(ValueError):
+        fixture_records(link)
+
+
+@pytest.mark.parametrize('raw', ['{"id":"a"}\n{"id":"a"}\n', '{"id":"a"}\nnot JSON\n',
+                                 '{"id":"a"}\n\n', '{"id":"a"}', '{"id":"a","id":"b"}\n',
+                                 '{"id":""}\n', '{"id":"a","x":NaN}\n', '[]\n'])
+def test_invalid_ledger_is_rejected_even_for_unselected_rows(tmp_path, raw):
+    path = tmp_path / 'cases.jsonl'
+    path.write_text(raw)
+    with pytest.raises(ValueError):
+        fixture_records(path, patterns=('a',))
 
 
 @pytest.mark.parametrize('module', [jev_shim, prompt_experiment])
-def test_list_does_not_read_replay_or_touch_output(tmp_path, monkeypatch, capsys, module):
-    (tmp_path / 'selected.json').write_text('invalid JSON')
+def test_list_does_not_replay_or_touch_output(tmp_path, monkeypatch, capsys, module):
+    path = tmp_path / 'cases.jsonl'
+    path.write_text('{"id":"selected","system_prompt":"nonexistent.md"}\n')
     def forbidden(*args, **kwargs):
-        raise AssertionError('list must not read or replay')
+        raise AssertionError('list must not replay or resolve secondary sources')
     monkeypatch.setattr(Path, 'read_text', forbidden)
-    monkeypatch.setattr(module, 'load_case', forbidden)
+    monkeypatch.setattr(module, 'iter_cases', forbidden)
     monkeypatch.setattr(module, 'replay_case', forbidden)
-    args = ['replay', '--fixtures', str(tmp_path), '--case', 'selected', '--list']
+    args = ['replay', '--fixtures', str(path), '--case', 'selected', '--list']
     assert module.main(args) == 0
-    assert json.loads(capsys.readouterr().out) == {'cases': ['selected.json']}
+    assert json.loads(capsys.readouterr().out) == {'cases': ['selected']}
     output = tmp_path / 'out.jsonl'
     output.write_bytes(b'keep existing audit')
     assert module.main(args + ['--out', str(output)]) == 2
@@ -490,28 +504,32 @@ def test_list_does_not_read_replay_or_touch_output(tmp_path, monkeypatch, capsys
 @pytest.mark.parametrize('module', [jev_shim, prompt_experiment])
 def test_replay_selection_preserves_existing_case_results_and_errors(tmp_path, capsys, module):
     all_cases = module.replay_fixtures()
-    first = sorted(module.DEFAULT_FIXTURE_DIR.glob('*.json'))[0]
-    selected = module.replay_fixtures(patterns=(first.stem,))
+    first = min(row['id'] for row in all_cases)
+    selected = module.replay_fixtures(patterns=(first,))
     assert len(selected) == 1 and selected[0] in all_cases
-    (tmp_path / 'broken.json').write_text('invalid JSON')
+    broken = tmp_path / 'broken.jsonl'
+    broken.write_text('invalid JSON\n')
+    out = tmp_path / 'audit.jsonl'
+    out.write_bytes(b'keep existing audit')
     for options in (['--case', 'missing'], ['--case', ''], []):
-        assert module.main(['replay', '--fixtures', str(tmp_path)] + options) == 2
+        assert module.main(['replay', '--fixtures', str(broken), '--out', str(out)] + options) == 2
         assert capsys.readouterr().out == ''
+        assert out.read_bytes() == b'keep existing audit'
 
 
 @pytest.mark.parametrize('module', ['jev_shim', 'prompt_experiment'])
 def test_standalone_list_without_site_packages(tmp_path, module):
-    (tmp_path / 'sample.json').write_text('not JSON')
+    path = tmp_path / 'sample.jsonl'
+    path.write_text('{"id":"sample"}\n')
     env = dict(os.environ, PYTHONPATH=str(Path(__file__).resolve().parents[1]))
     result = run_command(Command([sys.executable, '-S', '-m', 'makimonolib.' + module, 'replay',
-                             '--fixtures', str(tmp_path), '--case', 'sample', '--list']),
-                            env=env)
+                             '--fixtures', str(path), '--case', 'sample', '--list']), env=env)
     assert result.returncode == 0, result.stderr
-    assert json.loads(result.stdout)['cases'] == ['sample.json']
+    assert json.loads(result.stdout)['cases'] == ['sample']
 
 
 @pytest.mark.parametrize('options,error', [({'patterns': '*'}, TypeError), ({'patterns': ('',)}, ValueError),
                                          ({'exclude': (1,)}, ValueError)])
 def test_invalid_rules_are_rejected_on_empty_root(tmp_path, options, error):
     with pytest.raises(error):
-        fixture_paths(tmp_path, **options)
+        fixture_records(tmp_path / 'absent.jsonl', **options)

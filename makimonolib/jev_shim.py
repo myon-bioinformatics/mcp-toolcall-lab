@@ -47,12 +47,12 @@ from __future__ import annotations
 import argparse, json, math, sys
 from pathlib import Path; from typing import Any
 
-from makimonolib.fixture_selection import fixture_paths, selection_arguments, list_selection
+from makimonolib.fixture_selection import fixture_records, selection_arguments, list_selection
 
 from makimonolib.mock.common import append_jsonl
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
-DEFAULT_FIXTURE_DIR = REPO_ROOT / "fixtures" / "jev_shim"
+DEFAULT_FIXTURE_PATH = REPO_ROOT / "fixtures" / "jev_shim" / "cases.jsonl"
 
 VERDICT_PASS = "PASS"
 VERDICT_FAIL = "FAIL"
@@ -173,20 +173,11 @@ def brier_score(predictions: list[tuple[float, bool]]) -> float | None:
     return total / len(predictions)
 
 
-def load_case(path: Path) -> dict[str, Any]:
-    case = json.loads(path.read_text(encoding="utf-8"))
-    if not isinstance(case, dict):
-        raise ValueError(f"{path} is not a JSON object")
-    if case.get("kind") not in KINDS:
-        raise ValueError(f"{path}: kind must be one of {KINDS}, got {case.get('kind')!r}")
-    return case
-
-
-def iter_cases(directory: Path | None = None, *, patterns=('*',), exclude=()) -> list[dict[str, Any]]:
-    folder = directory or DEFAULT_FIXTURE_DIR
-    cases = [load_case(path) for path in fixture_paths(folder, patterns=patterns, exclude=exclude)]
-    if not cases:
-        raise FileNotFoundError(f"no jev_shim fixtures in {folder}")
+def iter_cases(path: Path | None = None, *, patterns=('*',), exclude=()) -> list[dict[str, Any]]:
+    cases = fixture_records(path or DEFAULT_FIXTURE_PATH, patterns=patterns, exclude=exclude)
+    for case in cases:
+        if case.get("kind") not in KINDS:
+            raise ValueError(f"{case['id']}: kind must be one of {KINDS}, got {case.get('kind')!r}")
     return cases
 
 
@@ -266,8 +257,8 @@ def write_audit(path: Path, audits: list[dict[str, Any]]) -> Path:
     return path
 
 
-def replay_fixtures(directory: Path | None = None, *, out: Path | None = None, patterns=('*',), exclude=()) -> list[dict[str, Any]]:
-    cases = iter_cases(directory, patterns=patterns, exclude=exclude)
+def replay_fixtures(path: Path | None = None, *, out: Path | None = None, patterns=('*',), exclude=()) -> list[dict[str, Any]]:
+    cases = iter_cases(path, patterns=patterns, exclude=exclude)
     audits = [replay_case(case) for case in cases]
     if out is not None:
         write_audit(out, audits)
@@ -278,7 +269,7 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="python -m makimonolib.jev_shim")
     sub = parser.add_subparsers(dest="cmd")
     replay = sub.add_parser("replay", help="judge shipped fixtures offline and write audit JSONL")
-    replay.add_argument("--fixtures", default=str(DEFAULT_FIXTURE_DIR))
+    replay.add_argument("--fixtures", default=str(DEFAULT_FIXTURE_PATH))
     replay.add_argument("--out", default="")
     selection_arguments(replay)
     args = parser.parse_args(argv)
