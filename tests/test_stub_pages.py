@@ -84,6 +84,7 @@ def test_installed_layout_preserves_markdown_and_browser_tools(tmp_path) -> None
 import json, sys
 from importlib.metadata import distributions
 from pathlib import Path
+from types import SimpleNamespace
 sys.path.insert(0, sys.argv[1])
 distribution, = distributions(path=[sys.argv[1]])
 assert distribution.metadata["Name"] == "makimono"
@@ -118,6 +119,24 @@ assert '<section class="ui-card">' in fragment and '<h3>Installed card</h3>' in 
 assert '<td>Example</td>' in fragment and '<summary>Notes</summary>' in fragment
 assert native in fragment and '&amp;lt;script' not in fragment
 assert 'markdown="1"' not in fragment and '<script>' not in fragment
+# Exercise the installed dispatch contract with a controlled codec fixture;
+# the official TOON codec is optional and is not a MAKIMONO dependency.
+def decode_fixture(source, *, strict, object_hook):
+    assert strict is True
+    return json.loads(source, object_hook=object_hook)
+def formula(value):
+    assert value == {"frac": ["x", 2]}
+    return native
+toon = md.toon_fence_renderer(SimpleNamespace(loads=decode_fixture),
+                              value_renderers={"math": formula})
+source = md.code_block(json.dumps({"math": {"frac": ["x", 2]}}), "toon")
+assert md.markdown_to_html(source, fence_renderers={"toon": toon}).strip() == native
+try:
+    toon(json.dumps({"renderer": "math", "value": {"frac": ["x", 2]}}))
+except ValueError:
+    pass
+else:
+    raise AssertionError("retired renderer/value envelope was accepted")
 requests = []
 def get(url):
     requests.append(url)

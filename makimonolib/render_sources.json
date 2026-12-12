@@ -15,11 +15,11 @@
         "extract_section",
         "toon_fence_renderer"
       ],
-      "commit": "ba15abf86a0f5058085871ec896f91a1eb07c287",
+      "commit": "daffa8363395b90bcc18a65df8f84cd1daf4ddc1",
       "files": [
         {
           "path": "markdown.py",
-          "blob_sha": "cfd371490ff0a4c806ff83734fd0e94a012a7f90"
+          "blob_sha": "792f37dc2d67e2979b6462288261835aa2cfe749"
         }
       ]
     },
@@ -28,6 +28,9 @@
       "placement": "source",
       "module": "ascii_artist",
       "exports": [
+        "AXIS_SCHEMA",
+        "FIGURE_KINDS",
+        "FIGURE_SCHEMA",
         "figure_fence_html",
         "figure_markdown",
         "flow_fragment_css"

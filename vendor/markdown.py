@@ -1959,10 +1959,11 @@ def toon_fence_renderer(
 ) -> Callable[[str], str]:
     """Compose a bounded TOON fence callback using a caller-supplied codec.
 
-    The envelope is exactly renderer/value. Text renderers receive bounded
-    JSON for existing fence contracts; value renderers receive the decoded
-    value. The caller selects trusted callbacks; the document cannot select
-    imports or register handlers. Producer-specific schemas stay with them.
+    The document has one key naming a caller-selected renderer, with its
+    input directly below it (for example ``math: {frac: [x, 2]}``). Text
+    renderers receive bounded JSON for existing fence contracts; value
+    renderers receive the decoded input. The document cannot select imports
+    or register handlers. Producer-specific schemas stay with their owners.
     """
     loads = getattr(toon, "loads", None)
     if not callable(loads):
@@ -1995,9 +1996,9 @@ def toon_fence_renderer(
             return value
 
         document = loads(body, strict=True, object_hook=bounded_object)
-        if type(document) is not dict or set(document) != {"renderer", "value"}:
-            raise ValueError("TOON fence requires only renderer and value")
-        name, value = document["renderer"], document["value"]
+        if type(document) is not dict or len(document) != 1:
+            raise ValueError("TOON fence requires exactly one renderer key")
+        name, value = next(iter(document.items()))
         if not isinstance(name, str):
             raise ValueError("TOON renderer is not selected by the host")
         if name in value_callbacks:
