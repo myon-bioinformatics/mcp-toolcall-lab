@@ -105,6 +105,11 @@ TOON decoding; the math and figure providers own their respective data and
 validation. PSWB owns HTML placement, CSS and the host document. MAKIMONO
 does not import or wrap PSWB to render rich Markdown.
 
+TOON authoring uses one display-name key, such as `math:` with its formula
+below it. The host registers that name once; `renderer` and `value` are no
+longer repeated in each document. The Markdown source declaration and the
+packaged Markdown snapshot use the same verified revision.
+
 Build source with Markdown's `section`, `table`, `details` and `code_block`
 helpers. Its `markdown_to_html` also handles explicitly trusted authored
 `markdown="1"` containers together with specialist fence callbacks, preserving

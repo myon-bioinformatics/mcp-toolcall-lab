@@ -47,20 +47,26 @@ class RenderSourceDefinitionTests(unittest.TestCase):
         self.assertIn("LICENSE", [item["path"] for item in providers["toon"]["files"]])
         self.assertFalse((ROOT / "makimonolib/rich_markdown.py").exists())
 
-    def test_ascii_artist_source_receipts_match_and_retired_api_is_absent(self):
+    def test_adopted_source_receipts_match_and_retired_api_is_absent(self):
         import ast
         import hashlib
 
         manifest = json.loads((ROOT / "makimonolib/render_sources.json").read_text(encoding="utf-8"))
         lock = json.loads((ROOT / "vendor.lock.json").read_text(encoding="utf-8"))
-        provider = manifest["providers"]["ascii_artist"]
-        rows = [row for row in lock["files"] if row["repository"] == provider["repository"]
-                and row["source"] == "ascii_artist.py"]
-        row, = rows
-        self.assertEqual(provider["commit"], row["commit"])
-        self.assertEqual(provider["files"], [{"path": row["source"], "blob_sha": row["blob_sha"]}])
-        source = (ROOT / row["destination"]).read_bytes()
-        self.assertEqual(hashlib.sha256(source).hexdigest(), row["sha256"])
-        definitions = {node.name for node in ast.parse(source).body if isinstance(node, ast.FunctionDef)}
-        self.assertTrue(set(provider["exports"]) <= definitions)
-        self.assertNotIn("inventory", definitions)
+        for name in ("ascii_artist", "markdown"):
+            with self.subTest(provider=name):
+                provider = manifest["providers"][name]
+                rows = [row for row in lock["files"] if row["repository"] == provider["repository"]
+                        and row["source"] == name + ".py"]
+                row, = rows
+                self.assertEqual(provider["commit"], row["commit"])
+                self.assertEqual(provider["files"], [{"path": row["source"], "blob_sha": row["blob_sha"]}])
+                source = (ROOT / row["destination"]).read_bytes()
+                self.assertEqual(hashlib.sha256(source).hexdigest(), row["sha256"])
+                tree = ast.parse(source)
+                definitions = {node.name for node in tree.body if isinstance(node, ast.FunctionDef)}
+                definitions.update(target.id for node in tree.body if isinstance(node, ast.Assign)
+                                   for target in node.targets if isinstance(target, ast.Name))
+                self.assertTrue(set(provider["exports"]) <= definitions)
+                if name == "ascii_artist":
+                    self.assertNotIn("inventory", definitions)
